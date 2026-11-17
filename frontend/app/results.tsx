@@ -1,0 +1,131 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { DeckDiagram } from "@/src/components/DeckDiagram";
+import { BigButton } from "@/src/components/ui";
+import { calculateDeck, DeckInput, ftIn } from "@/src/deck";
+import { fonts } from "@/src/fonts";
+import { makeStyles } from "@/src/theme";
+
+export default function ResultsScreen() {
+  const s = useStyles();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; bw: string; bl: string; at: string }>();
+
+  const plan = useMemo(() => {
+    const input: DeckInput = {
+      widthIn: Number(p.w),
+      depthIn: Number(p.d),
+      heightIn: Number(p.h),
+      joistSpacing: Number(p.sp) as DeckInput["joistSpacing"],
+      boardWidth: Number(p.bw) as DeckInput["boardWidth"],
+      boardLength: Number(p.bl) as DeckInput["boardLength"],
+      attached: p.at === "1",
+    };
+    if (!(input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && [12, 16, 24].includes(input.joistSpacing))) return null;
+    return calculateDeck(input);
+  }, [p.w, p.d, p.h, p.sp, p.bw, p.bl, p.at]);
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
+  return (
+    <View style={s.root}>
+      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+        <Text style={s.kicker}>SHEET A-1 · TOP-DOWN PLAN</Text>
+        <Text style={s.title} testID="results-title">BLUEPRINT</Text>
+      </View>
+
+      {!plan ? (
+        <View style={s.empty} testID="results-empty">
+          <Text style={s.emptyText}>ENTER STATS FIRST.</Text>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={s.scroll}>
+          <View style={s.summary} testID="results-summary">
+            <Stat label="SIZE" value={`${ftIn(plan.input.widthIn)} x ${ftIn(plan.input.depthIn)}`} testID="stat-size" />
+            <Stat label="AREA" value={`${plan.areaSqFt.toFixed(1)} SF`} testID="stat-area" border />
+            <Stat label="JOIST SPAN" value={ftIn(plan.joistSpanIn)} testID="stat-span" border />
+          </View>
+
+          <DeckDiagram plan={plan} />
+
+          {plan.warnings.length > 0 && (
+            <View style={s.warnBox} testID="results-warnings">
+              {plan.warnings.map((w) => (
+                <Text key={w} style={s.warnText}>! {w}</Text>
+              ))}
+            </View>
+          )}
+
+          {plan.groups.map((g) => (
+            <View key={g.title} style={s.group} testID={`material-group-${g.title.toLowerCase()}`}>
+              <View style={s.groupHead}>
+                <Text style={s.groupTitle}>{g.title}</Text>
+                <Text style={s.groupCount}>QTY</Text>
+              </View>
+              {g.items.map((it) => (
+                <View key={it.key} style={s.row} testID={`material-${it.key}`}>
+                  <View style={s.rowLeft}>
+                    <Text style={s.rowName}>{it.name}</Text>
+                    <Text style={s.rowSpec}>{it.spec}</Text>
+                  </View>
+                  <Text style={s.rowQty} testID={`material-${it.key}-qty`}>
+                    {it.qty}
+                    <Text style={s.rowUnit}> {it.unit}</Text>
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ))}
+          <Text style={s.disclaimer}>Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</Text>
+        </ScrollView>
+      )}
+
+      <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
+        <BigButton testID="back-to-entry-button" label="BACK TO ENTRY" variant="dark" onPress={back} />
+      </View>
+    </View>
+  );
+}
+
+function Stat({ label, value, testID, border }: { label: string; value: string; testID: string; border?: boolean }) {
+  const s = useStyles();
+  return (
+    <View style={[s.stat, border && s.statBorder]}>
+      <Text style={s.statLabel}>{label}</Text>
+      <Text style={s.statValue} testID={testID} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
+  kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
+  title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
+  scroll: { paddingBottom: 24 },
+  summary: { flexDirection: "row", borderBottomWidth: 2, borderColor: c.border, marginBottom: 16, backgroundColor: c.surfaceInverse },
+  stat: { flex: 1, padding: 12 },
+  statBorder: { borderLeftWidth: 2, borderColor: c.surface },
+  statLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, letterSpacing: 1 },
+  statValue: { fontFamily: fonts.mono, fontSize: 16, fontWeight: "700", color: c.brand, marginTop: 4 },
+  warnBox: { margin: 16, marginBottom: 0, padding: 12, backgroundColor: c.warning, borderWidth: 2, borderColor: c.border, gap: 4 },
+  warnText: { fontFamily: fonts.mono, fontSize: 12, color: c.onWarning },
+  group: { marginTop: 24, borderTopWidth: 2, borderColor: c.border },
+  groupHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.surfaceInverse },
+  groupTitle: { fontFamily: fonts.display, fontSize: 16, fontWeight: "900", letterSpacing: 2, color: c.brand },
+  groupCount: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, gap: 12 },
+  rowLeft: { flex: 1 },
+  rowName: { fontFamily: fonts.display, fontSize: 16, fontWeight: "700", color: c.onSurface },
+  rowSpec: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 2 },
+  rowQty: { fontFamily: fonts.mono, fontSize: 24, fontWeight: "700", color: c.onSurface },
+  rowUnit: { fontSize: 12, color: c.muted },
+  disclaimer: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, padding: 16 },
+  empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  emptyText: { fontFamily: fonts.mono, fontSize: 16, color: c.onSurface },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
+}));

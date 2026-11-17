@@ -40,49 +40,49 @@ const light = {
   // Surfaces: backgrounds, from the screen down to small fills.
   // Each `on` key is the text and icon color for that background.
   // ---------------------------------------------------------------------------
-  surface: "#FFFFFF", // primary canvas, most of every screen
-  onSurface: "#111827", // text and icons on the canvas
-  surfaceSecondary: "#F9FAFB", // cards, sheets, list rows
-  onSurfaceSecondary: "#374151", // text and icons on cards, sheets, rows
-  surfaceTertiary: "#F3F4F6", // input backgrounds, chips, deepest nesting
-  onSurfaceTertiary: "#4B5563", // text on inputs and chips; also muted text
-  surfaceInverse: "#1F2937", // tooltips, snackbars, anything popping against the theme
-  onSurfaceInverse: "#FFFFFF", // text and icons on the inverse surface
-  muted: "#6B7280", // subdued text on surface: captions, timestamps, placeholders
+  surface: "#F4F4F0", // primary canvas, most of every screen
+  onSurface: "#111111", // text and icons on the canvas
+  surfaceSecondary: "#FFFFFF", // cards, sheets, list rows
+  onSurfaceSecondary: "#111111", // text and icons on cards, sheets, rows
+  surfaceTertiary: "#E5E5DF", // input backgrounds, chips, deepest nesting
+  onSurfaceTertiary: "#111111", // text on inputs and chips; also muted text
+  surfaceInverse: "#111111", // tooltips, snackbars, anything popping against the theme
+  onSurfaceInverse: "#F4F4F0", // text and icons on the inverse surface
+  muted: "#666666", // subdued text on surface: captions, timestamps, placeholders
 
   // ---------------------------------------------------------------------------
   // Brand: the identity color and the fills built from it.
   // Neutral by default; replace with the design guidelines values.
   // ---------------------------------------------------------------------------
-  brand: "#111827", // base hue, anchor only; Primary, Secondary, Tertiary are weights of it
-  onBrand: "#FFFFFF", // text and icons placed directly on brand
-  brandPrimary: "#111827", // primary CTA, active tab indicator, selected states
-  onBrandPrimary: "#FFFFFF", // text and icons on brandPrimary
-  brandSecondary: "#E5E7EB", // secondary CTA, less prominent accents
-  onBrandSecondary: "#111827", // text and icons on brandSecondary
-  brandTertiary: "#F3F4F6", // chips, tags, badges, subtle brand moments
-  onBrandTertiary: "#111827", // text and icons on brandTertiary
+  brand: "#FF5A00", // base hue, anchor only; Primary, Secondary, Tertiary are weights of it
+  onBrand: "#111111", // text and icons placed directly on brand
+  brandPrimary: "#FF5A00", // primary CTA, active tab indicator, selected states
+  onBrandPrimary: "#111111", // text and icons on brandPrimary
+  brandSecondary: "#FF8A4C", // secondary CTA, less prominent accents
+  onBrandSecondary: "#111111", // text and icons on brandSecondary
+  brandTertiary: "#FFD3B2", // chips, tags, badges, subtle brand moments
+  onBrandTertiary: "#111111", // text and icons on brandTertiary
 
   // ---------------------------------------------------------------------------
   // Status: semantic only, never decorative. Fill for badges, banners and
   // toasts; the `on` key is text on that fill. The plain key is also safe as
   // text on `surface`.
   // ---------------------------------------------------------------------------
-  success: "#15803D",
+  success: "#00A859",
   onSuccess: "#FFFFFF",
-  warning: "#B45309",
-  onWarning: "#FFFFFF",
-  error: "#B91C1C",
+  warning: "#FFB800",
+  onWarning: "#111111",
+  error: "#E63946",
   onError: "#FFFFFF",
-  info: "#1D4ED8",
+  info: "#111111",
   onInfo: "#FFFFFF",
 
   // ---------------------------------------------------------------------------
   // Lines
   // ---------------------------------------------------------------------------
-  border: "#E5E7EB", // hairline outline, 0.5pt or 1pt max: inputs, cards
-  borderStrong: "#D1D5DB", // focus rings, selected outlines, 1.5pt max
-  divider: "#E5E7EB", // subtle list separators
+  border: "#111111", // hairline outline, 0.5pt or 1pt max: inputs, cards
+  borderStrong: "#111111", // focus rings, selected outlines, 1.5pt max
+  divider: "#111111", // subtle list separators
 };
 
 export type ThemeColors = typeof light;

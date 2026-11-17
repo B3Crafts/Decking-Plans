@@ -1,0 +1,25 @@
+# Deck Planner — PRD
+
+## Original problem statement
+Build a mobile app that can input deck measurements and output a diagram with material lists.
+
+## User choices
+Rectangle only · full framing + decking + hardware materials · calculate-only (no saving) · imperial ft/in · no pricing.
+
+## Architecture
+- Expo Router app, fully client-side calculation (works offline). No backend used.
+- `app/index.tsx` input screen, `app/results.tsx` blueprint + material list
+- `src/deck.ts` calc engine (joist sizing via span table, beams, posts ≤8ft OC, footings, decking rows +10% waste, screws, hangers, ties, etc.)
+- `src/components/DeckDiagram.tsx` react-native-svg top-down plan with framing/decking layer toggle and dimensions
+- Brutalist design (Archivo + JetBrains Mono, orange #FF5A00), theme in `src/theme.ts`
+
+## Implemented (Jun 2026)
+- Width/depth/height ft+in inputs, live area, validation
+- Ledger vs freestanding, joist spacing 12/16/24, board 5/4x6 or 2x4, board length 12/16/20
+- SVG diagram with joists, beams, posts, ledger/house, dimension lines; decking layer
+- Material groups: Framing, Decking, Hardware, Footings; code warnings (guardrails >30", long spans)
+
+## Backlog
+- P1: Share/export blueprint + material list (PDF / image)
+- P1: Railings & stairs materials
+- P2: L-shape/multi-level, metric toggle, pricing, saved projects

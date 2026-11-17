@@ -1,30 +1,96 @@
-import { View, StyleSheet, Image } from "react-native";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Text, View } from "react-native";
+import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
+import { fonts } from "@/src/fonts";
+import { makeStyles } from "@/src/theme";
 
-export default function Index() {
-  console.log(EXPO_PUBLIC_BACKEND_URL, "EXPO_PUBLIC_BACKEND_URL");
+const toIn = (ft: string, inch: string) => (Number(ft) || 0) * 12 + (Number(inch) || 0);
+
+export default function InputScreen() {
+  const s = useStyles();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [width, setWidth] = useState({ ft: "16", in: "0" });
+  const [depth, setDepth] = useState({ ft: "12", in: "0" });
+  const [height, setHeight] = useState({ ft: "3", in: "0" });
+  const [spacing, setSpacing] = useState<12 | 16 | 24>(16);
+  const [board, setBoard] = useState<3.5 | 5.5>(5.5);
+  const [boardLen, setBoardLen] = useState<12 | 16 | 20>(16);
+  const [attached, setAttached] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const w = toIn(width.ft, width.in);
+  const d = toIn(depth.ft, depth.in);
+  const h = toIn(height.ft, height.in);
+
+  const generate = () => {
+    if (w < 48 || d < 48) return setError("WIDTH AND DEPTH MUST BE AT LEAST 4 FT.");
+    if (w > 1200 || d > 1200) return setError("MAX SIZE IS 100 FT PER SIDE.");
+    if (h < 6) return setError("HEIGHT MUST BE AT LEAST 6 IN.");
+    setError(null);
+    router.push({
+      pathname: "/results",
+      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), bw: String(board), bl: String(boardLen), at: attached ? "1" : "0" },
+    });
+  };
 
   return (
-    <View style={styles.container}>
-      <Image
-        source={require("../assets/images/app-image.png")}
-        style={styles.image}
-      />
+    <View style={s.root}>
+      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+        <Text style={s.kicker}>RECTANGLE · IMPERIAL</Text>
+        <Text style={s.title} testID="app-title">DECK PLANNER</Text>
+      </View>
+
+      <KeyboardAwareScrollView contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
+        <SectionLabel index="01" title="DIMENSIONS" />
+        <DimInput testID="input-width" label="WIDTH · ALONG HOUSE" feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
+        <DimInput testID="input-depth" label="DEPTH · PROJECTION" feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
+        <DimInput testID="input-height" label="HEIGHT · ABOVE GRADE" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
+        <View style={s.area}>
+          <Text style={s.areaLabel}>AREA</Text>
+          <Text style={s.areaValue} testID="area-value">{((w * d) / 144).toFixed(1)} SQ FT</Text>
+        </View>
+
+        <SectionLabel index="02" title="STRUCTURE" />
+        <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={setAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
+        <Segmented testID="seg-spacing" label="JOIST SPACING (ON CENTER)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
+
+        <SectionLabel index="03" title="DECKING" />
+        <Segmented testID="seg-board" label="BOARD SIZE" value={board} onChange={setBoard} options={[{ label: "5/4x6", value: 5.5 }, { label: "2x4", value: 3.5 }]} />
+        <Segmented testID="seg-board-length" label="BOARD LENGTH" value={boardLen} onChange={setBoardLen} options={[{ label: "12'", value: 12 }, { label: "16'", value: 16 }, { label: "20'", value: 20 }]} />
+        <View style={s.endRule} />
+
+        {error && (
+          <View style={s.errorBox} testID="input-error">
+            <Text style={s.errorText}>{error}</Text>
+          </View>
+        )}
+      </KeyboardAwareScrollView>
+
+      <KeyboardStickyView>
+        <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
+          <BigButton testID="generate-blueprint-button" label="GENERATE BLUEPRINT" onPress={generate} />
+        </View>
+      </KeyboardStickyView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#0c0c0c",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-    resizeMode: "contain",
-  },
-});
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surface },
+  kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
+  title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
+  scroll: { paddingBottom: 24 },
+  area: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surfaceInverse },
+  areaLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, letterSpacing: 1 },
+  areaValue: { fontFamily: fonts.mono, fontSize: 20, fontWeight: "700", color: c.brand },
+  endRule: { borderTopWidth: 2, borderColor: c.border },
+  errorBox: { margin: 16, padding: 16, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
+  errorText: { fontFamily: fonts.mono, fontSize: 14, color: c.error },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
+}));
