@@ -32,7 +32,8 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Stairs: location (front/left/right, back if freestanding), position (start/center/end), width 3/4/5'; 7.5" max riser, 10.5" tread; stringers 2x12 @16" (12" composite), treads, risers, connectors, screws, landing pad; stair railing when 4+ risers; deck railing gap at opening; drawn in diagram
 - Save builds under customer name (on-device storage, src/builds.ts): SAVE/UPDATE/SAVE AS NEW sheet on results; Saved Builds screen (/saved) with search, open, delete-confirm
 - L-shaped decks: main + wing (front-left/right hung from main front rim, or side-left/right on house); generalized outline edges drive railing, composite frame, breakers, stairs (any exposed edge); diagram draws polygon outline, per-section framing
-- Create Account → /signup form (name, email, business optional, username, password, account type guest/full) — UI only, awaiting next requirements
+- Create Account → /signup (name, email, business optional, username, password, guest/full) → POST /api/auth/register; full = pending request, guest-level until approved
+- Admin ALERTS (n) header button → /notifications: list pending full-access requests, approve/deny (/api/admin/requests)
 - JWT login (bbengtson admin seeded from backend .env; /api/auth/login, /api/auth/me); token in secure storage; signed-out users land on /login; LOG OUT in header
 - Guest mode (src/session.tsx context): CONTINUE AS GUEST → planner with GUEST MODE badge; rectangle only, no Saved Builds, no SAVE/PDF, material list locked
 - Login button → /login screen (username, password, LOGIN, CREATE ACCOUNT, CONTINUE AS GUEST) — UI only, awaiting user parameters for auth behavior
@@ -42,3 +43,9 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - P1: Share/export blueprint + material list (PDF / image)
 - P1: Railings & stairs materials
 - P2: L-shape/multi-level, metric toggle, pricing, saved projects
+
+## Update (June 2026)
+- Fixed: extra BACK on login after signup→logout (BACK only shows in guest mode; logout replaces to /login).
+- Saved builds: EDIT (prefills planner, EDITING banner, results UPDATE keeps same build) and DUPLICATE ("<name> (copy)").
+- Admin page (ALERTS): REQUESTS / USERS tabs. USERS lists all non-admin accounts with status; GIVE FULL ACCESS / REMOVE FULL ACCESS.
+- API: GET /api/admin/users, POST /api/admin/users/{username}/{grant|revoke} (admin only). Revoked users get access_request "revoked".

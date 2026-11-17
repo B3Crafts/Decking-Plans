@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only retest of the iteration_8 fixes at 390x844. All 3 items pass. (1) Guest planner -> LOGIN: login-back-button is visible on the first render with no typing needed. Checked 3 times in a row, including after a reload, after logout->guest, and on a deep link to /login as a guest. Every time, BACK returned to the guest planner at '/'. (2) Fresh login -> CREATE ACCOUNT -> signup -> planner -> LOG OUT shows a single login screen with no BACK, even after typing. (3) Saved builds EDIT from a planner that was scrolled down (input-width at top=-448) returns to the planner scrolled to the top: input-width is in the viewport and editing-banner reads 'EDITING · TEST_EDIT9'. All fields were prefilled. Changing depth then GENERATE gave save-build-button UPDATE, the sheet confirm UPDATE with the name prefilled, and the toast 'SAVED FOR TEST_EDIT9'. Saved builds still had 1 card, with the updated 14' x 12'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "planner (EDIT from saved)", "issues": ["Cosmetic, carried over from iteration 8: the build params (?w=..&d=..) stay in the URL query after EDIT on web. Only bid/cn are cleared."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "login.tsx: BACK is now gated on status==='guest' alone, and back() falls back to router.replace('/') when there is no history. This is correct and was verified with a deep link."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (3/3 retest items)"},
+  "seed_data_creation": "Created the user test_ui9_26776 through the signup UI and deleted it by exact username from the users collection. The admin bbengtson was not changed. The saved build TEST_Edit9 lives only in the browser context's localStorage.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "SaveBuildSheet buttons can report 'outside of the viewport' right after the sheet opens because of its animation. Wait about 700ms and use locator.dispatch_event('click'). Saved builds are kept in localStorage per browser context.",
+  "rca_of_issue": ""
+}

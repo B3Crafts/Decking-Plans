@@ -68,7 +68,7 @@ class TestMe:
     def test_me_valid_token(self, token):
         r = requests.get(f"{BASE_URL}/api/auth/me", headers={"Authorization": f"Bearer {token}"}, timeout=20)
         assert r.status_code == 200
-        assert r.json() == {"username": "bbengtson", "role": "admin"}
+        d = r.json(); assert d["username"] == "bbengtson" and d["role"] == "admin" and d["tier"] == "full"
 
     def test_me_bad_token(self):
         r = requests.get(f"{BASE_URL}/api/auth/me", headers={"Authorization": "Bearer not.a.token"}, timeout=20)

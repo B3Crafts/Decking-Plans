@@ -6,22 +6,45 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, Segmented } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
+import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-// Create-account form (UI only). Submission is wired up once the next requirements arrive.
+// Create-account form: guest accounts are active right away; full access waits for admin approval.
 export default function SignupScreen() {
   const s = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { register } = useSession();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [business, setBusiness] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [access, setAccess] = useState<"guest" | "full">("full");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/login"));
+
+  const submit = async () => {
+    if (busy) return;
+    if (!name.trim() || !email.trim() || !username.trim() || !password) return setError("FILL IN NAME, EMAIL, USERNAME AND PASSWORD.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError("ENTER A VALID EMAIL ADDRESS.");
+    if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username.trim())) return setError("USERNAME: 3+ LETTERS, NUMBERS, DOT, DASH OR UNDERSCORE.");
+    if (password.length < 6) return setError("PASSWORD MUST BE AT LEAST 6 CHARACTERS.");
+    setBusy(true);
+    setError(null);
+    try {
+      await register({ name: name.trim(), email: email.trim(), business: business.trim(), username: username.trim(), password, access });
+      if (router.canDismiss()) router.dismissAll();
+      router.replace("/");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "COULD NOT CREATE ACCOUNT. TRY AGAIN.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const field = (label: string, value: string, onChange: (v: string) => void, testID: string, extra: Partial<React.ComponentProps<typeof TextInput>> = {}) => (
     <>
@@ -59,11 +82,16 @@ export default function SignupScreen() {
           />
         </View>
         <Text style={s.hint} testID="signup-access-hint">
-          {access === "guest" ? "Guest: rectangle decks only. No material list, saving or PDF export." : "Full access: L-shapes, material lists, saved builds and PDF export."}
+          {access === "guest" ? "Guest: rectangle decks only. No material list, saving or PDF export." : "Full access needs approval. You can use the guest planner until your request is approved."}
         </Text>
+        {error && (
+          <View style={s.errorBox} testID="signup-error">
+            <Text style={s.errorText}>{error}</Text>
+          </View>
+        )}
 
         <View style={s.actions}>
-          <BigButton testID="signup-submit-button" label="CREATE ACCOUNT" onPress={() => {}} />
+          <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : access === "full" ? "REQUEST FULL ACCESS" : "CREATE ACCOUNT"} onPress={submit} />
         </View>
       </KeyboardAwareScrollView>
     </View>
@@ -83,4 +111,6 @@ const useStyles = makeStyles((c) => ({
   segWrap: { marginTop: 24, marginHorizontal: -16, borderBottomWidth: 2, borderColor: c.border },
   hint: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 12, lineHeight: 18 },
   actions: { marginTop: 32 },
+  errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
+  errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
 }));

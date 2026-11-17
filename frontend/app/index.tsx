@@ -1,7 +1,7 @@
-import { Redirect, useRouter } from "expo-router";
-import { useState } from "react";
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
+import { KeyboardAwareScrollView, KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
@@ -31,11 +31,67 @@ export default function InputScreen() {
   const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
-  const { guest, status, user, logout } = useSession();
+  const { guest, status, user, logout, refresh, authFetch } = useSession();
+  const [pending, setPending] = useState(0);
+  const isAdmin = user?.role === "admin";
+
+  // Re-check account on focus (picks up approvals) and load the admin's pending-request count.
+  useFocusEffect(
+    useCallback(() => {
+      if (status !== "user") return;
+      refresh();
+      if (isAdmin) {
+        authFetch("/api/admin/requests")
+          .then((r) => (r.ok ? r.json() : []))
+          .then((list: unknown[]) => setPending(list.length))
+          .catch(() => {});
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [status, isAdmin]),
+  );
   const [wingPos, setWingPos] = useState<WingPos>("front-left");
   const [wingW, setWingW] = useState({ ft: "8", in: "0" });
   const [wingD, setWingD] = useState({ ft: "8", in: "0" });
   const [showErrors, setShowErrors] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; customer: string } | null>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+
+  // A saved build opened with EDIT arrives here with its params: prefill every field.
+  const ep = useLocalSearchParams<Record<string, string>>();
+  useEffect(() => {
+    if (!ep.bid) return;
+    const split = (v: string | undefined) => {
+      const n = Number(v) || 0;
+      return { ft: String(Math.floor(n / 12)), in: String(Math.round((n % 12) * 100) / 100) };
+    };
+    setWidth(split(ep.w));
+    setDepth(split(ep.d));
+    setHeight(split(ep.h));
+    if (["12", "16", "24"].includes(ep.sp)) setSpacing(Number(ep.sp) as 12 | 16 | 24);
+    if (["2x8", "2x10", "2x12"].includes(ep.js)) setJoistSize(ep.js as JoistSize);
+    setBoardType(ep.bt === "composite" ? "composite" : "wood");
+    setRailing(ep.rl === "wood" || ep.rl === "aluminum" ? ep.rl : "none");
+    setFooting(ep.ft === "diamond" ? "diamond" : "concrete");
+    setStairSide((ep.ss || "none") as StairSide);
+    setStairPos(ep.spos === "start" || ep.spos === "end" ? ep.spos : "center");
+    if (["36", "48", "60"].includes(ep.sw)) setStairWidth(Number(ep.sw) as 36 | 48 | 60);
+    setAttached(ep.at === "1");
+    setShape(ep.sh === "l" ? "l" : "rect");
+    if (["front-left", "front-right", "side-left", "side-right"].includes(ep.wp)) setWingPos(ep.wp as WingPos);
+    if (ep.sh === "l") {
+      setWingW(split(ep.ww));
+      setWingD(split(ep.wd));
+    }
+    setEditing({ id: ep.bid, customer: ep.cn ?? "" });
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    router.setParams({ bid: undefined, cn: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ep.bid]);
+
+  const signOut = async () => {
+    await logout();
+    router.replace("/login");
+  };
 
   const w = toIn(width.ft, width.in);
   const d = toIn(depth.ft, depth.in);
@@ -77,6 +133,7 @@ export default function InputScreen() {
         w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing,
         ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
         sh: isL ? "l" : "rect", wp: wingPos, ww: String(ww), wd: String(wd),
+        ...(editing ? { bid: editing.id, cn: editing.customer } : {}),
       },
     });
   };
@@ -88,27 +145,52 @@ export default function InputScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <View style={s.headerRow}>
-          <Pressable testID="login-button" onPress={() => (user ? logout() : router.push("/login"))} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+          <Pressable testID="login-button" onPress={() => (user ? signOut() : router.push("/login"))} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
             <Text style={s.loginBtnText}>{user ? "LOG OUT" : "LOGIN"}</Text>
           </Pressable>
           {guest ? (
             <View style={s.guestBadge} testID="guest-mode-badge">
-              <Text style={s.guestBadgeText}>GUEST MODE</Text>
+              <Text style={s.guestBadgeText}>{user?.access_request === "pending" ? "APPROVAL PENDING" : "GUEST MODE"}</Text>
             </View>
           ) : (
-            <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
-              <Text style={s.savedBtnText}>SAVED BUILDS</Text>
-            </Pressable>
+            <View style={s.headerBtns}>
+              {user?.role === "admin" && (
+                <Pressable testID="open-notifications-button" onPress={() => router.push("/notifications")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+                  <Text style={s.savedBtnText}>ALERTS{pending ? ` (${pending})` : ""}</Text>
+                </Pressable>
+              )}
+              <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+                <Text style={s.savedBtnText}>SAVED BUILDS</Text>
+              </Pressable>
+            </View>
           )}
         </View>
         <Text style={s.title} testID="app-title">DECK PLANNER</Text>
       </View>
+      {editing && !guest && (
+        <View style={s.editBar} testID="editing-banner">
+          <Text style={s.editText} numberOfLines={1}>EDITING · {editing.customer.toUpperCase()}</Text>
+          <Pressable testID="stop-editing-button" onPress={() => setEditing(null)} style={({ pressed }) => [s.editStop, pressed && s.savedBtnPressed]} hitSlop={8}>
+            <Text style={s.editStopText}>NEW BUILD</Text>
+          </Pressable>
+        </View>
+      )}
 
-      <KeyboardAwareScrollView contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
         <SectionLabel index="01" title="DIMENSIONS" />
         {guest ? (
           <View style={s.guestNote} testID="guest-restrictions-note">
-            <Text style={s.guestNoteText}>GUEST: RECTANGLE DECKS ONLY. LOG IN FOR L-SHAPES, MATERIAL LISTS, SAVING AND PDF EXPORT.</Text>
+            <Text style={s.guestNoteText}>
+              {user?.access_request === "pending"
+                ? "FULL ACCESS REQUEST PENDING APPROVAL. UNTIL THEN: RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
+                : user?.access_request === "denied"
+                  ? "FULL ACCESS REQUEST WAS DENIED. RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
+                  : user?.access_request === "revoked"
+                    ? "FULL ACCESS WAS REMOVED BY THE ADMIN. RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
+                    : user
+                    ? "GUEST ACCOUNT: RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
+                    : "GUEST: RECTANGLE DECKS ONLY. LOG IN FOR L-SHAPES, MATERIAL LISTS, SAVING AND PDF EXPORT."}
+            </Text>
           </View>
         ) : (
           <Segmented testID="seg-shape" label="DECK SHAPE" value={shape} onChange={setShape} options={[{ label: "RECTANGLE", value: "rect" }, { label: "L-SHAPE", value: "l" }]} />
@@ -199,6 +281,7 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surface },
   kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  headerBtns: { flexDirection: "row", gap: 8 },
   savedBtn: { borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   savedBtnPressed: { backgroundColor: c.surfaceTertiary },
   savedBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
@@ -213,6 +296,10 @@ const useStyles = makeStyles((c) => ({
   areaLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, letterSpacing: 1 },
   areaValue: { fontFamily: fonts.mono, fontSize: 20, fontWeight: "700", color: c.brand },
   endRule: { borderTopWidth: 2, borderColor: c.border },
+  editBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8, paddingVertical: 6, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },
+  editText: { flex: 1, fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse, letterSpacing: 1 },
+  editStop: { borderWidth: 2, borderColor: c.onSurfaceInverse, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
+  editStopText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurfaceInverse, letterSpacing: 1 },
   errorBox: { marginBottom: 12, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 14, color: c.error },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },

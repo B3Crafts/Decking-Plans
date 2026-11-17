@@ -1,0 +1,35 @@
+{
+  "summary": "Tested self sign-up and the admin notifications (full-access request) feature, backend and frontend, at a 390x844 viewport. Backend: 28/28 pytest tests pass. Covered: register as full/guest, username lowercasing, duplicate 409, bad email/password/access/username 422, admin list 401/403/200 (only pending users, no _id or password_hash), approve, deny, a second decision returning 404, unknown user/action 404. Frontend: everything requested passed. Signup validation errors (empty, email, password, duplicate) show in signup-error. FULL signup lands on / with APPROVAL PENDING and restricted features (no seg-shape, material-list-locked, no PDF/SAVE). The admin header shows ALERTS (2) + SAVED BUILDS. /notifications lists both pending requests, and the guest-type signup is not listed. Approve and deny remove the item and show the notifications-done banner. The approved user gets full access (L-shape, material list, PDF, SAVE). The denied user stays restricted with the denied note. A non-admin opening /notifications or /saved is redirected to /. An approval made while the user is signed in is picked up when the planner screen regains focus. One minor navigation-stack issue found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/requests/{username}/{decision}", "issue": "The path username is not lowercased before lookup, but register stores usernames lowercased. An admin client sending a mixed-case username gets 404. The UI is unaffected because it sends the stored username."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Login screen after logout", "issue": "After the flow login -> CREATE ACCOUNT -> signup -> planner -> LOG OUT, two login screens are mounted in the stack and login-back-button (BACK) is visible on the login page. router.dismissTo('/') after signup does not clear the original /login route when / was not in the stack, so logging out pushes another /login. Not seen when logging out after a plain login.", "testID": "login-back-button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "notifications", "issues": ["The done banner shows the username uppercased (TEST_UI_DN... DENIED), while the cards show it lowercase as @username. Minor inconsistency."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_register_requests.py", "/app/backend/tests/test_auth.py", "/app/test_reports/pytest/pytest_iter7.xml"],
+  "action_items": [
+    "LOW: Fix navigation-stack accumulation after signup. After a successful register, use router.replace('/') or reset the stack so /login is not left underneath; logout should not show BACK on login.",
+    "LOW: Lowercase the {username} path param in decide_request in server.py to match register's normalization."
+  ],
+  "critical_code_review_comments": [
+    "Guest/full gating is enforced only on the client. Saved builds and PDF are local, so there is currently no backend resource to protect. If server-side builds are added, gate them on tier.",
+    "The decide() handler in notifications.tsx treats 404 as success and removes the item. That is OK for a race (already decided) but hides a typo or unknown-user error."
+  ],
+  "updated_files": ["/app/backend/tests/test_auth.py (updated an outdated /auth/me exact-dict assertion to account for the new tier/access_request fields)", "/app/backend/tests/test_register_requests.py (new)"],
+  "success_rate": {"backend": "100%", "frontend": "100% of requested flows (1 low-priority nav-stack issue)"},
+  "seed_data_creation": "Created test_* users via API/UI and deleted all of them by username at the end. 0 test_ users remain; bbengtson is untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Usernames are lowercased by register, so TEST_ prefixes become test_. On web, logged-out stacks can keep hidden duplicate screens; use '[data-testid=x]:visible' selectors. SAVE on results opens a customer-name modal. The ALERTS count is only shown when it is greater than 0.",
+  "rca_of_issue": "Login BACK after logout: signup.tsx calls router.dismissTo('/') when canDismiss() is true. When the app started on /login, '/' is not in the stack, so dismissTo pushes '/' on top of [login, signup]. Logging out then redirects to /login again, leaving two login screens."
+}

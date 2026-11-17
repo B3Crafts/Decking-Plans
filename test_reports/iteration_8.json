@@ -1,0 +1,31 @@
+{
+  "summary": "Backend: 39/39 pytest pass (new test_admin_users.py, 11 tests, plus the existing auth/register/requests suites). Covered GET /api/admin/users (401/403, response shape, no _id/password_hash, admin left out), grant/revoke (404 for unknown action, unknown user and the admin username) and mixed-case approve/deny. Frontend at 390x844: signup->logout now shows one login screen with no BACK (fixed). Banner username is lowercase and matches the card (fixed). Admin tabs, USERS cards, status badges and grant/revoke all work, and the banner updates. A revoked user gets the restricted planner (FULL ACCESS WAS REMOVED note, no seg-shape, material-list-locked, no SAVE/PDF, /saved and /notifications redirect). Saved builds: DUPLICATE, EDIT prefill (all fields, including the L-shape wing), editing banner, UPDATE kicker/label, update without a duplicate entry, stop-editing then a new save, and EDIT from a deep link to /saved all work. ONE REGRESSION: guest planner -> LOGIN no longer shows the BACK button on first render.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "login.tsx BACK button", "issue": "Guest planner -> LOGIN: login-back-button does not render on mount. It only appears after a later re-render (for example typing in the username field), which also shifts the layout. Cause: `status === 'guest' && router.canGoBack()` is checked during the first render of the newly pushed screen, and canGoBack() is not reactive, so it still returns false at that moment. Reproduced 3 times: fresh guest, guest after reload, and logout->guest. Reference: /app/frontend/app/login.tsx:48", "testID": "login-back-button", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "planner (EDIT from saved)", "issues": ["After EDIT the planner keeps its earlier scroll position (opened mid-page), so the top dimension fields are not visible right away. Consider scrolling to the top when editing starts.", "Build params stay in the URL query (?w=..&d=..) after EDIT. Only bid/cn are cleared. This is cosmetic on web."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_admin_users.py", "/app/backend/tests/test_register_requests.py", "/app/backend/tests/test_auth.py", "/app/test_reports/pytest/pytest_results_iter8.xml"],
+  "action_items": [
+    "Fix the login BACK regression: render the button when `status === 'guest'` alone (back() already falls back to router.replace('/')), or keep canGoBack in state set from useNavigation()/useEffect after mount. Then check that guest->LOGIN shows BACK right away and signup->logout still shows no BACK.",
+    "Optional: scroll the planner to the top when an EDIT prefill is applied."
+  ],
+  "critical_code_review_comments": [
+    "results.tsx: an edited build that was deleted in /saved will be re-created under the old id by UPDATE. This is acceptable but worth knowing.",
+    "Granting a user who has a PENDING request from the USERS tab sets access_request=approved, so the request disappears from REQUESTS. This is consistent behaviour.",
+    "server.py manage_user/decide_request return 404 for an unknown action, which is fine. The routes match /admin/users/{u}/{action}, so other verbs hit the same handler, which is acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_admin_users.py"],
+  "success_rate": {"backend": "100% (39/39)", "frontend": "~95% (1 regression: guest login BACK button)"},
+  "seed_data_creation": "Created test_uisign_ffe79, test_uirev_5e5440, test_uipend_a1 and test_uideny_b2 for the UI tests, then deleted them by exact username. The pytest users are removed by the module fixture. The admin bbengtson was not changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To check that a Segmented option is selected, compare backgrounds: the active option has a white background (rgb(255,255,255)) and inactive ones are rgb(22,22,22). Saved builds live in browser localStorage, so they are created per browser context. The ALERTS (n) count loads async; wait about 2s before reading it.",
+  "rca_of_issue": "login-back-button: canGoBack() is called during render. On first mount of the pushed /login screen the navigation state is not yet committed for this check, so it returns false. Any later re-render returns true. Repro: CONTINUE AS GUEST -> tap LOGIN -> no BACK -> type a character -> BACK appears."
+}

@@ -18,8 +18,8 @@ export default function ResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; sh?: string; wp?: string; ww?: string; wd?: string; bid?: string; cn?: string }>();
-  const { status } = useSession();
-  const guest = status !== "user"; // only a signed-in user gets full access
+  const { status, full } = useSession();
+  const guest = !full; // only full-access accounts get every feature
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
   const [customer, setCustomer] = useState(p.cn ?? "");
   const [sheetOpen, setSheetOpen] = useState(false);

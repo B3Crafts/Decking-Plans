@@ -4,17 +4,17 @@ import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { deleteBuild, listBuilds, SavedBuild } from "@/src/builds";
+import { deleteBuild, listBuilds, SavedBuild, saveBuild } from "@/src/builds";
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function SavedScreen() {
-  const { status } = useSession();
+  const { status, full } = useSession();
   if (status === "loading") return null;
   if (status === "signedOut") return <Redirect href="/login" />;
-  if (status !== "user") return <Redirect href="/" />;
+  if (!full) return <Redirect href="/" />;
   return <SavedList />;
 }
 
@@ -37,6 +37,13 @@ function SavedList() {
     const q = query.trim().toLowerCase();
     return (builds ?? []).filter((b) => !q || b.customer.toLowerCase().includes(q));
   }, [builds, query]);
+
+  const edit = (b: SavedBuild) => router.dismissTo({ pathname: "/", params: { ...b.params, bid: b.id, cn: b.customer } });
+
+  const duplicate = async (b: SavedBuild) => {
+    await saveBuild({ customer: `${b.customer} (copy)`, summary: b.summary, params: b.params });
+    setBuilds(await listBuilds());
+  };
 
   const remove = async (id: string) => {
     await deleteBuild(id);
@@ -75,7 +82,8 @@ function SavedList() {
           ) : undefined
         }
         renderItem={({ item }) => (
-          <View style={s.row} testID={`saved-build-${item.id}`}>
+          <View style={s.card} testID={`saved-build-${item.id}`}>
+          <View style={s.row}>
             <Pressable
               style={({ pressed }) => [s.rowMain, pressed && s.rowPressed]}
               testID={`open-build-${item.id}`}
@@ -100,6 +108,17 @@ function SavedList() {
               </Pressable>
             )}
           </View>
+          <View style={s.actions}>
+            <Pressable testID={`edit-build-${item.id}`} style={({ pressed }) => [s.action, pressed && s.rowPressed]} onPress={() => edit(item)}>
+              <MaterialDesignIcons name="pencil-outline" size={18} color={colors.onSurface} />
+              <Text style={s.actionText}>EDIT</Text>
+            </Pressable>
+            <Pressable testID={`duplicate-build-${item.id}`} style={({ pressed }) => [s.action, s.actionBorder, pressed && s.rowPressed]} onPress={() => duplicate(item)}>
+              <MaterialDesignIcons name="content-copy" size={18} color={colors.onSurface} />
+              <Text style={s.actionText}>DUPLICATE</Text>
+            </Pressable>
+          </View>
+          </View>
         )}
       />
 
@@ -117,7 +136,12 @@ const useStyles = makeStyles((c) => ({
   title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   search: { marginTop: 12, borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 14, paddingHorizontal: 12, minHeight: 48 },
   list: { paddingVertical: 16, paddingHorizontal: 16, gap: 12, flexGrow: 1 },
-  row: { flexDirection: "row", borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  card: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  row: { flexDirection: "row" },
+  actions: { flexDirection: "row", borderTopWidth: 2, borderColor: c.border },
+  action: { flex: 1, flexDirection: "row", gap: 6, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  actionBorder: { borderLeftWidth: 2, borderColor: c.border },
+  actionText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   rowMain: { flex: 1, padding: 12 },
   rowPressed: { backgroundColor: c.surfaceTertiary },
   customer: { fontFamily: fonts.display, fontSize: 20, fontWeight: "900", color: c.onSurface },

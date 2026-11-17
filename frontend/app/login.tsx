@@ -19,10 +19,13 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { login, continueAsGuest } = useSession();
+  const { login, continueAsGuest, status } = useSession();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const toPlanner = () => (router.canDismiss() ? router.dismissTo("/") : router.replace("/"));
+  const toPlanner = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace("/");
+  };
 
   const submit = async () => {
     if (busy) return;
@@ -42,7 +45,7 @@ export default function LoginScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        {router.canGoBack() && (
+        {status === "guest" && (
           <Pressable testID="login-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
             <Text style={s.backText}>BACK</Text>
           </Pressable>

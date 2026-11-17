@@ -1,4 +1,5 @@
 import asyncio
+import re
 from contextlib import suppress
 from fastapi import FastAPI, APIRouter, Query, Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
@@ -9,6 +10,7 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo.errors import DuplicateKeyError
 import os
 import logging
 from pathlib import Path
@@ -54,11 +56,42 @@ class Token(BaseModel):
     token_type: str = "bearer"
     username: str
     role: str
+    tier: str
+    access_request: str
 
 
 class PublicUser(BaseModel):
     username: str
     role: str
+    tier: str  # "full" or "guest"
+    access_request: str  # "none" | "pending" | "approved" | "denied" | "revoked"
+
+
+def to_public(u: dict) -> PublicUser:
+    admin = u.get("role") == "admin"
+    return PublicUser(
+        username=u["username"],
+        role=u.get("role", "user"),
+        tier="full" if admin else u.get("tier", "guest"),
+        access_request=u.get("access_request", "none"),
+    )
+
+
+class RegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    email: str = Field(min_length=3, max_length=120)
+    business: str = Field(default="", max_length=120)
+    username: str = Field(min_length=3, max_length=40)
+    password: str = Field(min_length=6, max_length=128)
+    access: str = Field(pattern="^(guest|full)$")
+
+
+class AccessRequest(BaseModel):
+    username: str
+    name: str
+    email: str
+    business: str
+    created_at: str
 
 
 def create_access_token(username: str, role: str) -> str:
@@ -74,6 +107,8 @@ async def seed_admin() -> None:
             "username": ADMIN_USERNAME,
             "password_hash": password_hash.hash(ADMIN_PASSWORD),
             "role": "admin",
+            "tier": "full",
+            "access_request": "none",
             "disabled": False,
             "created_at": datetime.now(timezone.utc).isoformat(),
         })
@@ -88,10 +123,16 @@ async def current_user(token: str = Depends(oauth2_scheme)) -> PublicUser:
             raise err
     except InvalidTokenError:
         raise err
-    user = await db.users.find_one({"username": username}, {"_id": 0, "username": 1, "role": 1, "disabled": 1})
+    user = await db.users.find_one({"username": username}, {"_id": 0, "password_hash": 0})
     if not user or user.get("disabled", False):
         raise err
-    return PublicUser(username=user["username"], role=user["role"])
+    return to_public(user)
+
+
+async def admin_user(user: PublicUser = Depends(current_user)) -> PublicUser:
+    if user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin only")
+    return user
 
 
 async def ensure_indexes() -> None:
@@ -148,7 +189,87 @@ async def login(form: OAuth2PasswordRequestForm = Depends()):
     valid = password_hash.verify(form.password, stored)
     if not user or not valid or user.get("disabled", False):
         raise HTTPException(status_code=401, detail="Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
-    return Token(access_token=create_access_token(user["username"], user["role"]), username=user["username"], role=user["role"])
+    pub = to_public(user)
+    return Token(access_token=create_access_token(pub.username, pub.role), **pub.model_dump())
+
+
+@api_router.post("/auth/register", response_model=Token)
+async def register(body: RegisterIn):
+    username = body.username.strip().lower()
+    email = body.email.strip().lower()
+    if not re.fullmatch(r"[a-z0-9._-]{3,40}", username):
+        raise HTTPException(status_code=422, detail="Username can use letters, numbers, dot, dash and underscore only")
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address")
+    if await db.users.find_one({"username": username}):
+        raise HTTPException(status_code=409, detail="Username already taken")
+    doc = {
+        "username": username,
+        "password_hash": password_hash.hash(body.password),
+        "role": "user",
+        "tier": "guest",  # full access only after admin approval
+        "access_request": "pending" if body.access == "full" else "none",
+        "name": body.name.strip(),
+        "email": email,
+        "business": body.business.strip(),
+        "disabled": False,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    try:
+        await db.users.insert_one(doc)
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="Username already taken")
+    pub = to_public(doc)
+    return Token(access_token=create_access_token(pub.username, pub.role), **pub.model_dump())
+
+
+@api_router.get("/admin/requests", response_model=List[AccessRequest])
+async def list_requests(_: PublicUser = Depends(admin_user)):
+    docs = await db.users.find({"access_request": "pending"}, {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "created_at": 1}).sort("created_at", 1).to_list(500)
+    return [AccessRequest(**{"business": "", **d}) for d in docs]
+
+
+@api_router.post("/admin/requests/{username}/{decision}")
+async def decide_request(username: str, decision: str, _: PublicUser = Depends(admin_user)):
+    if decision not in ("approve", "deny"):
+        raise HTTPException(status_code=404, detail="Unknown action")
+    username = username.strip().lower()
+    update = {"tier": "full", "access_request": "approved"} if decision == "approve" else {"access_request": "denied"}
+    res = await db.users.update_one({"username": username, "access_request": "pending"}, {"$set": update})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="No pending request for this user")
+    return {"username": username, **update}
+
+
+class ManagedUser(BaseModel):
+    username: str
+    name: str
+    email: str
+    business: str
+    tier: str
+    access_request: str
+    created_at: str
+
+
+@api_router.get("/admin/users", response_model=List[ManagedUser])
+async def list_users(_: PublicUser = Depends(admin_user)):
+    docs = await db.users.find(
+        {"role": {"$ne": "admin"}},
+        {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "tier": 1, "access_request": 1, "created_at": 1},
+    ).sort("created_at", -1).to_list(1000)
+    return [ManagedUser(**{"name": "", "email": "", "business": "", "tier": "guest", "access_request": "none", "created_at": "", **d}) for d in docs]
+
+
+@api_router.post("/admin/users/{username}/{action}")
+async def manage_user(username: str, action: str, _: PublicUser = Depends(admin_user)):
+    if action not in ("grant", "revoke"):
+        raise HTTPException(status_code=404, detail="Unknown action")
+    username = username.strip().lower()
+    update = {"tier": "full", "access_request": "approved"} if action == "grant" else {"tier": "guest", "access_request": "revoked"}
+    res = await db.users.update_one({"username": username, "role": {"$ne": "admin"}}, {"$set": update})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"username": username, **update}
 
 
 @api_router.get("/auth/me", response_model=PublicUser)

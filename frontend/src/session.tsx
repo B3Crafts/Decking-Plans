@@ -2,64 +2,111 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 
 import { storage } from "@/src/utils/storage";
 
-// App session: a signed-in user has full access; guests get a limited planner
-// (rectangle only, no saving, export or material list).
+// App session: users with full tier (or admin) get full access; guests and
+// limited accounts get a restricted planner (rectangle only, no saving, export or material list).
 const TOKEN_KEY = "auth_token";
 const GUEST_KEY = "guest_mode";
 const API = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-type User = { username: string; role: string };
+export type User = { username: string; role: string; tier: string; access_request: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
+export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "full" };
 type Session = {
   status: Status;
-  guest: boolean;
+  full: boolean; // full access to every feature
+  guest: boolean; // restricted planner
   user: User | null;
   login: (username: string, password: string) => Promise<void>;
+  register: (input: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
   continueAsGuest: () => void;
+  refresh: () => Promise<void>;
+  authFetch: (path: string, init?: RequestInit) => Promise<Response>;
 };
 
 const SessionContext = createContext<Session | null>(null);
+
+const errorText = async (res: Response, fallback: string) => {
+  try {
+    const d = await res.json();
+    return typeof d.detail === "string" ? d.detail.toUpperCase() : fallback;
+  } catch {
+    return fallback;
+  }
+};
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<User | null>(null);
 
+  const fetchMe = useCallback(async (): Promise<User | null> => {
+    const token = await storage.secureGet(TOKEN_KEY, "");
+    if (!token) return null;
+    const res = await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (res.status === 401) {
+      await storage.secureRemove(TOKEN_KEY);
+      return null;
+    }
+    if (!res.ok) throw new Error("server");
+    return res.json();
+  }, []);
+
   // Restore a saved session on launch.
   useEffect(() => {
     (async () => {
-      const token = await storage.secureGet(TOKEN_KEY, "");
-      if (!token) return setStatus((await storage.getItem(GUEST_KEY, false)) ? "guest" : "signedOut");
       try {
-        const res = await fetch(`${API}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
-        if (!res.ok) throw new Error("expired");
-        setUser(await res.json());
-        setStatus("user");
+        const me = await fetchMe();
+        if (me) {
+          setUser(me);
+          return setStatus("user");
+        }
       } catch {
-        await storage.secureRemove(TOKEN_KEY);
-        setStatus("signedOut");
+        // offline or server error: fall through to signed-out / guest
       }
+      setStatus((await storage.getItem(GUEST_KEY, false)) ? "guest" : "signedOut");
     })();
-  }, []);
+  }, [fetchMe]);
 
-  const login = useCallback(async (username: string, password: string) => {
-    let res: Response;
-    try {
-      res = await fetch(`${API}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ username: username.trim(), password }).toString(),
-      });
-    } catch {
-      throw new Error("CAN'T REACH THE SERVER. CHECK YOUR CONNECTION.");
-    }
-    if (!res.ok) throw new Error(res.status === 401 ? "INCORRECT USERNAME OR PASSWORD." : "LOGIN FAILED. TRY AGAIN.");
-    const data = await res.json();
+  const startSession = useCallback(async (data: User & { access_token: string }) => {
     await storage.secureSet(TOKEN_KEY, data.access_token);
     await storage.removeItem(GUEST_KEY);
-    setUser({ username: data.username, role: data.role });
+    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request };
+    setUser(u);
     setStatus("user");
+    return u;
   }, []);
+
+  const login = useCallback(
+    async (username: string, password: string) => {
+      let res: Response;
+      try {
+        res = await fetch(`${API}/api/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ username: username.trim().toLowerCase(), password }).toString(),
+        });
+      } catch {
+        throw new Error("CAN'T REACH THE SERVER. CHECK YOUR CONNECTION.");
+      }
+      if (!res.ok) throw new Error(res.status === 401 ? "INCORRECT USERNAME OR PASSWORD." : "LOGIN FAILED. TRY AGAIN.");
+      await startSession(await res.json());
+    },
+    [startSession],
+  );
+
+  const register = useCallback(
+    async (input: RegisterInput) => {
+      let res: Response;
+      try {
+        res = await fetch(`${API}/api/auth/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+      } catch {
+        throw new Error("CAN'T REACH THE SERVER. CHECK YOUR CONNECTION.");
+      }
+      if (!res.ok) throw new Error(await errorText(res, "COULD NOT CREATE ACCOUNT. TRY AGAIN."));
+      return startSession(await res.json());
+    },
+    [startSession],
+  );
 
   const logout = useCallback(async () => {
     await storage.secureRemove(TOKEN_KEY);
@@ -74,7 +121,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus("guest");
   }, []);
 
-  const value = useMemo(() => ({ status, guest: status === "guest", user, login, logout, continueAsGuest }), [status, user, login, logout, continueAsGuest]);
+  // Re-check the account (e.g. after an admin approves full access).
+  const refresh = useCallback(async () => {
+    try {
+      const me = await fetchMe();
+      if (me) setUser(me);
+      else if (status === "user") await logout();
+    } catch {
+      // keep current state when offline
+    }
+  }, [fetchMe, logout, status]);
+
+  const authFetch = useCallback(async (path: string, init: RequestInit = {}) => {
+    const token = await storage.secureGet(TOKEN_KEY, "");
+    return fetch(`${API}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` } });
+  }, []);
+
+  const value = useMemo(() => {
+    const full = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
+    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, continueAsGuest, refresh, authFetch };
+  }, [status, user, login, register, logout, continueAsGuest, refresh, authFetch]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
