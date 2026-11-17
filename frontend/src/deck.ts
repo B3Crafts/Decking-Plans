@@ -35,6 +35,7 @@ export type StairPlan = {
   treads: number;
   runIn: number;
   stringers: number;
+  rail: { lines: [Pt, Pt][]; posts: Pt[] } | null; // stair handrails (plan view)
 };
 
 function stairLayout(input: DeckInput): StairPlan | null {
@@ -52,7 +53,7 @@ function stairLayout(input: DeckInput): StairPlan | null {
   const out = { front: { x: 0, y: 1 }, back: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[side];
   const treads = risers - 1;
   const stringers = Math.floor(sw / (boardType === "composite" ? 12 : 16)) + 1;
-  return { side, a, b, out, widthIn: sw, risers, riserIn: heightIn / risers, treads, runIn: treads * TREAD_RUN_IN, stringers };
+  return { side, a, b, out, widthIn: sw, risers, riserIn: heightIn / risers, treads, runIn: treads * TREAD_RUN_IN, stringers, rail: null };
 }
 
 // Railing on exposed sides: left, front, right (+ back when freestanding), with a gap at the stair opening.
@@ -303,6 +304,15 @@ export function calculateDeck(input: DeckInput): DeckPlan {
       const sideBays = Math.max(1, Math.ceil(slopeIn / maxBay));
       const houseTopPost = attached && (stairs.side === "left" || stairs.side === "right") && Math.min(stairs.a.y, stairs.b.y) < 1 ? 1 : 0;
       const extraPosts = sideBays * 2 + houseTopPost; // bottom + intermediate posts per side (+ top post at house wall)
+      const lines: [Pt, Pt][] = [];
+      const railPts: Pt[] = [];
+      for (const e of [stairs.a, stairs.b]) {
+        const end = { x: e.x + stairs.out.x * runIn, y: e.y + stairs.out.y * runIn };
+        lines.push([e, end]);
+        const atHouse = houseTopPost && e.y < 1;
+        for (let k = atHouse ? 0 : 1; k <= sideBays; k++) railPts.push({ x: e.x + (end.x - e.x) * (k / sideBays), y: e.y + (end.y - e.y) * (k / sideBays) });
+      }
+      stairs.rail = { lines, posts: railPts };
       if (input.railing === "wood") {
         const pieces = 2 * Math.ceil(slopeIn / 192);
         const bal = 2 * Math.ceil(runIn / 5);

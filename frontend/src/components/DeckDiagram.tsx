@@ -133,6 +133,7 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
         )}
         {plan.rail && <LegendItem swatch={colors.success} label={`${plan.input.railing.toUpperCase()} RAILING · ${plan.rail.posts.length} POSTS`} />}
         {st && <LegendItem swatch={colors.surfaceTertiary} label={`STAIRS ${st.side.toUpperCase()} · ${ftIn(st.widthIn)} W · ${st.risers} RISERS`} />}
+        {st?.rail && <LegendItem swatch={colors.success} label={`STAIR RAIL · ${st.rail.posts.length} POSTS`} />}
       </View>
     </View>
   );
@@ -158,10 +159,12 @@ function StairsDrawing({ plan, unit }: { plan: DeckPlan; unit: number }) {
           <Line key={`t${i}`} y1={y} y2={y + h} x1={st.side === "right" ? W + d : -d} x2={st.side === "right" ? W + d : -d} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
         ),
       )}
-      {plan.rail && st.risers >= 4 &&
-        (horiz
-          ? [x, x + w].map((sx, i) => <Line key={`sr${i}`} x1={sx} x2={sx} y1={y} y2={y + h} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />)
-          : [y, y + h].map((sy, i) => <Line key={`sr${i}`} y1={sy} y2={sy} x1={x} x2={x + w} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />))}
+      {st.rail?.lines.map(([p1, p2], i) => (
+        <Line key={`sr${i}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />
+      ))}
+      {st.rail?.posts.map((pt, i) => (
+        <Rect key={`sp${i}`} x={pt.x - unit * 1.3} y={pt.y - unit * 1.3} width={unit * 2.6} height={unit * 2.6} fill={colors.success} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+      ))}
       <SvgText x={x + w / 2} y={y + h / 2 + unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">DN</SvgText>
     </G>
   );
