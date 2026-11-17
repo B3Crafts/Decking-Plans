@@ -316,7 +316,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
         const sec = ALU_SECTIONS_IN.find((s2) => s2 >= slopeIn / sideBays)!;
         stairItems.push(
           { key: "stair-rail-sections", name: "Aluminum stair sections", spec: `36" x ${ftIn(sec)} stair rail`, qty: sideBays * 2, unit: "pcs" },
-          { key: "stair-rail-posts", name: "Aluminum stair posts", spec: '2-1/2" x 36" w/ base plate', qty: extraPosts, unit: "pcs" },
+          { key: "stair-rail-posts", name: "Aluminum stair posts", spec: '2-1/2" x 42" w/ base plate', qty: extraPosts, unit: "pcs" },
         );
       }
     }
