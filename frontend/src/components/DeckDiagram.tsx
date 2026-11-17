@@ -55,39 +55,39 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
               {Array.from({ length: Math.ceil((W + unit * 8) / (unit * 3)) }, (_, i) => {
                 const x = ox - unit * 4 + i * unit * 3;
                 const hgt = pad * 0.5 - unit;
-                return <Line key={`h${i}`} x1={x} y1={top - unit} x2={x + hgt} y2={top - pad * 0.5} stroke={colors.onSurface} strokeWidth={unit * 0.5} />;
+                return <Line key={`h${i}`} x1={x} y1={top - unit} x2={x + hgt} y2={top - pad * 0.5} stroke={colors.onDiagram} strokeWidth={unit * 0.5} />;
               })}
-              <SvgText x={ox + W / 2} y={top - pad * 0.5 - unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">HOUSE</SvgText>
+              <SvgText x={ox + W / 2} y={top - pad * 0.5 - unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onDiagram} textAnchor="middle">HOUSE</SvgText>
             </G>
           )}
 
           <G x={ox} y={top}>
-            <Rect x={0} y={0} width={W} height={D} fill={colors.surfaceSecondary} stroke={colors.onSurface} strokeWidth={unit * 0.8} />
+            <Rect x={0} y={0} width={W} height={D} fill={colors.diagramFill} stroke={colors.onDiagram} strokeWidth={unit * 0.8} />
             {st && <StairsDrawing plan={plan} unit={unit} />}
 
             {layer === "decking" ? (
               plan.composite ? (
                 <CompositeDecking plan={plan} unit={unit} />
               ) : (
-                boardLines.map((y, i) => <Line key={`b${i}`} x1={0} y1={y} x2={W} y2={y} stroke={colors.muted} strokeWidth={unit * 0.25} />)
+                boardLines.map((y, i) => <Line key={`b${i}`} x1={0} y1={y} x2={W} y2={y} stroke={colors.diagramMuted} strokeWidth={unit * 0.25} />)
               )
             ) : (
               <G>
                 {plan.joistXs.map((x, i) => (
-                  <Line key={`j${i}`} x1={x} y1={0} x2={x} y2={D} stroke={colors.onSurface} strokeWidth={unit * 0.5} />
+                  <Line key={`j${i}`} x1={x} y1={0} x2={x} y2={D} stroke={colors.onDiagram} strokeWidth={unit * 0.5} />
                 ))}
                 {plan.composite?.breakerXs.flatMap((bx, i) =>
                   [bx - 1.5, bx + plan.composite!.frameW + 1.5].map((x, k) => (
-                    <Rect key={`bj${i}-${k}`} x={x - 1.5} y={0} width={3} height={D} fill={colors.brandSecondary} stroke={colors.onSurface} strokeWidth={unit * 0.2} />
+                    <Rect key={`bj${i}-${k}`} x={x - 1.5} y={0} width={3} height={D} fill={colors.brandSecondary} stroke={colors.onDiagram} strokeWidth={unit * 0.2} />
                   )),
                 )}
-                {attached && <Rect x={0} y={-unit * 0.8} width={W} height={unit * 1.6} fill={colors.onSurface} />}
+                {attached && <Rect x={0} y={-unit * 0.8} width={W} height={unit * 1.6} fill={colors.onDiagram} />}
                 {plan.beamYs.map((y, i) => (
-                  <Rect key={`bm${i}`} x={-unit} y={y - unit * 1.2} width={W + unit * 2} height={unit * 2.4} fill={colors.brand} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+                  <Rect key={`bm${i}`} x={-unit} y={y - unit * 1.2} width={W + unit * 2} height={unit * 2.4} fill={colors.brand} stroke={colors.onDiagram} strokeWidth={unit * 0.3} />
                 ))}
                 {plan.beamYs.flatMap((y, bi) =>
                   plan.postXs.map((x, pi) => (
-                    <Rect key={`p${bi}-${pi}`} x={x - drawPost / 2} y={y - drawPost / 2} width={drawPost} height={drawPost} fill={colors.onSurface} />
+                    <Rect key={`p${bi}-${pi}`} x={x - drawPost / 2} y={y - drawPost / 2} width={drawPost} height={drawPost} fill={colors.onDiagram} />
                   )),
                 )}
               </G>
@@ -98,41 +98,41 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
               <Line key={`rl${i}`} x1={r.a.x} y1={r.a.y} x2={r.b.x} y2={r.b.y} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />
             ))}
             {plan.rail?.posts.map((pt, i) => (
-              <Rect key={`rp${i}`} x={pt.x - unit * 1.3} y={pt.y - unit * 1.3} width={unit * 2.6} height={unit * 2.6} fill={colors.success} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+              <Rect key={`rp${i}`} x={pt.x - unit * 1.3} y={pt.y - unit * 1.3} width={unit * 2.6} height={unit * 2.6} fill={colors.success} stroke={colors.onDiagram} strokeWidth={unit * 0.3} />
             ))}
 
             {/* Dimensions */}
             <Line x1={0} y1={by + pad * 0.45} x2={W} y2={by + pad * 0.45} stroke={colors.brand} strokeWidth={unit * 0.5} />
             <Line x1={0} y1={by + pad * 0.3} x2={0} y2={by + pad * 0.6} stroke={colors.brand} strokeWidth={unit * 0.5} />
             <Line x1={W} y1={by + pad * 0.3} x2={W} y2={by + pad * 0.6} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <SvgText x={W / 2} y={by + pad * 0.85} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">{ftIn(W)}</SvgText>
+            <SvgText x={W / 2} y={by + pad * 0.85} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onDiagram} textAnchor="middle">{ftIn(W)}</SvgText>
 
             <Line x1={rx + pad * 0.3} y1={0} x2={rx + pad * 0.3} y2={D} stroke={colors.brand} strokeWidth={unit * 0.5} />
             <Line x1={rx + pad * 0.15} y1={0} x2={rx + pad * 0.45} y2={0} stroke={colors.brand} strokeWidth={unit * 0.5} />
             <Line x1={rx + pad * 0.15} y1={D} x2={rx + pad * 0.45} y2={D} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <SvgText x={rx + pad * 0.62} y={D / 2} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onSurface} textAnchor="middle" transform={`rotate(90 ${rx + pad * 0.62} ${D / 2})`}>{ftIn(D)}</SvgText>
+            <SvgText x={rx + pad * 0.62} y={D / 2} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onDiagram} textAnchor="middle" transform={`rotate(90 ${rx + pad * 0.62} ${D / 2})`}>{ftIn(D)}</SvgText>
           </G>
         </Svg>
       </View>
       <View style={s.legend}>
         {layer === "framing" ? (
           <>
-            <LegendItem swatch={colors.onSurface} thin label={`JOIST ${plan.joistSize} @ ${plan.input.joistSpacing}" OC`} />
+            <LegendItem swatch={colors.onDiagram} thin label={`JOIST ${plan.joistSize} @ ${plan.input.joistSpacing}" OC`} />
             <LegendItem swatch={colors.brand} label={`BEAM ${plan.beamSize}`} />
-            <LegendItem swatch={colors.onSurface} label={`POST ${plan.postSize} (${plan.postXs.length * plan.beamYs.length})`} />
+            <LegendItem swatch={colors.onDiagram} label={`POST ${plan.postSize} (${plan.postXs.length * plan.beamYs.length})`} />
             {!!plan.composite?.breakerXs.length && <LegendItem swatch={colors.brandSecondary} label="DOUBLED JOIST AT BREAKER" />}
           </>
         ) : plan.composite ? (
           <>
-            <LegendItem swatch={colors.brandTertiary} label="SQUARE-EDGE PICTURE FRAME" />
+            <LegendItem swatch={colors.diagramFrame} label="SQUARE-EDGE PICTURE FRAME" />
             {!!plan.composite.breakerXs.length && <LegendItem swatch={colors.brandPrimary} label={`SQUARE-EDGE BREAKER (${plan.composite.breakerXs.length})`} />}
-            <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS GROOVED COMPOSITE`} />
+            <LegendItem swatch={colors.diagramMuted} thin label={`${plan.boardRows} ROWS GROOVED COMPOSITE`} />
           </>
         ) : (
-          <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS OF ${boardType === "composite" ? "COMPOSITE" : "5/4x6 WOOD"} DECKING`} />
+          <LegendItem swatch={colors.diagramMuted} thin label={`${plan.boardRows} ROWS OF ${boardType === "composite" ? "COMPOSITE" : "5/4x6 WOOD"} DECKING`} />
         )}
         {plan.rail && <LegendItem swatch={colors.success} label={`${plan.input.railing.toUpperCase()} RAILING · ${plan.rail.posts.length} POSTS`} />}
-        {st && <LegendItem swatch={colors.surfaceTertiary} label={`STAIRS ${st.side.toUpperCase()} · ${ftIn(st.widthIn)} W · ${st.risers} RISERS`} />}
+        {st && <LegendItem swatch={colors.diagramStairs} label={`STAIRS ${st.side.toUpperCase()} · ${ftIn(st.widthIn)} W · ${st.risers} RISERS`} />}
         {st?.rail && <LegendItem swatch={colors.success} label={`STAIR RAIL · ${st.rail.posts.length} POSTS`} />}
       </View>
     </View>
@@ -151,21 +151,21 @@ function StairsDrawing({ plan, unit }: { plan: DeckPlan; unit: number }) {
   const lines = Array.from({ length: st.treads - 1 }, (_, i) => (i + 1) * TREAD_RUN_IN);
   return (
     <G>
-      <Rect x={x} y={y} width={w} height={h} fill={colors.surfaceTertiary} stroke={colors.onSurface} strokeWidth={unit * 0.6} />
+      <Rect x={x} y={y} width={w} height={h} fill={colors.diagramStairs} stroke={colors.onDiagram} strokeWidth={unit * 0.6} />
       {lines.map((d, i) =>
         horiz ? (
-          <Line key={`t${i}`} x1={x} x2={x + w} y1={st.side === "front" ? D + d : -d} y2={st.side === "front" ? D + d : -d} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+          <Line key={`t${i}`} x1={x} x2={x + w} y1={st.side === "front" ? D + d : -d} y2={st.side === "front" ? D + d : -d} stroke={colors.onDiagram} strokeWidth={unit * 0.3} />
         ) : (
-          <Line key={`t${i}`} y1={y} y2={y + h} x1={st.side === "right" ? W + d : -d} x2={st.side === "right" ? W + d : -d} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+          <Line key={`t${i}`} y1={y} y2={y + h} x1={st.side === "right" ? W + d : -d} x2={st.side === "right" ? W + d : -d} stroke={colors.onDiagram} strokeWidth={unit * 0.3} />
         ),
       )}
       {st.rail?.lines.map(([p1, p2], i) => (
         <Line key={`sr${i}`} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />
       ))}
       {st.rail?.posts.map((pt, i) => (
-        <Rect key={`sp${i}`} x={pt.x - unit * 1.3} y={pt.y - unit * 1.3} width={unit * 2.6} height={unit * 2.6} fill={colors.success} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+        <Rect key={`sp${i}`} x={pt.x - unit * 1.3} y={pt.y - unit * 1.3} width={unit * 2.6} height={unit * 2.6} fill={colors.success} stroke={colors.onDiagram} strokeWidth={unit * 0.3} />
       ))}
-      <SvgText x={x + w / 2} y={y + h / 2 + unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">DN</SvgText>
+      <SvgText x={x + w / 2} y={y + h / 2 + unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onDiagram} textAnchor="middle">DN</SvgText>
     </G>
   );
 }
@@ -175,21 +175,21 @@ function CompositeDecking({ plan, unit }: { plan: DeckPlan; unit: number }) {
   const c = plan.composite!;
   const { widthIn: W, depthIn: D } = plan.input;
   const f = c.frameW;
-  const stroke = { stroke: colors.onSurface, strokeWidth: unit * 0.3 };
+  const stroke = { stroke: colors.onDiagram, strokeWidth: unit * 0.3 };
   const rowYs: number[] = [];
   for (let i = 1; i < c.rows; i++) rowYs.push(c.fieldTop + (i * (c.fieldBottom - c.fieldTop)) / c.rows);
   return (
     <G>
       {/* Picture frame: front, left, right (+ back when freestanding) */}
-      <Rect x={0} y={D - f} width={W} height={f} fill={colors.brandTertiary} {...stroke} />
-      <Rect x={0} y={c.backFrame ? f : 0} width={f} height={D - f - (c.backFrame ? f : 0)} fill={colors.brandTertiary} {...stroke} />
-      <Rect x={W - f} y={c.backFrame ? f : 0} width={f} height={D - f - (c.backFrame ? f : 0)} fill={colors.brandTertiary} {...stroke} />
-      {c.backFrame && <Rect x={0} y={0} width={W} height={f} fill={colors.brandTertiary} {...stroke} />}
+      <Rect x={0} y={D - f} width={W} height={f} fill={colors.diagramFrame} {...stroke} />
+      <Rect x={0} y={c.backFrame ? f : 0} width={f} height={D - f - (c.backFrame ? f : 0)} fill={colors.diagramFrame} {...stroke} />
+      <Rect x={W - f} y={c.backFrame ? f : 0} width={f} height={D - f - (c.backFrame ? f : 0)} fill={colors.diagramFrame} {...stroke} />
+      {c.backFrame && <Rect x={0} y={0} width={W} height={f} fill={colors.diagramFrame} {...stroke} />}
       {c.breakerXs.map((x, i) => (
         <Rect key={`br${i}`} x={x} y={c.fieldTop} width={f} height={c.fieldBottom - c.fieldTop} fill={colors.brandPrimary} {...stroke} />
       ))}
       {c.segments.flatMap((s, si) =>
-        rowYs.map((y, i) => <Line key={`r${si}-${i}`} x1={s.x0} y1={y} x2={s.x1} y2={y} stroke={colors.muted} strokeWidth={unit * 0.25} />),
+        rowYs.map((y, i) => <Line key={`r${si}-${i}`} x1={s.x0} y1={y} x2={s.x1} y2={y} stroke={colors.diagramMuted} strokeWidth={unit * 0.25} />),
       )}
     </G>
   );
@@ -213,10 +213,10 @@ const useStyles = makeStyles((c) => ({
   layerActive: { backgroundColor: c.surfaceInverse },
   layerText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", letterSpacing: 1, color: c.onSurface },
   layerTextActive: { color: c.brand },
-  canvas: { alignItems: "center", paddingVertical: 8, overflow: "hidden" },
-  legend: { borderTopWidth: 2, borderColor: c.border, padding: 12, gap: 8 },
+  canvas: { alignItems: "center", paddingVertical: 8, overflow: "hidden", backgroundColor: c.diagram },
+  legend: { borderTopWidth: 2, borderColor: c.border, padding: 12, gap: 8, backgroundColor: c.diagram },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 8 },
   swatch: { width: 16, height: 10 },
   swatchThin: { height: 3 },
-  legendText: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurface },
+  legendText: { fontFamily: fonts.mono, fontSize: 12, color: c.onDiagram },
 }));

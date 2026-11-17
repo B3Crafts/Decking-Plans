@@ -83,6 +83,14 @@ const light = {
   border: "#FFFFFF", // hairline outline, 0.5pt or 1pt max: inputs, cards
   borderStrong: "#FFFFFF", // focus rings, selected outlines, 1.5pt max
   divider: "#FFFFFF", // subtle list separators
+
+  // Diagram: blueprint stays on a white sheet regardless of app background
+  diagram: "#FFFFFF",
+  onDiagram: "#0A0A0A",
+  diagramMuted: "#8A8A8A",
+  diagramFill: "#F4F4F4",
+  diagramStairs: "#E2E2E2",
+  diagramFrame: "#FBD5D8",
 };
 
 export type ThemeColors = typeof light;

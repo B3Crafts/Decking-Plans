@@ -28,7 +28,7 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Aluminum railing: sections 4'6"/5'6"/6'6"/7'6" (posts ≤7'6" OC, shortest section per bay); no post caps/brackets
 - Footing option: concrete (footings, tubes, bags) or Diamond Pier (DP-50 heads, 4x 50" pins, pier post brackets)
 - Aluminum stair posts 42"; stair rail posts + rails drawn on diagram
-- Theme: Blackout (black bg, white text, red #FF2D2D accents)
+- Theme: Blackout (black bg, white text, red #FF2D2D accents); diagram + legend on white sheet (diagram* tokens)
 - Stairs: location (front/left/right, back if freestanding), position (start/center/end), width 3/4/5'; 7.5" max riser, 10.5" tread; stringers 2x12 @16" (12" composite), treads, risers, connectors, screws, landing pad; stair railing when 4+ risers; deck railing gap at opening; drawn in diagram
 
 ## Backlog
