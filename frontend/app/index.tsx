@@ -83,7 +83,9 @@ export default function InputScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <View style={s.headerRow}>
-          <Text style={s.kicker}>{isL ? "L-SHAPE" : "RECTANGLE"} · IMPERIAL</Text>
+          <Pressable testID="login-button" onPress={() => {}} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+            <Text style={s.loginBtnText}>LOGIN</Text>
+          </Pressable>
           <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
             <Text style={s.savedBtnText}>SAVED BUILDS</Text>
           </Pressable>
@@ -183,6 +185,7 @@ const useStyles = makeStyles((c) => ({
   savedBtn: { borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 36, justifyContent: "center" },
   savedBtnPressed: { backgroundColor: c.surfaceTertiary },
   savedBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
+  loginBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.brand, letterSpacing: 1 },
   title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { paddingBottom: 24 },
   area: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surfaceInverse },
