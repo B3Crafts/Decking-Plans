@@ -5,11 +5,13 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboa
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
-import type { JoistSize, Railing, StairSide } from "@/src/deck";
+import { deckShape } from "@/src/deck";
+import type { JoistSize, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
 
 const toIn = (ft: string, inch: string) => (Number(ft) || 0) * 12 + (Number(inch) || 0);
+const deckEdges = (i: Parameters<typeof deckShape>[0]) => deckShape(i).edges;
 
 export default function InputScreen() {
   const s = useStyles();
@@ -26,25 +28,54 @@ export default function InputScreen() {
   const [stairSide, setStairSide] = useState<StairSide>("none");
   const [stairPos, setStairPos] = useState<"start" | "center" | "end">("center");
   const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
-  const changeAttached = (v: boolean) => {
-    setAttached(v);
-    if (v && stairSide === "back") setStairSide("front");
-  };
   const [attached, setAttached] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [shape, setShape] = useState<Shape>("rect");
+  const [wingPos, setWingPos] = useState<WingPos>("front-left");
+  const [wingW, setWingW] = useState({ ft: "8", in: "0" });
+  const [wingD, setWingD] = useState({ ft: "8", in: "0" });
+  const [showErrors, setShowErrors] = useState(false);
 
   const w = toIn(width.ft, width.in);
   const d = toIn(depth.ft, depth.in);
   const h = toIn(height.ft, height.in);
+  const ww = toIn(wingW.ft, wingW.in);
+  const wd = toIn(wingD.ft, wingD.in);
+  const isL = shape === "l";
+  const frontWing = wingPos.startsWith("front");
+
+  // Stair locations follow the deck outline (house edges excluded).
+  const stairEdges = deckEdges({ shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), attached }).filter((e) => !e.house);
+  const activeStair = stairEdges.find((e) => e.key === stairSide);
+  const stairValue = activeStair ? stairSide : "none";
+
+  const wingError = (): string | null => {
+    if (!isL) return null;
+    if (ww < 48 || wd < 48) return "WING WIDTH AND DEPTH MUST BE AT LEAST 4 FT.";
+    if (frontWing && ww >= w) return "FRONT WING MUST BE NARROWER THAN THE MAIN WIDTH.";
+    if (!frontWing && wd >= d) return "SIDE WING MUST BE SHALLOWER THAN THE MAIN DEPTH.";
+    if (ww > 1200 || wd > 1200) return "MAX SIZE IS 100 FT PER SIDE.";
+    return null;
+  };
+
+  const validate = (): string | null => {
+    if (w < 48 || d < 48) return "WIDTH AND DEPTH MUST BE AT LEAST 4 FT.";
+    if (w > 1200 || d > 1200) return "MAX SIZE IS 100 FT PER SIDE.";
+    if (h < 6) return "HEIGHT MUST BE AT LEAST 6 IN.";
+    return wingError();
+  };
+  const currentError = validate();
+  const error = showErrors ? currentError : null;
 
   const generate = () => {
-    if (w < 48 || d < 48) return setError("WIDTH AND DEPTH MUST BE AT LEAST 4 FT.");
-    if (w > 1200 || d > 1200) return setError("MAX SIZE IS 100 FT PER SIDE.");
-    if (h < 6) return setError("HEIGHT MUST BE AT LEAST 6 IN.");
-    setError(null);
+    if (currentError) return setShowErrors(true);
+    setShowErrors(false);
     router.push({
       pathname: "/results",
-      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing, ss: stairSide, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0" },
+      params: {
+        w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing,
+        ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
+        sh: shape, wp: wingPos, ww: String(ww), wd: String(wd),
+      },
     });
   };
 
@@ -52,7 +83,7 @@ export default function InputScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <View style={s.headerRow}>
-          <Text style={s.kicker}>RECTANGLE · IMPERIAL</Text>
+          <Text style={s.kicker}>{isL ? "L-SHAPE" : "RECTANGLE"} · IMPERIAL</Text>
           <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
             <Text style={s.savedBtnText}>SAVED BUILDS</Text>
           </Pressable>
@@ -62,16 +93,36 @@ export default function InputScreen() {
 
       <KeyboardAwareScrollView contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
         <SectionLabel index="01" title="DIMENSIONS" />
-        <DimInput testID="input-width" label="WIDTH · ALONG HOUSE" feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
-        <DimInput testID="input-depth" label="DEPTH · PROJECTION" feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
+        <Segmented testID="seg-shape" label="DECK SHAPE" value={shape} onChange={setShape} options={[{ label: "RECTANGLE", value: "rect" }, { label: "L-SHAPE", value: "l" }]} />
+        <DimInput testID="input-width" label={isL ? "MAIN WIDTH · ALONG HOUSE" : "WIDTH · ALONG HOUSE"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
+        <DimInput testID="input-depth" label={isL ? "MAIN DEPTH · PROJECTION" : "DEPTH · PROJECTION"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
+        {isL && (
+          <>
+            <Segmented
+              testID="seg-wing-pos"
+              label="WING LOCATION"
+              value={wingPos}
+              onChange={setWingPos}
+              columns={2}
+              options={[
+                { label: "FRONT · LEFT", value: "front-left" },
+                { label: "FRONT · RIGHT", value: "front-right" },
+                { label: "SIDE · LEFT", value: "side-left" },
+                { label: "SIDE · RIGHT", value: "side-right" },
+              ]}
+            />
+            <DimInput testID="input-wing-width" label={frontWing ? "WING WIDTH · LEFT TO RIGHT" : "WING WIDTH · OUT FROM MAIN"} feet={wingW.ft} inches={wingW.in} onFeet={(v) => setWingW({ ...wingW, ft: v })} onInches={(v) => setWingW({ ...wingW, in: v })} error={!!error && !!wingError()} />
+            <DimInput testID="input-wing-depth" label={frontWing ? "WING DEPTH · BEYOND MAIN FRONT" : "WING DEPTH · FROM HOUSE"} feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
+          </>
+        )}
         <DimInput testID="input-height" label="HEIGHT · ABOVE GRADE" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
         <View style={s.area}>
           <Text style={s.areaLabel}>AREA</Text>
-          <Text style={s.areaValue} testID="area-value">{((w * d) / 144).toFixed(1)} SQ FT</Text>
+          <Text style={s.areaValue} testID="area-value">{((w * d + (isL ? ww * wd : 0)) / 144).toFixed(1)} SQ FT</Text>
         </View>
 
         <SectionLabel index="02" title="STRUCTURE" />
-        <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={changeAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
+        <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={setAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
         <Segmented testID="seg-spacing" label="JOIST SPACING (ON CENTER)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
         <Segmented testID="seg-joist-size" label="BOARD WIDTH · JOISTS & FRAMING" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
         <Segmented testID="seg-footing" label="FOOTINGS" value={footing} onChange={setFooting} options={[{ label: "CONCRETE", value: "concrete" }, { label: "DIAMOND PIER", value: "diamond" }]} />
@@ -86,17 +137,12 @@ export default function InputScreen() {
         <Segmented
           testID="seg-stair-side"
           label="LOCATION"
-          value={stairSide}
+          value={stairValue}
           onChange={setStairSide}
-          options={[
-            { label: "NONE", value: "none" as StairSide },
-            { label: "FRONT", value: "front" as StairSide },
-            { label: "LEFT", value: "left" as StairSide },
-            { label: "RIGHT", value: "right" as StairSide },
-            ...(attached ? [] : [{ label: "BACK", value: "back" as StairSide }]),
-          ]}
+          columns={3}
+          options={[{ label: "NONE", value: "none" as StairSide }, ...stairEdges.map((e) => ({ label: e.label, value: e.key as StairSide }))]}
         />
-        {stairSide !== "none" && (
+        {activeStair && (
           <>
             <Segmented
               testID="seg-stair-pos"
@@ -104,7 +150,7 @@ export default function InputScreen() {
               value={stairPos}
               onChange={setStairPos}
               options={
-                stairSide === "front" || stairSide === "back"
+                !activeStair.vertical
                   ? [{ label: "LEFT", value: "start" }, { label: "CENTER", value: "center" }, { label: "RIGHT", value: "end" }]
                   : [{ label: attached ? "HOUSE END" : "BACK", value: "start" }, { label: "CENTER", value: "center" }, { label: "FRONT", value: "end" }]
               }
@@ -113,16 +159,15 @@ export default function InputScreen() {
           </>
         )}
         <View style={s.endRule} />
-
-        {error && (
-          <View style={s.errorBox} testID="input-error">
-            <Text style={s.errorText}>{error}</Text>
-          </View>
-        )}
       </KeyboardAwareScrollView>
 
       <KeyboardStickyView>
         <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
+          {error && (
+            <View style={s.errorBox} testID="input-error">
+              <Text style={s.errorText}>{error}</Text>
+            </View>
+          )}
           <BigButton testID="generate-blueprint-button" label="GENERATE BLUEPRINT" onPress={generate} />
         </View>
       </KeyboardStickyView>
@@ -144,7 +189,7 @@ const useStyles = makeStyles((c) => ({
   areaLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, letterSpacing: 1 },
   areaValue: { fontFamily: fonts.mono, fontSize: 20, fontWeight: "700", color: c.brand },
   endRule: { borderTopWidth: 2, borderColor: c.border },
-  errorBox: { margin: 16, padding: 16, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
+  errorBox: { marginBottom: 12, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 14, color: c.error },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
 }));

@@ -51,9 +51,15 @@ export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSav
           />
           {error && <Text style={s.error} testID="customer-name-error">ENTER A CUSTOMER NAME.</Text>}
           <View style={s.actions}>
-            <BigButton testID="save-build-confirm-button" label={canUpdate ? "UPDATE BUILD" : "SAVE BUILD"} onPress={() => submit(false)} />
+            <View style={s.row}>
+              <View style={s.flex1}>
+                <BigButton testID="save-build-cancel-button" label="CANCEL" variant="dark" onPress={onClose} />
+              </View>
+              <View style={s.flex1}>
+                <BigButton testID="save-build-confirm-button" label={canUpdate ? "UPDATE" : "SAVE"} onPress={() => submit(false)} />
+              </View>
+            </View>
             {canUpdate && <BigButton testID="save-build-as-new-button" label="SAVE AS NEW" variant="dark" onPress={() => submit(true)} />}
-            <BigButton testID="save-build-cancel-button" label="CANCEL" variant="dark" onPress={onClose} />
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -71,4 +77,6 @@ const useStyles = makeStyles((c) => ({
   inputError: { borderColor: c.error },
   error: { fontFamily: fonts.mono, fontSize: 12, color: c.error, marginTop: 8 },
   actions: { gap: 8, marginTop: 16 },
+  row: { flexDirection: "row", gap: 8 },
+  flex1: { flex: 1 },
 }));

@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only retest of the L-shape fixes at 390x844 via Playwright on the public Expo web preview. All 5 requested items passed and no page errors occurred. (1) CRASH FIX VERIFIED: with a front-left L, typing main width 8 next to the default 8' wing no longer crashes. The stair options become MAIN RIGHT / WING RIGHT / FRONT / LEFT, and Generate shows 'FRONT WING MUST BE NARROWER THAN THE MAIN WIDTH.' A side-right wing with depth 12 equal to main depth 12 also does not crash and shows 'SIDE WING MUST BE SHALLOWER THAN THE MAIN DEPTH.' Extra edge cases also showed no crash: wing depth greater than main, front-right wing width 20 and 16 against main 16, side-left wing depth equal to main, and empty width / wing-width fields. (2) The error box clears automatically once inputs are valid. Checked for the wing width, wing depth, height and main width errors. (3) Composite L, side-right, main 16x12, wing 8x6: shows 24' x 12' and 240 SF. The decking layer draws the picture frame strips (including the inner step edge) and one red breaker at 12'. Materials include Grooved-edge boards 12' x56, Square-edge frame 16' x6, Square-edge breaker 16' x2 and Breaker support joists x2. The warning reads 'Field over 20': 1 breaker line(s) added with doubled joists below.' (4) Saved as 'TEST_L Shape Customer': the toast appears and the button becomes UPDATE. The Saved list shows 'L-shape 24' x 12' @ 3' high · composite'. Reopening gives the same size and area, 24/24 identical material quantities and the same L decking diagram. In the save sheet, CANCEL and SAVE sit side by side (175x60 each, y=768-828) and are fully visible. In update mode, CANCEL and UPDATE (y=700) plus SAVE AS NEW (y=768) are all visible, and the name is prefilled. (5) Rectangle regression: the default 16x12 still gives Joists 2x10 x 12' 13 pcs and Posts 4x4 x 8' 3 pcs. No deprecated Expo packages were in scope.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Entry (index.tsx)", "issues": [
+        "input-error is rendered at the very end of the KeyboardAwareScrollView. After you tap GENERATE at 390x844 it is off-screen, so the user only sees the red-highlighted fields and not the message. Consider scrolling to the error, or rendering it just above the sticky footer. Reference: /app/frontend/app/index.tsx:163-167",
+        "showErrors stays true after the error auto-clears, so the error shows live again on any later invalid keystroke. For example, typing '16' passes through '1', so the 4 FT error flashes while typing. Consider resetting showErrors once the inputs become valid. Reference: /app/frontend/app/index.tsx:67-71",
+        "When the wing is exactly as wide or deep as the main section (invalid, but shown while typing), the stair options list two collinear edges, e.g. MAIN RIGHT and WING RIGHT. This is cosmetic only, because Generate is blocked."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/t1_err.png", ".screenshots/c_sheet.jpeg", ".screenshots/c_reopen.jpeg", ".screenshots/c_update_sheet.jpeg"],
+  "action_items": [
+    "(Minor UX) Make the validation message visible after you tap GENERATE (scroll to it, or move it next to the footer). Reference: /app/frontend/app/index.tsx:163",
+    "(Minor UX) Reset showErrors once currentError becomes null, so errors do not flash mid-typing after the first failed Generate."
+  ],
+  "critical_code_review_comments": [
+    "deckShape now drops consecutive duplicate vertices, including the wrap-around pair (deck.ts:65-68). This removes the zero-length edge whose direction was undefined, which caused the toUpperCase crash. Collinear edges can still occur in invalid states, but they are harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "One saved build 'TEST_L Shape Customer' was created in an isolated Playwright browser context (localStorage only). No server data was created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use type jpeg for element screenshots that pass quality. Composite L side-right 16x12 + 8x6 can be opened directly at /results?w=192&d=144&h=36&sp=16&js=2x10&bt=composite&rl=none&ft=concrete&ss=none&spos=center&sw=48&at=1&sh=l&wp=side-right&ww=96&wd=72. Wait about 800ms after save-build-sheet appears before clicking its buttons.",
+  "rca_of_issue": "Previous crash: when the wing width equalled the main width (front wing) or the wing depth equalled the main depth (side wing), the outline polygon had two identical consecutive points. That gave a zero-length edge with out=(0,0), so the DIRS lookup returned undefined and calling .toUpperCase() on it threw. Fixed by the duplicate-vertex filter, and verified."
+}

@@ -72,16 +72,32 @@ type SegProps<T> = {
   value: T;
   onChange: (v: T) => void;
   testID: string;
+  columns?: number; // wrap into rows of N when there are many options
 };
 
-export function Segmented<T extends string | number | boolean>({ label, options, value, onChange, testID }: SegProps<T>) {
+export function Segmented<T extends string | number | boolean>({ label, options, value, onChange, testID, columns }: SegProps<T>) {
   const s = useStyles();
   return (
     <View style={s.segBlock} testID={testID}>
       <Text style={s.dimLabel}>{label}</Text>
-      <View style={s.segRow}>
+      <View style={[s.segRow, !!columns && s.segWrap]}>
         {options.map((o, i) => {
           const active = o.value === value;
+          if (columns) {
+            return (
+              <Pressable
+                key={String(o.value)}
+                testID={`${testID}-${String(o.value)}`}
+                onPress={() => {
+                  if (Platform.OS !== "web") Haptics.selectionAsync();
+                  onChange(o.value);
+                }}
+                style={[s.segItem, s.segCell, { flexBasis: `${100 / columns}%` }, i % columns > 0 && s.segItemBorder, i >= columns && s.segCellTop, active && s.segActive]}
+              >
+                <Text style={[s.segText, s.segTextSmall, active && s.segTextActive]} numberOfLines={1} adjustsFontSizeToFit>{o.label}</Text>
+              </Pressable>
+            );
+          }
           return (
             <Pressable
               key={String(o.value)}
@@ -133,6 +149,10 @@ const useStyles = makeStyles((c) => ({
   segRow: { flexDirection: "row", marginTop: 8, borderTopWidth: 2, borderColor: c.border },
   segItem: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary },
   segItemBorder: { borderLeftWidth: 2, borderColor: c.border },
+  segWrap: { flexWrap: "wrap" },
+  segCell: { flexGrow: 0, flexShrink: 0, paddingHorizontal: 4 },
+  segCellTop: { borderTopWidth: 2, borderColor: c.border },
+  segTextSmall: { fontSize: 12 },
   segActive: { backgroundColor: c.surfaceInverse },
   segText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onSurface },
   segTextActive: { color: c.brand },

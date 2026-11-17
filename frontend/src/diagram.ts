@@ -1,0 +1,149 @@
+// Diagram primitives shared by the on-screen SVG and the PDF export.
+import { DeckPlan, ftIn, Pt, TREAD_RUN_IN } from "@/src/deck";
+import type { ThemeColors } from "@/src/theme";
+
+export type Layer = "framing" | "decking";
+export type Prim =
+  | { t: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; w: number; dash?: string }
+  | { t: "rect"; x: number; y: number; w: number; h: number; fill: string; stroke?: string; sw?: number }
+  | { t: "poly"; pts: Pt[]; fill: string; stroke?: string; sw?: number }
+  | { t: "text"; x: number; y: number; text: string; size: number; fill: string; rotate?: number };
+export type LegendEntry = { swatch: string; label: string; thin?: boolean };
+
+const stairCorners = (plan: DeckPlan): Pt[] => {
+  const st = plan.stairs!;
+  const o = { x: st.out.x * st.runIn, y: st.out.y * st.runIn };
+  return [st.a, st.b, { x: st.b.x + o.x, y: st.b.y + o.y }, { x: st.a.x + o.x, y: st.a.y + o.y }];
+};
+
+export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
+  const { totalW: W, totalD: D, outline, edges } = plan.shape;
+  const { attached } = plan.input;
+  const st = plan.stairs;
+  const sc = st ? stairCorners(plan) : [];
+  const extL = Math.max(0, ...sc.map((p) => -p.x));
+  const extR = Math.max(0, ...sc.map((p) => p.x - W));
+  const extT = Math.max(0, ...sc.map((p) => -p.y));
+  const extB = Math.max(0, ...sc.map((p) => p.y - D));
+  const pad = Math.max(W, D) * 0.14;
+  const vbW = W + pad * 2 + extL + extR;
+  const vbH = D + pad * 2 + (attached ? pad * 0.5 : 0) + extT + extB;
+  const top = pad + (attached ? pad * 0.5 : 0) + extT;
+  const ox = pad + extL;
+  const by = D + extB;
+  const rx = W + extR;
+  const u = Math.max(W, D) / 100; // relative stroke/text sizing
+  const drawPost = Math.max(plan.postSize === "6x6" ? 5.5 : 3.5, u * 2.4);
+  const P: Prim[] = [];
+  const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, w: number, dash?: string) => P.push({ t: "line", x1: x1 + ox, y1: y1 + top, x2: x2 + ox, y2: y2 + top, stroke, w, dash });
+  const rect = (x: number, y: number, w: number, h: number, fill: string, stroke?: string, sw?: number) => P.push({ t: "rect", x: x + ox, y: y + top, w, h, fill, stroke, sw });
+  const poly = (pts: Pt[], fill: string, stroke?: string, sw?: number) => P.push({ t: "poly", pts: pts.map((p) => ({ x: p.x + ox, y: p.y + top })), fill, stroke, sw });
+  const text = (x: number, y: number, s: string, size: number, rotate?: number) => P.push({ t: "text", x: x + ox, y: y + top, text: s, size, fill: c.onDiagram, rotate });
+  const dash = `${u * 2} ${u}`;
+  const railPost = (p: Pt) => rect(p.x - u * 1.3, p.y - u * 1.3, u * 2.6, u * 2.6, c.success, c.onDiagram, u * 0.3);
+
+  // House hatching
+  for (const e of edges.filter((x) => x.house)) {
+    const x0 = Math.min(e.a.x, e.b.x);
+    const n = Math.ceil((e.len + u * 8) / (u * 3));
+    for (let i = 0; i < n; i++) {
+      const x = x0 - u * 4 + i * u * 3;
+      line(x, -u, x + pad * 0.5 - u, -pad * 0.5, c.onDiagram, u * 0.5);
+    }
+    text(x0 + e.len / 2, -pad * 0.5 - u * 1.5, "HOUSE", u * 4);
+  }
+
+  poly(outline, c.diagramFill);
+
+  // Stairs
+  if (st) {
+    poly(sc, c.diagramStairs, c.onDiagram, u * 0.6);
+    for (let i = 1; i < st.treads; i++) {
+      const d = i * TREAD_RUN_IN;
+      line(st.a.x + st.out.x * d, st.a.y + st.out.y * d, st.b.x + st.out.x * d, st.b.y + st.out.y * d, c.onDiagram, u * 0.3);
+    }
+    st.rail?.lines.forEach(([p1, p2]) => line(p1.x, p1.y, p2.x, p2.y, c.success, u * 0.9, dash));
+    st.rail?.posts.forEach(railPost);
+    text((sc[0].x + sc[2].x) / 2, (sc[0].y + sc[2].y) / 2 + u * 1.5, "DN", u * 4);
+  }
+
+  if (layer === "decking") {
+    if (plan.composite) {
+      plan.composite.strips.forEach((r) => rect(r.x, r.y, r.w, r.d, c.diagramFrame, c.onDiagram, u * 0.3));
+      plan.composite.breakers.forEach((r) => rect(r.x, r.y, r.w, r.d, c.brandPrimary, c.onDiagram, u * 0.3));
+    }
+    plan.rowLines.forEach((r) => line(r.x0, r.y, r.x1, r.y, c.diagramMuted, u * 0.25));
+  } else {
+    for (const f of plan.frames) {
+      f.joistXs.forEach((x) => line(x, f.s.y, x, f.s.y + f.s.d, c.onDiagram, u * 0.5));
+      if (f.s.support !== "free") rect(f.s.x, f.s.y - u * 0.8, f.s.w, u * 1.6, c.onDiagram);
+      f.beamYs.forEach((y) => rect(f.s.x - u, y - u * 1.2, f.s.w + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3));
+      f.posts.forEach((p) => rect(p.x - drawPost / 2, p.y - drawPost / 2, drawPost, drawPost, c.onDiagram));
+    }
+    plan.composite?.breakerJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
+  }
+
+  poly(outline, "none", c.onDiagram, u * 0.8);
+
+  // Railing on both layers
+  plan.rail?.runs.forEach((r) => line(r.a.x, r.a.y, r.b.x, r.b.y, c.success, u * 0.9, dash));
+  plan.rail?.posts.forEach(railPost);
+
+  // Overall dimensions
+  line(0, by + pad * 0.45, W, by + pad * 0.45, c.brand, u * 0.5);
+  line(0, by + pad * 0.3, 0, by + pad * 0.6, c.brand, u * 0.5);
+  line(W, by + pad * 0.3, W, by + pad * 0.6, c.brand, u * 0.5);
+  text(W / 2, by + pad * 0.85, ftIn(W), u * 4.5);
+  line(rx + pad * 0.3, 0, rx + pad * 0.3, D, c.brand, u * 0.5);
+  line(rx + pad * 0.15, 0, rx + pad * 0.45, 0, c.brand, u * 0.5);
+  line(rx + pad * 0.15, D, rx + pad * 0.45, D, c.brand, u * 0.5);
+  text(rx + pad * 0.62, D / 2, ftIn(D), u * 4.5, 90);
+
+  return { vbW, vbH, prims: P };
+}
+
+export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): LegendEntry[] {
+  const out: LegendEntry[] = [];
+  const breakers = plan.composite?.breakers.length ?? 0;
+  if (layer === "framing") {
+    out.push(
+      { swatch: c.onDiagram, thin: true, label: `JOIST ${plan.joistSize} @ ${plan.input.joistSpacing}" OC` },
+      { swatch: c.brand, label: `BEAM ${plan.beamSize}` },
+      { swatch: c.onDiagram, label: `POST ${plan.postSize} (${plan.postCount})` },
+    );
+    if (breakers) out.push({ swatch: c.brandSecondary, label: "DOUBLED JOIST AT BREAKER" });
+  } else if (plan.composite) {
+    out.push({ swatch: c.diagramFrame, label: "SQUARE-EDGE PICTURE FRAME" });
+    if (breakers) out.push({ swatch: c.brandPrimary, label: `SQUARE-EDGE BREAKER (${breakers})` });
+    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} ROWS GROOVED COMPOSITE` });
+  } else {
+    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} ROWS OF 5/4x6 WOOD DECKING` });
+  }
+  if (plan.rail) out.push({ swatch: c.success, label: `${plan.input.railing.toUpperCase()} RAILING · ${plan.rail.posts.length} POSTS` });
+  const st = plan.stairs;
+  if (st) out.push({ swatch: c.diagramStairs, label: `STAIRS ${st.label} · ${ftIn(st.widthIn)} W · ${st.risers} RISERS` });
+  if (st?.rail) out.push({ swatch: c.success, label: `STAIR RAIL · ${st.rail.posts.length} POSTS` });
+  return out;
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function drawingToSvg({ vbW, vbH, prims }: ReturnType<typeof buildDrawing>) {
+  const body = prims
+    .map((p) => {
+      switch (p.t) {
+        case "line":
+          return `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="${p.stroke}" stroke-width="${p.w}"${p.dash ? ` stroke-dasharray="${p.dash}"` : ""}/>`;
+        case "rect":
+          return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${p.fill}"${p.stroke ? ` stroke="${p.stroke}" stroke-width="${p.sw}"` : ""}/>`;
+        case "poly":
+          return `<polygon points="${p.pts.map((q) => `${q.x},${q.y}`).join(" ")}" fill="${p.fill}"${p.stroke ? ` stroke="${p.stroke}" stroke-width="${p.sw}"` : ""}/>`;
+        case "text":
+          return `<text x="${p.x}" y="${p.y}" font-size="${p.size}" font-weight="bold" font-family="Helvetica, Arial, sans-serif" fill="${p.fill}" text-anchor="middle"${p.rotate ? ` transform="rotate(${p.rotate} ${p.x} ${p.y})"` : ""}>${esc(p.text)}</text>`;
+      }
+    })
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vbW} ${vbH}" width="100%" preserveAspectRatio="xMidYMid meet">${body}</svg>`;
+}
+
+export { esc };

@@ -7,24 +7,28 @@ import { saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
 import { SaveBuildSheet } from "@/src/components/SaveBuildSheet";
 import { BigButton } from "@/src/components/ui";
-import { calculateDeck, DeckInput, ftIn, StairSide } from "@/src/deck";
+import { calculateDeck, DeckInput, ftIn, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
-import { makeStyles } from "@/src/theme";
+import { exportBlueprintPdf } from "@/src/pdf";
+import { makeStyles, useTheme } from "@/src/theme";
 
 export default function ResultsScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; bid?: string; cn?: string }>();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; sh?: string; wp?: string; ww?: string; wd?: string; bid?: string; cn?: string }>();
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
   const [customer, setCustomer] = useState(p.cn ?? "");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savingRef = useRef(false);
+  const [exporting, setExporting] = useState(false);
+  const { colors } = useTheme();
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
+
 
   const plan = useMemo(() => {
     const input: DeckInput = {
@@ -36,28 +40,52 @@ export default function ResultsScreen() {
       boardType: p.bt === "composite" ? "composite" : "wood",
       railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
       footing: p.ft === "diamond" ? "diamond" : "concrete",
-      stairSide: (["front", "left", "right", "back"].includes(p.ss ?? "") && !(p.ss === "back" && p.at === "1") ? p.ss : "none") as StairSide,
+      stairSide: (p.ss || "none") as StairSide,
+      shape: p.sh === "l" ? "l" : "rect",
+      wingPos: (["front-left", "front-right", "side-left", "side-right"].includes(p.wp ?? "") ? p.wp : "front-left") as WingPos,
+      wingWidthIn: Number(p.ww) || 0,
+      wingDepthIn: Number(p.wd) || 0,
       stairPos: p.spos === "start" || p.spos === "end" ? p.spos : "center",
       stairWidth: ([36, 48, 60].includes(Number(p.sw)) ? Number(p.sw) : 48) as DeckInput["stairWidth"],
       attached: p.at === "1",
     };
+    const front = input.wingPos.startsWith("front");
+    const wingOk = input.shape === "rect" || (input.wingWidthIn > 0 && input.wingDepthIn > 0 && (front ? input.wingWidthIn < input.widthIn : input.wingDepthIn < input.depthIn));
     const valid =
-      input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
+      input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
     return valid ? calculateDeck(input) : null;
-  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at]);
+  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
+  const flash = (msg: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast(msg);
+    toastTimer.current = setTimeout(() => setToast(null), 2500);
+  };
+
+  const onExport = async () => {
+    if (!plan || exporting) return;
+    setExporting(true);
+    try {
+      await exportBlueprintPdf(plan, colors, customer || undefined);
+    } catch {
+      flash("COULD NOT CREATE PDF. TRY AGAIN.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const onSave = async (customer: string, asNew: boolean) => {
     if (!plan) return;
     const i = plan.input;
     const summary = [
-      `${ftIn(i.widthIn)} x ${ftIn(i.depthIn)} @ ${ftIn(i.heightIn)} high`,
+      `${i.shape === "l" ? "L-shape " : ""}${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)} @ ${ftIn(i.heightIn)} high`,
       i.boardType === "composite" ? "composite" : "5/4 wood",
       i.railing === "none" ? "no railing" : `${i.railing} railing`,
-      i.stairSide === "none" ? "no stairs" : `${i.stairSide} stairs`,
+      plan.stairs ? `${plan.stairs.label.toLowerCase()} stairs` : "no stairs",
     ].join(" · ");
-    const params = { w: p.w, d: p.d, h: p.h, sp: p.sp, js: p.js, bt: p.bt, rl: p.rl, ft: p.ft, ss: p.ss, spos: p.spos, sw: p.sw, at: p.at };
+    const params = { w: p.w, d: p.d, h: p.h, sp: p.sp, js: p.js, bt: p.bt, rl: p.rl, ft: p.ft, ss: p.ss, spos: p.spos, sw: p.sw, at: p.at, sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0" };
     if (savingRef.current) return;
     savingRef.current = true;
     const show = (msg: string) => {
@@ -92,7 +120,7 @@ export default function ResultsScreen() {
       ) : (
         <ScrollView contentContainerStyle={s.scroll}>
           <View style={s.summary} testID="results-summary">
-            <Stat label="SIZE" value={`${ftIn(plan.input.widthIn)} x ${ftIn(plan.input.depthIn)}`} testID="stat-size" />
+            <Stat label="SIZE" value={`${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)}`} testID="stat-size" />
             <Stat label="AREA" value={`${plan.areaSqFt.toFixed(1)} SF`} testID="stat-area" border />
             <Stat label="JOIST SPAN" value={ftIn(plan.joistSpanIn)} testID="stat-span" border />
           </View>
@@ -141,6 +169,11 @@ export default function ResultsScreen() {
           <View style={s.flex1}>
             <BigButton testID="back-to-entry-button" label="BACK" variant="dark" onPress={back} />
           </View>
+          {plan && (
+            <View style={s.flex1}>
+              <BigButton testID="export-pdf-button" label={exporting ? "..." : "PDF"} variant="dark" onPress={onExport} />
+            </View>
+          )}
           {plan && (
             <View style={s.flex1}>
               <BigButton testID="save-build-button" label={buildId ? "UPDATE" : "SAVE"} onPress={() => setSheetOpen(true)} />

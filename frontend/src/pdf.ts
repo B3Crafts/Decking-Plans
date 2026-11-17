@@ -1,0 +1,104 @@
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import { Platform } from "react-native";
+
+import { DeckPlan, ftIn } from "@/src/deck";
+import { buildDrawing, drawingToSvg, esc, Layer, legendEntries } from "@/src/diagram";
+import type { ThemeColors } from "@/src/theme";
+
+// Print-friendly blueprint: both diagram layers, legend, material list, warnings.
+export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string) {
+  const i = plan.input;
+  const date = new Date().toLocaleDateString();
+  const sheet = (layer: Layer, title: string) => `
+    <section class="sheet">
+      <h2>${title}</h2>
+      <div class="svg">${drawingToSvg(buildDrawing(plan, layer, c))}</div>
+      <div class="legend">${legendEntries(plan, layer, c)
+        .map((e) => `<span><i style="background:${e.swatch};height:${e.thin ? 3 : 10}px"></i>${esc(e.label)}</span>`)
+        .join("")}</div>
+    </section>`;
+  const specs = [
+    ["Shape", i.shape === "l" ? `L-shape (wing ${i.wingPos.replace("-", " ")})` : "Rectangle"],
+    ["Overall size", `${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)}`],
+    ["Area", `${plan.areaSqFt.toFixed(1)} sq ft`],
+    ["Height", ftIn(i.heightIn)],
+    ["Support", i.attached ? "Ledger (attached)" : "Freestanding"],
+    ["Joists", `${plan.joistSize} @ ${i.joistSpacing}" OC, span ${ftIn(plan.joistSpanIn)}`],
+    ["Decking", i.boardType === "composite" ? "Composite (picture framed)" : "5/4 wood"],
+    ["Railing", i.railing === "none" ? "None" : i.railing === "wood" ? "Wood" : "Aluminum"],
+    ["Footings", i.footing === "diamond" ? "Diamond Pier" : "Concrete"],
+    ["Stairs", plan.stairs ? `${plan.stairs.label.toLowerCase()}, ${ftIn(plan.stairs.widthIn)} wide, ${plan.stairs.risers} risers` : "None"],
+  ];
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    @page { margin: 18mm 14mm; }
+    body { font-family: Helvetica, Arial, sans-serif; color: #0A0A0A; margin: 0; }
+    header { border-bottom: 4px solid ${c.brand}; padding-bottom: 8px; margin-bottom: 12px; }
+    header .kicker { font-size: 11px; letter-spacing: 2px; color: ${c.brand}; font-weight: bold; }
+    h1 { font-size: 30px; margin: 2px 0 0; letter-spacing: -0.5px; }
+    .customer { font-size: 18px; font-weight: bold; margin-top: 6px; }
+    .meta { font-size: 11px; color: #555; margin-top: 2px; }
+    h2 { font-size: 14px; letter-spacing: 2px; margin: 0 0 6px; }
+    .sheet { border: 2px solid #0A0A0A; padding: 10px; margin-bottom: 14px; page-break-inside: avoid; }
+    .svg svg { display: block; max-height: 520px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 10px; margin-top: 8px; }
+    .legend i { display: inline-block; width: 16px; margin-right: 6px; vertical-align: middle; border: 0.5px solid #999; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 10px; }
+    th, td { border-bottom: 1px solid #ccc; padding: 5px 6px; text-align: left; }
+    th.group { background: #0A0A0A; color: #fff; letter-spacing: 2px; font-size: 11px; }
+    td.qty { text-align: right; font-weight: bold; white-space: nowrap; }
+    .specs td:first-child { color: #555; width: 32%; }
+    .warn { background: #FFF4CC; border: 1px solid #E0B000; padding: 6px 8px; font-size: 11px; margin-bottom: 10px; }
+    .page-break { page-break-before: always; }
+    .disclaimer { font-size: 9px; color: #777; margin-top: 8px; }
+  </style></head><body>
+  <header>
+    <div class="kicker">DECK PLANNER · SHEET A-1</div>
+    <h1>DECK BLUEPRINT</h1>
+    ${customer ? `<div class="customer">Customer: ${esc(customer)}</div>` : ""}
+    <div class="meta">Prepared ${date}</div>
+  </header>
+  <table class="specs">${specs.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+  ${sheet("framing", "FRAMING PLAN")}
+  ${sheet("decking", "DECKING PLAN")}
+  <div class="page-break"></div>
+  <h2>MATERIAL LIST</h2>
+  ${plan.warnings.map((w) => `<div class="warn">! ${esc(w)}</div>`).join("")}
+  <table>${plan.groups
+    .map(
+      (g) =>
+        `<tr><th class="group" colspan="3">${g.title}</th></tr>` +
+        g.items.map((it) => `<tr><td><b>${esc(it.name)}</b></td><td>${esc(it.spec)}</td><td class="qty">${it.qty} ${it.unit}</td></tr>`).join(""),
+    )
+    .join("")}</table>
+  <div class="disclaimer">Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</div>
+  </body></html>`;
+}
+
+export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, customer?: string) {
+  const html = blueprintHtml(plan, c, customer);
+  if (Platform.OS === "web") {
+    // expo-print on web only prints the current page, so print our HTML from a hidden iframe.
+    const frame = document.createElement("iframe");
+    frame.setAttribute("data-testid", "pdf-print-frame");
+    frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0;";
+    document.body.appendChild(frame);
+    const doc = frame.contentWindow!.document;
+    doc.open();
+    doc.write(html);
+    doc.close();
+    if (customer) doc.title = `Deck Blueprint - ${customer}`;
+    setTimeout(() => {
+      frame.contentWindow!.focus();
+      frame.contentWindow!.print();
+      setTimeout(() => frame.remove(), 60000);
+    }, 300);
+    return;
+  }
+  const { uri } = await Print.printToFileAsync({ html, width: 612, height: 792 });
+  if (await Sharing.isAvailableAsync()) {
+    const name = customer ? `Deck Blueprint - ${customer}` : "Deck Blueprint";
+    await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: name });
+  }
+}
