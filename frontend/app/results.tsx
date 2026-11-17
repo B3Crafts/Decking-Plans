@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DeckDiagram } from "@/src/components/DeckDiagram";
 import { BigButton } from "@/src/components/ui";
-import { calculateDeck, DeckInput, ftIn } from "@/src/deck";
+import { calculateDeck, DeckInput, ftIn, StairSide } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
 
@@ -13,7 +13,7 @@ export default function ResultsScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; at: string }>();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string }>();
 
   const plan = useMemo(() => {
     const input: DeckInput = {
@@ -25,12 +25,15 @@ export default function ResultsScreen() {
       boardType: p.bt === "composite" ? "composite" : "wood",
       railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
       footing: p.ft === "diamond" ? "diamond" : "concrete",
+      stairSide: (["front", "left", "right", "back"].includes(p.ss ?? "") && !(p.ss === "back" && p.at === "1") ? p.ss : "none") as StairSide,
+      stairPos: p.spos === "start" || p.spos === "end" ? p.spos : "center",
+      stairWidth: ([36, 48, 60].includes(Number(p.sw)) ? Number(p.sw) : 48) as DeckInput["stairWidth"],
       attached: p.at === "1",
     };
     const valid =
       input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
     return valid ? calculateDeck(input) : null;
-  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.at]);
+  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 

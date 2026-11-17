@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import Svg, { G, Line, Rect, Text as SvgText } from "react-native-svg";
 
-import { BOARD_FACE_IN, DeckPlan, ftIn } from "@/src/deck";
+import { BOARD_FACE_IN, DeckPlan, ftIn, TREAD_RUN_IN } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -16,11 +16,19 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
   const { widthIn: W, depthIn: D, attached, boardType } = plan.input;
   const boardWidth = BOARD_FACE_IN;
 
-  // Drawing units are inches; pad around for dimension labels.
+  // Drawing units are inches; pad around for dimension labels; extend for stairs.
+  const st = plan.stairs;
+  const extL = st?.side === "left" ? st.runIn : 0;
+  const extR = st?.side === "right" ? st.runIn : 0;
+  const extT = st?.side === "back" ? st.runIn : 0;
+  const extB = st?.side === "front" ? st.runIn : 0;
   const pad = Math.max(W, D) * 0.14;
-  const vbW = W + pad * 2;
-  const vbH = D + pad * 2 + (attached ? pad * 0.5 : 0);
-  const top = pad + (attached ? pad * 0.5 : 0);
+  const vbW = W + pad * 2 + extL + extR;
+  const vbH = D + pad * 2 + (attached ? pad * 0.5 : 0) + extT + extB;
+  const top = pad + (attached ? pad * 0.5 : 0) + extT;
+  const ox = pad + extL;
+  const by = D + extB;
+  const rx = W + extR;
   const unit = Math.max(W, D) / 100; // relative stroke/text sizing
   const svgW = Math.min(screenW, 600) - 36;
   const svgH = Math.min(svgW * (vbH / vbW), 520);
@@ -45,16 +53,17 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
           {attached && (
             <G>
               {Array.from({ length: Math.ceil((W + unit * 8) / (unit * 3)) }, (_, i) => {
-                const x = pad - unit * 4 + i * unit * 3;
+                const x = ox - unit * 4 + i * unit * 3;
                 const hgt = pad * 0.5 - unit;
                 return <Line key={`h${i}`} x1={x} y1={top - unit} x2={x + hgt} y2={top - pad * 0.5} stroke={colors.onSurface} strokeWidth={unit * 0.5} />;
               })}
-              <SvgText x={pad + W / 2} y={top - pad * 0.5 - unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">HOUSE</SvgText>
+              <SvgText x={ox + W / 2} y={top - pad * 0.5 - unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">HOUSE</SvgText>
             </G>
           )}
 
-          <G x={pad} y={top}>
+          <G x={ox} y={top}>
             <Rect x={0} y={0} width={W} height={D} fill={colors.surfaceSecondary} stroke={colors.onSurface} strokeWidth={unit * 0.8} />
+            {st && <StairsDrawing plan={plan} unit={unit} />}
 
             {layer === "decking" ? (
               plan.composite ? (
@@ -93,15 +102,15 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
             ))}
 
             {/* Dimensions */}
-            <Line x1={0} y1={D + pad * 0.45} x2={W} y2={D + pad * 0.45} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <Line x1={0} y1={D + pad * 0.3} x2={0} y2={D + pad * 0.6} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <Line x1={W} y1={D + pad * 0.3} x2={W} y2={D + pad * 0.6} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <SvgText x={W / 2} y={D + pad * 0.85} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">{ftIn(W)}</SvgText>
+            <Line x1={0} y1={by + pad * 0.45} x2={W} y2={by + pad * 0.45} stroke={colors.brand} strokeWidth={unit * 0.5} />
+            <Line x1={0} y1={by + pad * 0.3} x2={0} y2={by + pad * 0.6} stroke={colors.brand} strokeWidth={unit * 0.5} />
+            <Line x1={W} y1={by + pad * 0.3} x2={W} y2={by + pad * 0.6} stroke={colors.brand} strokeWidth={unit * 0.5} />
+            <SvgText x={W / 2} y={by + pad * 0.85} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">{ftIn(W)}</SvgText>
 
-            <Line x1={W + pad * 0.3} y1={0} x2={W + pad * 0.3} y2={D} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <Line x1={W + pad * 0.15} y1={0} x2={W + pad * 0.45} y2={0} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <Line x1={W + pad * 0.15} y1={D} x2={W + pad * 0.45} y2={D} stroke={colors.brand} strokeWidth={unit * 0.5} />
-            <SvgText x={W + pad * 0.62} y={D / 2} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onSurface} textAnchor="middle" transform={`rotate(90 ${W + pad * 0.62} ${D / 2})`}>{ftIn(D)}</SvgText>
+            <Line x1={rx + pad * 0.3} y1={0} x2={rx + pad * 0.3} y2={D} stroke={colors.brand} strokeWidth={unit * 0.5} />
+            <Line x1={rx + pad * 0.15} y1={0} x2={rx + pad * 0.45} y2={0} stroke={colors.brand} strokeWidth={unit * 0.5} />
+            <Line x1={rx + pad * 0.15} y1={D} x2={rx + pad * 0.45} y2={D} stroke={colors.brand} strokeWidth={unit * 0.5} />
+            <SvgText x={rx + pad * 0.62} y={D / 2} fontSize={unit * 4.5} fontWeight="bold" fill={colors.onSurface} textAnchor="middle" transform={`rotate(90 ${rx + pad * 0.62} ${D / 2})`}>{ftIn(D)}</SvgText>
           </G>
         </Svg>
       </View>
@@ -123,8 +132,38 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
           <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS OF ${boardType === "composite" ? "COMPOSITE" : "5/4x6 WOOD"} DECKING`} />
         )}
         {plan.rail && <LegendItem swatch={colors.success} label={`${plan.input.railing.toUpperCase()} RAILING · ${plan.rail.posts.length} POSTS`} />}
+        {st && <LegendItem swatch={colors.surfaceTertiary} label={`STAIRS ${st.side.toUpperCase()} · ${ftIn(st.widthIn)} W · ${st.risers} RISERS`} />}
       </View>
     </View>
+  );
+}
+
+function StairsDrawing({ plan, unit }: { plan: DeckPlan; unit: number }) {
+  const { colors } = useTheme();
+  const st = plan.stairs!;
+  const { widthIn: W, depthIn: D } = plan.input;
+  const horiz = st.side === "front" || st.side === "back";
+  const x = st.side === "left" ? -st.runIn : st.side === "right" ? W : st.a.x;
+  const y = st.side === "back" ? -st.runIn : st.side === "front" ? D : st.a.y;
+  const w = horiz ? st.widthIn : st.runIn;
+  const h = horiz ? st.runIn : st.widthIn;
+  const lines = Array.from({ length: st.treads - 1 }, (_, i) => (i + 1) * TREAD_RUN_IN);
+  return (
+    <G>
+      <Rect x={x} y={y} width={w} height={h} fill={colors.surfaceTertiary} stroke={colors.onSurface} strokeWidth={unit * 0.6} />
+      {lines.map((d, i) =>
+        horiz ? (
+          <Line key={`t${i}`} x1={x} x2={x + w} y1={st.side === "front" ? D + d : -d} y2={st.side === "front" ? D + d : -d} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+        ) : (
+          <Line key={`t${i}`} y1={y} y2={y + h} x1={st.side === "right" ? W + d : -d} x2={st.side === "right" ? W + d : -d} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+        ),
+      )}
+      {plan.rail && st.risers >= 4 &&
+        (horiz
+          ? [x, x + w].map((sx, i) => <Line key={`sr${i}`} x1={sx} x2={sx} y1={y} y2={y + h} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />)
+          : [y, y + h].map((sy, i) => <Line key={`sr${i}`} y1={sy} y2={sy} x1={x} x2={x + w} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />))}
+      <SvgText x={x + w / 2} y={y + h / 2 + unit * 1.5} fontSize={unit * 4} fontWeight="bold" fill={colors.onSurface} textAnchor="middle">DN</SvgText>
+    </G>
   );
 }
 

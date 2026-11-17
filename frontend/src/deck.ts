@@ -10,31 +10,82 @@ export type DeckInput = {
   boardType: "composite" | "wood";
   railing: Railing;
   footing: "concrete" | "diamond";
+  stairSide: StairSide;
+  stairPos: "start" | "center" | "end"; // front/back: left→right; left/right: back(house)→front
+  stairWidth: 36 | 48 | 60;
   attached: boolean; // ledger-attached to house vs freestanding
 };
 
+export type StairSide = "none" | "front" | "left" | "right" | "back";
 export type Railing = "none" | "wood" | "aluminum";
 export type Pt = { x: number; y: number };
 const RAIL_POST_MAX_IN = 72;
 const ALU_SECTIONS_IN = [54, 66, 78, 90]; // 4'6", 5'6", 6'6", 7'6"
+const MAX_RISER_IN = 7.5;
+export const TREAD_RUN_IN = 10.5;
 
-// Railing on exposed sides: left, front, right (+ back when freestanding).
-function railLayout(W: number, D: number, attached: boolean, maxBayIn: number) {
-  const corners: Pt[] = attached
-    ? [{ x: 0, y: 0 }, { x: 0, y: D }, { x: W, y: D }, { x: W, y: 0 }]
-    : [{ x: 0, y: 0 }, { x: 0, y: D }, { x: W, y: D }, { x: W, y: 0 }, { x: 0, y: 0 }];
+export type StairPlan = {
+  side: Exclude<StairSide, "none">;
+  a: Pt; // opening start on deck edge
+  b: Pt; // opening end on deck edge
+  out: Pt; // outward unit vector
+  widthIn: number;
+  risers: number;
+  riserIn: number;
+  treads: number;
+  runIn: number;
+  stringers: number;
+};
+
+function stairLayout(input: DeckInput): StairPlan | null {
+  const { stairSide: side, widthIn: W, depthIn: D, heightIn, stairPos, boardType } = input;
+  if (side === "none") return null;
+  const risers = Math.ceil(heightIn / MAX_RISER_IN);
+  if (risers < 2) return null;
+  const alongX = side === "front" || side === "back";
+  const L = alongX ? W : D;
+  const sw = Math.min(input.stairWidth, L);
+  const off = stairPos === "start" ? 0 : stairPos === "center" ? (L - sw) / 2 : L - sw;
+  const edge = { front: D, back: 0, left: 0, right: W }[side];
+  const a = alongX ? { x: off, y: edge } : { x: edge, y: off };
+  const b = alongX ? { x: off + sw, y: edge } : { x: edge, y: off + sw };
+  const out = { front: { x: 0, y: 1 }, back: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[side];
+  const treads = risers - 1;
+  const stringers = Math.floor(sw / (boardType === "composite" ? 12 : 16)) + 1;
+  return { side, a, b, out, widthIn: sw, risers, riserIn: heightIn / risers, treads, runIn: treads * TREAD_RUN_IN, stringers };
+}
+
+// Railing on exposed sides: left, front, right (+ back when freestanding), with a gap at the stair opening.
+function railLayout(W: number, D: number, attached: boolean, maxBayIn: number, stairs: StairPlan | null) {
+  const sides: [string, Pt, Pt][] = [
+    ["left", { x: 0, y: 0 }, { x: 0, y: D }],
+    ["front", { x: 0, y: D }, { x: W, y: D }],
+    ["right", { x: W, y: D }, { x: W, y: 0 }],
+    ...(attached ? [] : ([["back", { x: W, y: 0 }, { x: 0, y: 0 }]] as [string, Pt, Pt][])),
+  ];
   const runs: { a: Pt; b: Pt; len: number; bays: number }[] = [];
-  const posts: Pt[] = [corners[0]];
-  for (let i = 0; i < corners.length - 1; i++) {
-    const a = corners[i];
-    const b = corners[i + 1];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    const bays = Math.max(1, Math.ceil(len / maxBayIn));
-    runs.push({ a, b, len, bays });
-    for (let k = 1; k <= bays; k++) posts.push({ x: a.x + ((b.x - a.x) * k) / bays, y: a.y + ((b.y - a.y) * k) / bays });
+  const posts = new Map<string, Pt>();
+  for (const [name, p0, p1] of sides) {
+    const L = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const dir = { x: (p1.x - p0.x) / L, y: (p1.y - p0.y) / L };
+    let ranges: [number, number][] = [[0, L]];
+    if (stairs?.side === name) {
+      const ts = [stairs.a, stairs.b].map((p) => Math.hypot(p.x - p0.x, p.y - p0.y)).sort((m, n) => m - n);
+      ranges = ([[0, ts[0]], [ts[1], L]] as [number, number][]).filter(([s, e]) => e - s > 1);
+    }
+    for (const [s, e] of ranges) {
+      const a = { x: p0.x + dir.x * s, y: p0.y + dir.y * s };
+      const b = { x: p0.x + dir.x * e, y: p0.y + dir.y * e };
+      const len = e - s;
+      const bays = Math.max(1, Math.ceil(len / maxBayIn));
+      runs.push({ a, b, len, bays });
+      for (let k = 0; k <= bays; k++) {
+        const pt = { x: a.x + ((b.x - a.x) * k) / bays, y: a.y + ((b.y - a.y) * k) / bays };
+        posts.set(`${Math.round(pt.x)},${Math.round(pt.y)}`, pt);
+      }
+    }
   }
-  if (!attached) posts.pop(); // closed loop: last post repeats the first
-  return { runs, posts };
+  return { runs, posts: [...posts.values()] };
 }
 
 export type JoistSize = "2x8" | "2x10" | "2x12";
@@ -57,6 +108,7 @@ export type DeckPlan = {
   boardRows: number;
   composite: CompositeLayout | null;
   rail: { runs: { a: Pt; b: Pt }[]; posts: Pt[] } | null;
+  stairs: StairPlan | null;
   areaSqFt: number;
   groups: MaterialGroup[];
   warnings: string[];
@@ -222,8 +274,56 @@ export function calculateDeck(input: DeckInput): DeckPlan {
 
   if (heightIn > 30 && input.railing === "none") warnings.push("Deck over 30\" high: guardrails required. Select a railing option.");
 
-  // Railing (36" residential guard, no stair openings)
-  const rail = input.railing === "none" ? null : railLayout(widthIn, depthIn, attached, input.railing === "aluminum" ? ALU_SECTIONS_IN[ALU_SECTIONS_IN.length - 1] : RAIL_POST_MAX_IN);
+  // Stairs
+  const stairs = stairLayout(input);
+  if (input.stairSide !== "none" && !stairs) warnings.push("Deck is low enough for a single step: no stair stringers needed.");
+  let stairItems: MaterialItem[] = [];
+  if (stairs) {
+    const { widthIn: sw, treads, risers, runIn, stringers } = stairs;
+    const stringerFt = lumberLen(Math.hypot(heightIn, runIn + TREAD_RUN_IN) / 12 + 1);
+    const perStock = Math.max(1, Math.floor(192 / sw)); // 16' stock
+    const treadBoards = Math.ceil((treads * 2) / perStock);
+    const riserBoards = Math.ceil(risers / perStock);
+    const treadScrews = treads * 2 * stringers * 2;
+    const padBags = Math.ceil((((sw + 12) * 36 * 4) / 1728) / 0.6);
+    const composite = boardType === "composite";
+    stairItems = [
+      { key: "stringers", name: "Stair stringers", spec: `2x12 x ${stringerFt}' (${risers} risers @ ${stairs.riserIn.toFixed(2)}")`, qty: stringers, unit: "pcs" },
+      { key: "treads", name: "Tread boards", spec: `${composite ? "Composite square-edge" : "5/4x6 wood"} x 16' (2 per tread, ${treads} treads)`, qty: treadBoards, unit: "pcs" },
+      { key: "risers", name: "Riser boards", spec: composite ? "Composite fascia x 16'" : "1x8 x 16'", qty: riserBoards, unit: "pcs" },
+      { key: "stringer-hangers", name: "Stringer connectors", spec: "Galv. stair stringer hanger", qty: stringers, unit: "pcs" },
+      { key: "tread-screws", name: "Tread screws", spec: `${composite ? "Composite" : "Exterior"} 2-1/2" (${treadScrews} ct)`, qty: Math.ceil(treadScrews / 350), unit: "box" },
+      { key: "landing-pad", name: "Landing pad concrete", spec: `${ftIn(sw + 12)} x 3' x 4" pad, 80 lb bag`, qty: padBags, unit: "bag" },
+    ];
+    if (heightIn > 147) warnings.push("Total rise over 12' 3\": an intermediate stair landing is required.");
+    if (risers >= 4 && input.railing === "none") warnings.push("Stairs with 4+ risers require a handrail. Select a railing option.");
+    if (risers >= 4 && input.railing !== "none") {
+      const slopeIn = Math.hypot(heightIn, runIn);
+      const maxBay = input.railing === "aluminum" ? 90 : RAIL_POST_MAX_IN;
+      const sideBays = Math.max(1, Math.ceil(slopeIn / maxBay));
+      const houseTopPost = attached && (stairs.side === "left" || stairs.side === "right") && Math.min(stairs.a.y, stairs.b.y) < 1 ? 1 : 0;
+      const extraPosts = sideBays * 2 + houseTopPost; // bottom + intermediate posts per side (+ top post at house wall)
+      if (input.railing === "wood") {
+        const pieces = 2 * Math.ceil(slopeIn / 192);
+        const bal = 2 * Math.ceil(runIn / 5);
+        stairItems.push(
+          { key: "stair-rail-posts", name: "Stair rail posts", spec: "4x4 x 8' (PT)", qty: extraPosts, unit: "pcs" },
+          { key: "stair-rail-cap", name: "Stair cap rail", spec: "2x6 x 16'", qty: pieces, unit: "pcs" },
+          { key: "stair-rail-rails", name: "Stair top & bottom rails", spec: "2x4 x 16'", qty: pieces * 2, unit: "pcs" },
+          { key: "stair-balusters", name: "Stair balusters", spec: '2x2 x 42"', qty: bal, unit: "pcs" },
+        );
+      } else {
+        const sec = ALU_SECTIONS_IN.find((s2) => s2 >= slopeIn / sideBays)!;
+        stairItems.push(
+          { key: "stair-rail-sections", name: "Aluminum stair sections", spec: `36" x ${ftIn(sec)} stair rail`, qty: sideBays * 2, unit: "pcs" },
+          { key: "stair-rail-posts", name: "Aluminum stair posts", spec: '2-1/2" x 36" w/ base plate', qty: extraPosts, unit: "pcs" },
+        );
+      }
+    }
+  }
+
+  // Railing (36" residential guard, gap at stair opening)
+  const rail = input.railing === "none" ? null : railLayout(widthIn, depthIn, attached, input.railing === "aluminum" ? ALU_SECTIONS_IN[ALU_SECTIONS_IN.length - 1] : RAIL_POST_MAX_IN, stairs);
   let railItems: MaterialItem[] = [];
   if (rail) {
     const railPosts = rail.posts.length;
@@ -279,6 +379,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
       items: deckingItems,
     },
     ...(railItems.length ? [{ title: "RAILING", items: railItems }] : []),
+    ...(stairItems.length ? [{ title: "STAIRS", items: stairItems }] : []),
     {
       title: "HARDWARE",
       items: [
@@ -325,6 +426,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     boardRows,
     composite: comp,
     rail: rail ? { runs: rail.runs.map(({ a, b }) => ({ a, b })), posts: rail.posts } : null,
+    stairs,
     areaSqFt: (widthIn * depthIn) / 144,
     groups,
     warnings,

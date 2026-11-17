@@ -5,7 +5,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboa
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
-import type { JoistSize, Railing } from "@/src/deck";
+import type { JoistSize, Railing, StairSide } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
 
@@ -23,6 +23,13 @@ export default function InputScreen() {
   const [joistSize, setJoistSize] = useState<JoistSize>("2x10");
   const [railing, setRailing] = useState<Railing>("none");
   const [footing, setFooting] = useState<"concrete" | "diamond">("concrete");
+  const [stairSide, setStairSide] = useState<StairSide>("none");
+  const [stairPos, setStairPos] = useState<"start" | "center" | "end">("center");
+  const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
+  const changeAttached = (v: boolean) => {
+    setAttached(v);
+    if (v && stairSide === "back") setStairSide("front");
+  };
   const [attached, setAttached] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +44,7 @@ export default function InputScreen() {
     setError(null);
     router.push({
       pathname: "/results",
-      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing, at: attached ? "1" : "0" },
+      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing, ss: stairSide, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0" },
     });
   };
 
@@ -59,7 +66,7 @@ export default function InputScreen() {
         </View>
 
         <SectionLabel index="02" title="STRUCTURE" />
-        <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={setAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
+        <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={changeAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
         <Segmented testID="seg-spacing" label="JOIST SPACING (ON CENTER)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
         <Segmented testID="seg-joist-size" label="BOARD WIDTH · JOISTS & FRAMING" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
         <Segmented testID="seg-footing" label="FOOTINGS" value={footing} onChange={setFooting} options={[{ label: "CONCRETE", value: "concrete" }, { label: "DIAMOND PIER", value: "diamond" }]} />
@@ -69,6 +76,37 @@ export default function InputScreen() {
 
         <SectionLabel index="04" title="RAILING" />
         <Segmented testID="seg-railing" label={h > 30 ? 'RAILING · REQUIRED OVER 30"' : "RAILING · EXPOSED SIDES"} value={railing} onChange={setRailing} options={[{ label: "NONE", value: "none" }, { label: "WOOD", value: "wood" }, { label: "ALUMINUM", value: "aluminum" }]} />
+
+        <SectionLabel index="05" title="STAIRS" />
+        <Segmented
+          testID="seg-stair-side"
+          label="LOCATION"
+          value={stairSide}
+          onChange={setStairSide}
+          options={[
+            { label: "NONE", value: "none" as StairSide },
+            { label: "FRONT", value: "front" as StairSide },
+            { label: "LEFT", value: "left" as StairSide },
+            { label: "RIGHT", value: "right" as StairSide },
+            ...(attached ? [] : [{ label: "BACK", value: "back" as StairSide }]),
+          ]}
+        />
+        {stairSide !== "none" && (
+          <>
+            <Segmented
+              testID="seg-stair-pos"
+              label="POSITION ON SIDE"
+              value={stairPos}
+              onChange={setStairPos}
+              options={
+                stairSide === "front" || stairSide === "back"
+                  ? [{ label: "LEFT", value: "start" }, { label: "CENTER", value: "center" }, { label: "RIGHT", value: "end" }]
+                  : [{ label: attached ? "HOUSE END" : "BACK", value: "start" }, { label: "CENTER", value: "center" }, { label: "FRONT", value: "end" }]
+              }
+            />
+            <Segmented testID="seg-stair-width" label="STAIR WIDTH" value={stairWidth} onChange={setStairWidth} options={[{ label: "3'", value: 36 }, { label: "4'", value: 48 }, { label: "5'", value: 60 }]} />
+          </>
+        )}
         <View style={s.endRule} />
 
         {error && (

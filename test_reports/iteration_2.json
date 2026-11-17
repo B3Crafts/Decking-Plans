@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of the new STAIRS feature (pure client-side calculation) at a 390x844 viewport, using UI flows and direct /results URL scenarios (14 scenarios). Everything requested works. Input section 05 shows seg-stair-side NONE/FRONT/LEFT/RIGHT, and BACK appears only when FREESTANDING. seg-stair-pos and seg-stair-width appear only when a side is chosen. Position labels match the side: LEFT/CENTER/RIGHT for front and back, HOUSE END/CENTER/FRONT for left and right. Switching to LEDGER while BACK is selected resets the side to FRONT. For the default 16x12x3' deck with stairs FRONT/end/48 you get: stringers 4 (5 risers @ 7.20\"), treads 2, risers 2, stringer hangers 4, tread screws 1 box (64 ct), landing pad 9 bags, and the legend 'STAIRS FRONT · 4' W · 5 RISERS'. Aluminum deck rail posts: no stairs 8, front-end stairs 8, left-end stairs 9, right-center stairs 9. The diagram shows the railing gap at the stair opening. Wood rail plus stairs adds stair rail posts, cap, rails and balusters, and deck balusters drop from 97 to 87. Aluminum rail plus stairs adds stair sections and posts. The handrail warning shows when railing is none and there are 4+ risers, and does not show with 3 risers (h=20\"). h=6\" gives the single-step warning and no STAIRS group. Composite uses composite square-edge treads, composite fascia risers and 12\" OC stringers (5 at 48\" wide, 6 at 60\"). Freestanding BACK stairs render above the deck. Tall 96\" deck: 13 risers, 16' stringers, the diagram extends correctly and the dimension line moves below the stairs. Regression checks pass: validation error, composite breaker with doubled joists, diamond pier footing, 2x12 joists, and back-to-entry keeping state. ss=back with at=1 in the URL is sanitized to no stairs. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "results (diagram)", "issues": ["The diagram draws no stair-side handrail lines, although the material list includes stair rail sections and posts. This is cosmetic.", "The orange 'DN' label on the light-grey stair fill has fairly low contrast."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW: For LEFT or RIGHT stairs at HOUSE END on an attached deck, there is no deck rail post at the top of the house-side stair rail. The side rail range [0, a] is filtered out, and the stair rail code assumes 'top posts are deck posts'. Either add one stair post for that case or note that the rail mounts to the house (src/deck.ts:72-75, 303).",
+    "LOW (optional): There is no maximum height validation and no warning for an intermediate landing when total rise is over 147\" (IRC 12'3\"). Consider adding a warning in src/deck.ts around line 298.",
+    "LOW (optional): Draw the stair handrails in the StairsDrawing diagram when railing is not none."
+  ],
+  "critical_code_review_comments": [
+    "index.tsx:29: changeAttached is declared before the useState for 'attached' (line 33). It works, because the value is only read at call time, but it hurts readability. Move it below the state declarations.",
+    "The landing pad size is fixed at 3' deep, whatever the stair width or height. That is acceptable.",
+    "tsc reports only the existing src/theme.ts NamedStyles type errors. No new type errors from the stairs code."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None (no backend)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Pure client-side calculations in src/deck.ts. You can go straight to scenarios via /results?w=192&d=144&h=36&sp=16&js=2x10&bt=wood&rl=aluminum&ft=concrete&ss=front&spos=end&sw=48&at=1. MAX_RISER_IN=7.5 and TREAD_RUN_IN=10.5. Stringers are spaced 16\" OC for wood and 12\" OC for composite. The aluminum max bay is 90\"; the wood rail post max is RAIL_POST_MAX_IN. The default stairPos in the UI is 'center'."
+}
