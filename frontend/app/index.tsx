@@ -83,7 +83,7 @@ export default function InputScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <View style={s.headerRow}>
-          <Pressable testID="login-button" onPress={() => {}} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+          <Pressable testID="login-button" onPress={() => router.push("/login")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
             <Text style={s.loginBtnText}>LOGIN</Text>
           </Pressable>
           <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
