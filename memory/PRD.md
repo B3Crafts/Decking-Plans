@@ -32,6 +32,7 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Stairs: location (front/left/right, back if freestanding), position (start/center/end), width 3/4/5'; 7.5" max riser, 10.5" tread; stringers 2x12 @16" (12" composite), treads, risers, connectors, screws, landing pad; stair railing when 4+ risers; deck railing gap at opening; drawn in diagram
 - Save builds under customer name (on-device storage, src/builds.ts): SAVE/UPDATE/SAVE AS NEW sheet on results; Saved Builds screen (/saved) with search, open, delete-confirm
 - L-shaped decks: main + wing (front-left/right hung from main front rim, or side-left/right on house); generalized outline edges drive railing, composite frame, breakers, stairs (any exposed edge); diagram draws polygon outline, per-section framing
+- JWT login (bbengtson admin seeded from backend .env; /api/auth/login, /api/auth/me); token in secure storage; signed-out users land on /login; LOG OUT in header
 - Guest mode (src/session.tsx context): CONTINUE AS GUEST → planner with GUEST MODE badge; rectangle only, no Saved Builds, no SAVE/PDF, material list locked
 - Login button → /login screen (username, password, LOGIN, CREATE ACCOUNT, CONTINUE AS GUEST) — UI only, awaiting user parameters for auth behavior
 - PDF export (expo-print + expo-sharing): results PDF button → framing + decking plans, legend, specs, material list, warnings, customer name if saved/loaded; web uses print dialog. Diagram primitives shared in src/diagram.ts

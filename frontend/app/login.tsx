@@ -9,7 +9,7 @@ import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-// Login screen UI only. Sign-in, sign-up and guest actions are wired up once requirements are provided.
+// Login screen: sign in with username + password, or continue as a limited guest.
 export default function LoginScreen() {
   const s = useStyles();
   const { colors } = useTheme();
@@ -17,16 +17,36 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const { setGuest } = useSession();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { login, continueAsGuest } = useSession();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const toPlanner = () => (router.canDismiss() ? router.dismissTo("/") : router.replace("/"));
+
+  const submit = async () => {
+    if (busy) return;
+    if (!username.trim() || !password) return setError("ENTER USERNAME AND PASSWORD.");
+    setBusy(true);
+    setError(null);
+    try {
+      await login(username, password);
+      toPlanner();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "LOGIN FAILED. TRY AGAIN.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable testID="login-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
-          <Text style={s.backText}>BACK</Text>
-        </Pressable>
+        {router.canGoBack() && (
+          <Pressable testID="login-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
+            <Text style={s.backText}>BACK</Text>
+          </Pressable>
+        )}
         <Text style={s.title} testID="login-title">LOGIN</Text>
       </View>
 
@@ -35,7 +55,10 @@ export default function LoginScreen() {
         <TextInput
           testID="login-username-input"
           value={username}
-          onChangeText={setUsername}
+          onChangeText={(v) => {
+            setUsername(v);
+            setError(null);
+          }}
           placeholder="Enter username"
           placeholderTextColor={colors.muted}
           style={s.input}
@@ -47,17 +70,26 @@ export default function LoginScreen() {
         <TextInput
           testID="login-password-input"
           value={password}
-          onChangeText={setPassword}
+          onChangeText={(v) => {
+            setPassword(v);
+            setError(null);
+          }}
           placeholder="Enter password"
           placeholderTextColor={colors.muted}
           style={s.input}
           secureTextEntry
           autoCapitalize="none"
           returnKeyType="done"
+          onSubmitEditing={submit}
         />
+        {error && (
+          <View style={s.errorBox} testID="login-error">
+            <Text style={s.errorText}>{error}</Text>
+          </View>
+        )}
 
         <View style={s.actions}>
-          <BigButton testID="login-submit-button" label="LOGIN" onPress={() => {}} />
+          <BigButton testID="login-submit-button" label={busy ? "LOGGING IN..." : "LOGIN"} onPress={submit} />
           <BigButton testID="create-account-button" label="CREATE ACCOUNT" variant="dark" onPress={() => {}} />
           <View style={s.divider}>
             <View style={s.rule} />
@@ -69,8 +101,8 @@ export default function LoginScreen() {
             label="CONTINUE AS GUEST"
             variant="dark"
             onPress={() => {
-              setGuest(true);
-              back();
+              continueAsGuest();
+              toPlanner();
             }}
           />
         </View>
@@ -82,7 +114,7 @@ export default function LoginScreen() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
-  backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 36, justifyContent: "center" },
+  backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   backPressed: { backgroundColor: c.surfaceTertiary },
   backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
@@ -90,6 +122,8 @@ const useStyles = makeStyles((c) => ({
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
   input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
   actions: { gap: 12, marginTop: 32 },
+  errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
+  errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
   divider: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 8 },
   rule: { flex: 1, height: 2, backgroundColor: c.border },
   or: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 2 },

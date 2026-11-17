@@ -11,8 +11,10 @@ import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function SavedScreen() {
-  const { guest } = useSession();
-  if (guest) return <Redirect href="/" />;
+  const { status } = useSession();
+  if (status === "loading") return null;
+  if (status === "signedOut") return <Redirect href="/login" />;
+  if (status !== "user") return <Redirect href="/" />;
   return <SavedList />;
 }
 

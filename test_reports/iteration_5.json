@@ -1,0 +1,36 @@
+{
+  "summary": "Tested auth and guest gating on the backend (pytest, 11/11 passed) and the frontend (Playwright, 390x844, public preview). BACKEND: logging in as bbengtson/Krummdeck returns 200 with access_token, token_type=bearer, username and role=admin. A leading/trailing-space username is trimmed. Wrong password, wrong-case password and unknown user all return 401 'Incorrect username or password'. Missing fields and a JSON body return 422. /auth/me returns 200 {username, role} with a valid bearer token, and 401 for a bad, tampered or missing token. FRONTEND, all requested flows passed: (1) a fresh load redirects to /login (LOGIN title, no BACK). (2) Empty submit shows 'ENTER USERNAME AND PASSWORD.' and a wrong password shows 'INCORRECT USERNAME OR PASSWORD.'; the error clears when you type. (3) Logging in (including with the Enter key) lands on DECK PLANNER with LOG OUT, SAVED BUILDS and seg-shape. L-shape works, and results show 4 material groups plus the PDF and SAVE buttons. (4) The session survives reloads. (5) LOG OUT goes to /login, clears auth_token, and a reload stays on /login. (6) Guest mode shows the badge, the restrictions note, no seg-shape and no SAVED BUILDS; results show material-list-locked and no PDF/SAVE. Tapping LOGIN as a guest opens /login, and logging in switches to full access. (7) CREATE ACCOUNT does nothing (as expected). No page errors. GATING BYPASS FOUND (HIGH): results.tsx and saved.tsx only check `guest`, but the 'signedOut' and 'loading' states are not guest. Guest state is also memory-only and resets to signedOut on reload. So a guest who refreshes the browser on /results immediately gets the full material list, PDF and SAVE. Opening /results?...&sh=l or /saved directly while signed out also gives full access, including L-shapes. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "startup seed_admin", "issue": "seed_admin only inserts when the user is missing. Changing ADMIN_PASSWORD in .env later will NOT update the stored hash (fine if intended, but worth knowing)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Guest gating on /results and /saved", "issue": "HIGH: Gating uses `guest` (status==='guest') only. With status 'signedOut' (after a reload, since guest isn't persisted) or 'loading', guest is false, so the full material list, PDF, SAVE and L-shape (sh=l) are unlocked. Repro 1: CONTINUE AS GUEST → GENERATE → browser reload on /results shows 4 material groups plus PDF and SAVE. Repro 2: while signed out, open /results?...&sh=l or /saved directly; you get full access and no redirect to /login. Reference: /app/frontend/app/results.tsx:21,46,140,181; /app/frontend/app/saved.tsx:14-15", "affected_testIDs": ["material-list-locked", "export-pdf-button", "save-build-button", "open-saved-builds-button"]}
+    ],
+    "design_issues": [
+      {"screen": "Planner header (index.tsx)", "issues": ["The LOG OUT/LOGIN and SAVED BUILDS buttons are 36px tall (below 44); hitSlop=8 makes up for it on native."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_auth.py", "/app/test_reports/pytest/pytest_auth.xml"],
+  "action_items": [
+    "Gate by 'signed in' instead of 'is guest': compute `const limited = status !== 'user'` in session.tsx (or expose `fullAccess`). In results.tsx and saved.tsx, redirect to /login when status==='signedOut', render a loading view while status==='loading', and use `limited` in place of `guest` for shape, material list, PDF and SAVE.",
+    "Optional: persist guest mode (e.g. in storage) so a guest reload stays in guest mode instead of signedOut.",
+    "Optional: logout could use router.replace('/login') explicitly; it currently relies on the index Redirect, which works."
+  ],
+  "critical_code_review_comments": [
+    "Auth is purely client-side gating. Saved builds live in local storage (src/builds.ts) and no backend endpoint needs a token. Acceptable for this app, but the restrictions can be bypassed.",
+    "The backend auth implementation is solid: pwdlib hashing, dummy-hash timing equalization, JWT exp, disabled flag, no _id/password_hash leaks."
+  ],
+  "updated_files": ["/app/backend/tests/test_auth.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% of requested flows; 1 HIGH gating bypass found in an edge path"},
+  "seed_data_creation": "None. Used the seeded admin bbengtson only, unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Credentials are in /app/memory/test_credentials.md. Guest state is in memory only. To retest the bypass: as a guest, generate a blueprint, then page.reload() on /results; also go to /results?w=192&d=144&h=36&sp=16&js=2x10&bt=wood&rl=none&ft=concrete&ss=none&spos=center&sw=48&at=1&sh=l&wp=front-left&ww=96&wd=96 and /saved while signed out.",
+  "rca_of_issue": "useSession().guest === (status === 'guest'). On a full page load the session starts at 'loading', then becomes 'signedOut' when there is no token. Only index.tsx redirects signedOut users; results.tsx and saved.tsx treat any non-guest status as full access."
+}

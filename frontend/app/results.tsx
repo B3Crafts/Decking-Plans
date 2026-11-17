@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,7 +18,8 @@ export default function ResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; sh?: string; wp?: string; ww?: string; wd?: string; bid?: string; cn?: string }>();
-  const { guest } = useSession();
+  const { status } = useSession();
+  const guest = status !== "user"; // only a signed-in user gets full access
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
   const [customer, setCustomer] = useState(p.cn ?? "");
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -107,6 +108,9 @@ export default function ResultsScreen() {
       savingRef.current = false;
     }
   };
+
+  if (status === "loading") return <View style={s.root} testID="session-loading" />;
+  if (status === "signedOut") return <Redirect href="/login" />;
 
   return (
     <View style={s.root}>

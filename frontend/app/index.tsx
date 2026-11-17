@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
@@ -31,7 +31,7 @@ export default function InputScreen() {
   const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
-  const { guest } = useSession();
+  const { guest, status, user, logout } = useSession();
   const [wingPos, setWingPos] = useState<WingPos>("front-left");
   const [wingW, setWingW] = useState({ ft: "8", in: "0" });
   const [wingD, setWingD] = useState({ ft: "8", in: "0" });
@@ -81,12 +81,15 @@ export default function InputScreen() {
     });
   };
 
+  if (status === "loading") return <View style={s.root} testID="session-loading" />;
+  if (status === "signedOut") return <Redirect href="/login" />;
+
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <View style={s.headerRow}>
-          <Pressable testID="login-button" onPress={() => router.push("/login")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
-            <Text style={s.loginBtnText}>LOGIN</Text>
+          <Pressable testID="login-button" onPress={() => (user ? logout() : router.push("/login"))} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+            <Text style={s.loginBtnText}>{user ? "LOG OUT" : "LOGIN"}</Text>
           </Pressable>
           {guest ? (
             <View style={s.guestBadge} testID="guest-mode-badge">
@@ -196,11 +199,11 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surface },
   kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  savedBtn: { borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 36, justifyContent: "center" },
+  savedBtn: { borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   savedBtnPressed: { backgroundColor: c.surfaceTertiary },
   savedBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   loginBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.brand, letterSpacing: 1 },
-  guestBadge: { backgroundColor: c.brandPrimary, paddingHorizontal: 10, minHeight: 36, justifyContent: "center" },
+  guestBadge: { backgroundColor: c.brandPrimary, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   guestBadgeText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onBrandPrimary, letterSpacing: 1 },
   guestNote: { borderTopWidth: 2, borderColor: c.border, backgroundColor: c.brandTertiary, padding: 12 },
   guestNoteText: { fontFamily: fonts.mono, fontSize: 12, color: c.onBrandTertiary, lineHeight: 18 },

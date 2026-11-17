@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only retest of auth and guest gating (Playwright, 390x844, public preview). ALL REQUESTED FLOWS PASS. The HIGH bypass from iteration 5 is fixed. Guest reload on /results keeps guest mode: localStorage guest_mode=true, material-list-locked shown, no material groups, no PDF/SAVE. A guest opening /results?...&sh=l is forced to a rectangle (16'x12', 192 SF) and stays locked. Signed out (cleared storage), direct /results and /saved both redirect to /login. Guest /saved redirects to the planner (guest badge visible). Guest reload on the planner stays guest (no seg-shape). Logging in as bbengtson from the guest header clears guest_mode, sets auth_token and shows LOG OUT, SAVED BUILDS and seg-shape; this survives reload. As bbengtson, L-shape works (16'x20', 256 SF, 4 material groups, PDF and SAVE), and reloading /results keeps full access. PDF injects pdf-print-frame with the blueprint HTML. SAVE with TEST_Iter6 shows 'SAVED FOR TEST_ITER6' and the button changes to UPDATE. Saved Builds lists the build and a /saved reload works. The test build was deleted afterwards. LOG OUT clears auth_token and guest_mode, goes to /login, and a reload stays on /login; /results after logout redirects to /login. Header buttons measured 44px high (login-button, guest-mode-badge, open-saved-builds-button). No page errors. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Login", "issues": ["login-back-button still has minHeight 36 (<44pt touch target); hitSlop 8 helps but the visual target is smaller than the header buttons. Reference: /app/frontend/app/login.tsx:117"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/guest_reload_results.jpg", ".screenshots/sheet.jpg"],
+  "action_items": [
+    "Optional: raise login.tsx backBtn minHeight from 36 to 44 for consistency with the header buttons.",
+    "Optional: in session.tsx continueAsGuest, await storage.setItem(GUEST_KEY, true) (or make it async) so a very fast reload right after tapping guest cannot lose the flag."
+  ],
+  "critical_code_review_comments": [
+    "session.tsx continueAsGuest fires storage.setItem without awaiting; this is a negligible race, but it is inconsistent with login and logout, which do await.",
+    "saved.tsx returns null while the session is loading, which gives a blank frame (acceptable). results.tsx renders a session-loading view."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_Iter6 saved build via UI (local device storage); deleted after test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Credentials are in /app/memory/test_credentials.md. Session storage keys on web are in localStorage: auth_token (JSON string) and guest_mode (true). The SaveBuildSheet slides in, so wait about 1.5s before clicking save-build-confirm-button (or use dispatch_event), otherwise you get 'outside of viewport'. PDF on web uses a hidden iframe [data-testid=pdf-print-frame] plus print(), not a download."
+}
