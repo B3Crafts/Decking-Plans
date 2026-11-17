@@ -22,6 +22,7 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 ## Update (Jun 2026)
 - Board length picker replaced by "Board width · joists & framing" (2x8/2x10/2x12) — user picks joist size; intermediate beams auto-added when span exceeded
 - Board size picker replaced by "Deck board type" (5/4 wood / composite); composite >16" OC warning; 16' stock boards
+- Composite: square-edge picture frame (3 sides attached / 4 freestanding), grooved-edge field boards with hidden clips, square-edge face screws; 20' max board → breaker boards (square-edge) with doubled joists, shown in decking + framing diagram layers
 
 ## Backlog
 - P1: Share/export blueprint + material list (PDF / image)

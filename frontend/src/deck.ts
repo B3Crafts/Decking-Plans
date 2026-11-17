@@ -29,10 +29,59 @@ export type DeckPlan = {
   postXs: number[];
   joistSpanIn: number;
   boardRows: number;
+  composite: CompositeLayout | null;
   areaSqFt: number;
   groups: MaterialGroup[];
   warnings: string[];
 };
+
+export type CompositeLayout = {
+  frameW: number; // picture-frame board face width
+  backFrame: boolean; // frame along house side (freestanding only)
+  fieldTop: number;
+  fieldBottom: number;
+  segments: { x0: number; x1: number }[]; // grooved field segments between frame/breakers
+  breakerXs: number[]; // breaker board left edges
+  rows: number;
+};
+
+const COMPOSITE_LENGTHS = [12, 16, 20];
+const COMPOSITE_MAX_IN = 240;
+const compositeLen = (ft: number) => COMPOSITE_LENGTHS.find((l) => l >= ft) ?? 20;
+
+// Square-edge runs split into stock pieces, aggregated by stock length (+10% waste).
+function squareEdgePieces(runs: number[]) {
+  const byLen: Record<number, number> = {};
+  for (const len of runs) {
+    const pieces = Math.ceil(len / COMPOSITE_MAX_IN);
+    const stock = compositeLen(len / pieces / 12);
+    byLen[stock] = (byLen[stock] ?? 0) + pieces;
+  }
+  return Object.entries(byLen).map(([ft, n]) => ({ ft: Number(ft), qty: Math.ceil(n * 1.1) }));
+}
+
+function compositeLayout(W: number, D: number, attached: boolean): CompositeLayout {
+  const frameW = BOARD_FACE_IN;
+  const fieldTop = attached ? 0 : frameW + GAP;
+  const fieldBottom = D - frameW - GAP;
+  const fieldLen = W - 2 * (frameW + GAP);
+  const segCount = Math.max(1, Math.ceil(fieldLen / COMPOSITE_MAX_IN));
+  const breakerTotal = (segCount - 1) * (frameW + 2 * GAP);
+  const segLen = (fieldLen - breakerTotal) / segCount;
+  const segments: CompositeLayout["segments"] = [];
+  const breakerXs: number[] = [];
+  let x = frameW + GAP;
+  for (let i = 0; i < segCount; i++) {
+    segments.push({ x0: x, x1: x + segLen });
+    x += segLen;
+    if (i < segCount - 1) {
+      breakerXs.push(x + GAP);
+      x += frameW + 2 * GAP;
+    }
+  }
+  const rows = Math.ceil((fieldBottom - fieldTop) / (frameW + GAP));
+  return { frameW, backFrame: !attached, fieldTop, fieldBottom, segments, breakerXs, rows };
+}
 
 const GAP = 0.125;
 const LUMBER = [8, 10, 12, 14, 16, 20];
@@ -93,14 +142,47 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   const blocking = needsBlocking ? (jointLines - 1) * spanCount : 0;
 
   // Decking
-  const boardRows = Math.ceil(depthIn / (boardWidth + GAP));
+  const comp = boardType === "composite" ? compositeLayout(widthIn, depthIn, attached) : null;
+  const boardRows = comp ? comp.rows : Math.ceil(depthIn / (boardWidth + GAP));
   const boardsPerRow = Math.ceil(widthIn / 12 / boardLength);
   const deckBoards = Math.ceil(boardRows * boardsPerRow * 1.1);
   const fasciaPieces = rimPiecesPerRun + 2 * Math.ceil(depthIn / 12 / STOCK_RIM_FT) + (attached ? 0 : rimPiecesPerRun);
 
+  let deckingItems: MaterialItem[];
+  let fastenerItems: MaterialItem[];
+  let breakerJoists = 0;
+  if (comp) {
+    const segLenFt = (comp.segments[0].x1 - comp.segments[0].x0) / 12;
+    const grooved = Math.ceil(comp.rows * comp.segments.length * 1.1);
+    const groovedFt = compositeLen(segLenFt);
+    const breakerLen = comp.fieldBottom - comp.fieldTop;
+    const frameRuns = [widthIn, depthIn, depthIn, ...(comp.backFrame ? [widthIn] : [])];
+    const breakerRuns = comp.breakerXs.map(() => breakerLen);
+    breakerJoists = comp.breakerXs.length * 2 * spanCount;
+    const clips = Math.ceil(comp.rows * jointLines * 1.05);
+    const squareInches = frameRuns.reduce((a, b) => a + b, 0) + breakerRuns.reduce((a, b) => a + b, 0);
+    const squareScrews = Math.ceil((squareInches / 16) * 2 * 1.05);
+    deckingItems = [
+      { key: "grooved", name: "Grooved-edge boards", spec: `Composite field x ${groovedFt}' (+10%)`, qty: grooved, unit: "pcs" },
+      ...squareEdgePieces(frameRuns).map((p) => ({ key: `frame-${p.ft}`, name: "Square-edge frame", spec: `Picture frame x ${p.ft}' (+10%)`, qty: p.qty, unit: "pcs" })),
+      ...squareEdgePieces(breakerRuns).map((p) => ({ key: `breaker-${p.ft}`, name: "Square-edge breaker", spec: `Breaker board x ${p.ft}' (+10%)`, qty: p.qty, unit: "pcs" })),
+      { key: "fascia", name: "Fascia boards", spec: `Composite fascia x 12'`, qty: Math.ceil((frameRuns.reduce((a, b) => a + b, 0) / 144) * 1.1), unit: "pcs" },
+    ];
+    fastenerItems = [
+      { key: "clips", name: "Hidden fasteners", spec: `Grooved-edge clips (${clips} ct)`, qty: Math.ceil(clips / 90), unit: "box" },
+      { key: "screws", name: "Composite screws", spec: `Square-edge face screws (${squareScrews} ct)`, qty: Math.ceil(squareScrews / 350), unit: "box" },
+    ];
+    if (comp.breakerXs.length) warnings.push(`Field over 20': ${comp.breakerXs.length} breaker board(s) added with doubled joists below.`);
+  } else {
+    const screws = Math.ceil(boardRows * jointLines * 2 * 1.05);
+    deckingItems = [
+      { key: "boards", name: "Deck boards", spec: `5/4x6 wood deck board x ${boardLength}' (+10%)`, qty: deckBoards, unit: "pcs" },
+      { key: "fascia", name: "Fascia boards", spec: `1x8 x ${STOCK_RIM_FT}'`, qty: fasciaPieces, unit: "pcs" },
+    ];
+    fastenerItems = [{ key: "screws", name: "Deck screws", spec: `2-1/2" exterior screws (${screws} ct)`, qty: Math.ceil(screws / 350), unit: "box" }];
+  }
+
   // Hardware
-  const screws = Math.ceil(boardRows * jointLines * 2 * 1.05);
-  const screwBoxes = Math.ceil(screws / 350);
   const hangers = attached ? jointLines - 2 : 0;
   const hangerNails = hangers * 10;
   const hurricaneTies = jointLines * beamYs.length;
@@ -114,8 +196,6 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   if (spanCount > 1) warnings.push(`${joistSize} joists span max ${ftIn(maxSpanIn)} at ${joistSpacing}" OC: ${spanCount - 1} intermediate beam(s) added.`);
   if (boardType === "composite" && joistSpacing > 16) warnings.push("Composite decking typically requires joists at 16\" OC or less.");
 
-  const deckSpec = boardType === "composite" ? "Composite deck board" : "5/4x6 wood deck board";
-  const screwSpec = boardType === "composite" ? '2-1/2" composite screws' : '2-1/2" exterior screws';
   const groups: MaterialGroup[] = [
     {
       title: "FRAMING",
@@ -125,20 +205,18 @@ export function calculateDeck(input: DeckInput): DeckPlan {
         ...(attached ? [{ key: "ledger", name: "Ledger board", spec: `${joistSize} x ${STOCK_RIM_FT}'`, qty: rimPiecesPerRun, unit: "pcs" }] : []),
         { key: "beams", name: "Beam plies", spec: `${beamSize.replace("(2) ", "")} x ${STOCK_RIM_FT}'`, qty: beamPieces, unit: "pcs" },
         { key: "posts", name: "Posts (PT)", spec: `${postSize} x ${postStockFt}'`, qty: postCount, unit: "pcs" },
+        ...(breakerJoists ? [{ key: "breaker-joists", name: "Breaker support joists", spec: `${joistSize} x ${joistPieceFt}' (doubled)`, qty: breakerJoists, unit: "pcs" }] : []),
         ...(blocking ? [{ key: "blocking", name: "Mid-span blocking", spec: `${joistSize} cut-offs`, qty: blocking, unit: "pcs" }] : []),
       ],
     },
     {
       title: "DECKING",
-      items: [
-        { key: "boards", name: "Deck boards", spec: `${deckSpec} x ${boardLength}' (+10%)`, qty: deckBoards, unit: "pcs" },
-        { key: "fascia", name: "Fascia boards", spec: `1x8 x ${STOCK_RIM_FT}'`, qty: fasciaPieces, unit: "pcs" },
-      ],
+      items: deckingItems,
     },
     {
       title: "HARDWARE",
       items: [
-        { key: "screws", name: "Deck screws", spec: `${screwSpec} (${screws} ct)`, qty: screwBoxes, unit: "box" },
+        ...fastenerItems,
         ...(attached
           ? [
               { key: "hangers", name: "Joist hangers", spec: `${joistSize} face-mount`, qty: hangers, unit: "pcs" },
@@ -173,6 +251,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     postXs,
     joistSpanIn,
     boardRows,
+    composite: comp,
     areaSqFt: (widthIn * depthIn) / 144,
     groups,
     warnings,

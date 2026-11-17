@@ -57,12 +57,21 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
             <Rect x={0} y={0} width={W} height={D} fill={colors.surfaceSecondary} stroke={colors.onSurface} strokeWidth={unit * 0.8} />
 
             {layer === "decking" ? (
-              boardLines.map((y, i) => <Line key={`b${i}`} x1={0} y1={y} x2={W} y2={y} stroke={colors.muted} strokeWidth={unit * 0.25} />)
+              plan.composite ? (
+                <CompositeDecking plan={plan} unit={unit} />
+              ) : (
+                boardLines.map((y, i) => <Line key={`b${i}`} x1={0} y1={y} x2={W} y2={y} stroke={colors.muted} strokeWidth={unit * 0.25} />)
+              )
             ) : (
               <G>
                 {plan.joistXs.map((x, i) => (
                   <Line key={`j${i}`} x1={x} y1={0} x2={x} y2={D} stroke={colors.onSurface} strokeWidth={unit * 0.5} />
                 ))}
+                {plan.composite?.breakerXs.flatMap((bx, i) =>
+                  [bx - 1.5, bx + plan.composite!.frameW + 1.5].map((x, k) => (
+                    <Rect key={`bj${i}-${k}`} x={x - 1.5} y={0} width={3} height={D} fill={colors.brandSecondary} stroke={colors.onSurface} strokeWidth={unit * 0.2} />
+                  )),
+                )}
                 {attached && <Rect x={0} y={-unit * 0.8} width={W} height={unit * 1.6} fill={colors.onSurface} />}
                 {plan.beamYs.map((y, i) => (
                   <Rect key={`bm${i}`} x={-unit} y={y - unit * 1.2} width={W + unit * 2} height={unit * 2.4} fill={colors.brand} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
@@ -94,12 +103,44 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
             <LegendItem swatch={colors.onSurface} thin label={`JOIST ${plan.joistSize} @ ${plan.input.joistSpacing}" OC`} />
             <LegendItem swatch={colors.brand} label={`BEAM ${plan.beamSize}`} />
             <LegendItem swatch={colors.onSurface} label={`POST ${plan.postSize} (${plan.postXs.length * plan.beamYs.length})`} />
+            {!!plan.composite?.breakerXs.length && <LegendItem swatch={colors.brandSecondary} label="DOUBLED JOIST AT BREAKER" />}
+          </>
+        ) : plan.composite ? (
+          <>
+            <LegendItem swatch={colors.brandTertiary} label="SQUARE-EDGE PICTURE FRAME" />
+            {!!plan.composite.breakerXs.length && <LegendItem swatch={colors.brandPrimary} label={`SQUARE-EDGE BREAKER (${plan.composite.breakerXs.length})`} />}
+            <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS GROOVED COMPOSITE`} />
           </>
         ) : (
           <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS OF ${boardType === "composite" ? "COMPOSITE" : "5/4x6 WOOD"} DECKING`} />
         )}
       </View>
     </View>
+  );
+}
+
+function CompositeDecking({ plan, unit }: { plan: DeckPlan; unit: number }) {
+  const { colors } = useTheme();
+  const c = plan.composite!;
+  const { widthIn: W, depthIn: D } = plan.input;
+  const f = c.frameW;
+  const stroke = { stroke: colors.onSurface, strokeWidth: unit * 0.3 };
+  const rowYs: number[] = [];
+  for (let i = 1; i < c.rows; i++) rowYs.push(c.fieldTop + (i * (c.fieldBottom - c.fieldTop)) / c.rows);
+  return (
+    <G>
+      {/* Picture frame: front, left, right (+ back when freestanding) */}
+      <Rect x={0} y={D - f} width={W} height={f} fill={colors.brandTertiary} {...stroke} />
+      <Rect x={0} y={c.backFrame ? f : 0} width={f} height={D - f - (c.backFrame ? f : 0)} fill={colors.brandTertiary} {...stroke} />
+      <Rect x={W - f} y={c.backFrame ? f : 0} width={f} height={D - f - (c.backFrame ? f : 0)} fill={colors.brandTertiary} {...stroke} />
+      {c.backFrame && <Rect x={0} y={0} width={W} height={f} fill={colors.brandTertiary} {...stroke} />}
+      {c.breakerXs.map((x, i) => (
+        <Rect key={`br${i}`} x={x} y={c.fieldTop} width={f} height={c.fieldBottom - c.fieldTop} fill={colors.brandPrimary} {...stroke} />
+      ))}
+      {c.segments.flatMap((s, si) =>
+        rowYs.map((y, i) => <Line key={`r${si}-${i}`} x1={s.x0} y1={y} x2={s.x1} y2={y} stroke={colors.muted} strokeWidth={unit * 0.25} />),
+      )}
+    </G>
   );
 }
 
