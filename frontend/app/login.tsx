@@ -90,7 +90,7 @@ export default function LoginScreen() {
 
         <View style={s.actions}>
           <BigButton testID="login-submit-button" label={busy ? "LOGGING IN..." : "LOGIN"} onPress={submit} />
-          <BigButton testID="create-account-button" label="CREATE ACCOUNT" variant="dark" onPress={() => {}} />
+          <BigButton testID="create-account-button" label="CREATE ACCOUNT" variant="dark" onPress={() => router.push("/signup")} />
           <View style={s.divider}>
             <View style={s.rule} />
             <Text style={s.or}>OR</Text>
