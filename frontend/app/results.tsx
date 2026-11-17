@@ -10,6 +10,7 @@ import { BigButton } from "@/src/components/ui";
 import { calculateDeck, DeckInput, ftIn, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { exportBlueprintPdf } from "@/src/pdf";
+import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function ResultsScreen() {
@@ -17,6 +18,7 @@ export default function ResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; sh?: string; wp?: string; ww?: string; wd?: string; bid?: string; cn?: string }>();
+  const { guest } = useSession();
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
   const [customer, setCustomer] = useState(p.cn ?? "");
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -41,7 +43,7 @@ export default function ResultsScreen() {
       railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
       footing: p.ft === "diamond" ? "diamond" : "concrete",
       stairSide: (p.ss || "none") as StairSide,
-      shape: p.sh === "l" ? "l" : "rect",
+      shape: p.sh === "l" && !guest ? "l" : "rect",
       wingPos: (["front-left", "front-right", "side-left", "side-right"].includes(p.wp ?? "") ? p.wp : "front-left") as WingPos,
       wingWidthIn: Number(p.ww) || 0,
       wingDepthIn: Number(p.wd) || 0,
@@ -54,7 +56,7 @@ export default function ResultsScreen() {
     const valid =
       input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
     return valid ? calculateDeck(input) : null;
-  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd]);
+  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, guest]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
@@ -135,7 +137,13 @@ export default function ResultsScreen() {
             </View>
           )}
 
-          {plan.groups.map((g) => (
+          {guest ? (
+            <View style={s.locked} testID="material-list-locked">
+              <Text style={s.lockedTitle}>MATERIAL LIST LOCKED</Text>
+              <Text style={s.lockedText}>Log in to see the full material list, save builds and export PDFs.</Text>
+            </View>
+          ) : (
+            plan.groups.map((g) => (
             <View key={g.title} style={s.group} testID={`material-group-${g.title.toLowerCase()}`}>
               <View style={s.groupHead}>
                 <Text style={s.groupTitle}>{g.title}</Text>
@@ -154,7 +162,8 @@ export default function ResultsScreen() {
                 </View>
               ))}
             </View>
-          ))}
+            ))
+          )}
           <Text style={s.disclaimer}>Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</Text>
         </ScrollView>
       )}
@@ -169,12 +178,12 @@ export default function ResultsScreen() {
           <View style={s.flex1}>
             <BigButton testID="back-to-entry-button" label="BACK" variant="dark" onPress={back} />
           </View>
-          {plan && (
+          {plan && !guest && (
             <View style={s.flex1}>
               <BigButton testID="export-pdf-button" label={exporting ? "..." : "PDF"} variant="dark" onPress={onExport} />
             </View>
           )}
-          {plan && (
+          {plan && !guest && (
             <View style={s.flex1}>
               <BigButton testID="save-build-button" label={buildId ? "UPDATE" : "SAVE"} onPress={() => setSheetOpen(true)} />
             </View>
@@ -224,6 +233,9 @@ const useStyles = makeStyles((c) => ({
   emptyText: { fontFamily: fonts.mono, fontSize: 16, color: c.onSurface },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
   footerRow: { flexDirection: "row", gap: 8 },
+  locked: { marginTop: 24, marginHorizontal: 16, padding: 16, borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, gap: 6 },
+  lockedTitle: { fontFamily: fonts.display, fontSize: 18, fontWeight: "900", letterSpacing: 1.5, color: c.brand },
+  lockedText: { fontFamily: fonts.mono, fontSize: 13, color: c.onSurface },
   flex1: { flex: 1 },
   toast: { backgroundColor: c.surfaceInverse, padding: 12, marginBottom: 12, borderLeftWidth: 8, borderColor: c.brand },
   toastText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse },

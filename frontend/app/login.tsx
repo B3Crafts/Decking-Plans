@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
+import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
 // Login screen UI only. Sign-in, sign-up and guest actions are wired up once requirements are provided.
@@ -16,6 +17,7 @@ export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const { setGuest } = useSession();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
@@ -62,7 +64,15 @@ export default function LoginScreen() {
             <Text style={s.or}>OR</Text>
             <View style={s.rule} />
           </View>
-          <BigButton testID="guest-login-button" label="CONTINUE AS GUEST" variant="dark" onPress={() => {}} />
+          <BigButton
+            testID="guest-login-button"
+            label="CONTINUE AS GUEST"
+            variant="dark"
+            onPress={() => {
+              setGuest(true);
+              back();
+            }}
+          />
         </View>
       </KeyboardAwareScrollView>
     </View>

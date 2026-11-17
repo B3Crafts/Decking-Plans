@@ -8,6 +8,7 @@ import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/u
 import { deckShape } from "@/src/deck";
 import type { JoistSize, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
+import { useSession } from "@/src/session";
 import { makeStyles } from "@/src/theme";
 
 const toIn = (ft: string, inch: string) => (Number(ft) || 0) * 12 + (Number(inch) || 0);
@@ -30,6 +31,7 @@ export default function InputScreen() {
   const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
+  const { guest } = useSession();
   const [wingPos, setWingPos] = useState<WingPos>("front-left");
   const [wingW, setWingW] = useState({ ft: "8", in: "0" });
   const [wingD, setWingD] = useState({ ft: "8", in: "0" });
@@ -40,7 +42,7 @@ export default function InputScreen() {
   const h = toIn(height.ft, height.in);
   const ww = toIn(wingW.ft, wingW.in);
   const wd = toIn(wingD.ft, wingD.in);
-  const isL = shape === "l";
+  const isL = shape === "l" && !guest;
   const frontWing = wingPos.startsWith("front");
 
   // Stair locations follow the deck outline (house edges excluded).
@@ -74,7 +76,7 @@ export default function InputScreen() {
       params: {
         w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing,
         ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
-        sh: shape, wp: wingPos, ww: String(ww), wd: String(wd),
+        sh: isL ? "l" : "rect", wp: wingPos, ww: String(ww), wd: String(wd),
       },
     });
   };
@@ -86,16 +88,28 @@ export default function InputScreen() {
           <Pressable testID="login-button" onPress={() => router.push("/login")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
             <Text style={s.loginBtnText}>LOGIN</Text>
           </Pressable>
-          <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
-            <Text style={s.savedBtnText}>SAVED BUILDS</Text>
-          </Pressable>
+          {guest ? (
+            <View style={s.guestBadge} testID="guest-mode-badge">
+              <Text style={s.guestBadgeText}>GUEST MODE</Text>
+            </View>
+          ) : (
+            <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+              <Text style={s.savedBtnText}>SAVED BUILDS</Text>
+            </Pressable>
+          )}
         </View>
         <Text style={s.title} testID="app-title">DECK PLANNER</Text>
       </View>
 
       <KeyboardAwareScrollView contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
         <SectionLabel index="01" title="DIMENSIONS" />
-        <Segmented testID="seg-shape" label="DECK SHAPE" value={shape} onChange={setShape} options={[{ label: "RECTANGLE", value: "rect" }, { label: "L-SHAPE", value: "l" }]} />
+        {guest ? (
+          <View style={s.guestNote} testID="guest-restrictions-note">
+            <Text style={s.guestNoteText}>GUEST: RECTANGLE DECKS ONLY. LOG IN FOR L-SHAPES, MATERIAL LISTS, SAVING AND PDF EXPORT.</Text>
+          </View>
+        ) : (
+          <Segmented testID="seg-shape" label="DECK SHAPE" value={shape} onChange={setShape} options={[{ label: "RECTANGLE", value: "rect" }, { label: "L-SHAPE", value: "l" }]} />
+        )}
         <DimInput testID="input-width" label={isL ? "MAIN WIDTH · ALONG HOUSE" : "WIDTH · ALONG HOUSE"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
         <DimInput testID="input-depth" label={isL ? "MAIN DEPTH · PROJECTION" : "DEPTH · PROJECTION"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
         {isL && (
@@ -186,6 +200,10 @@ const useStyles = makeStyles((c) => ({
   savedBtnPressed: { backgroundColor: c.surfaceTertiary },
   savedBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   loginBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.brand, letterSpacing: 1 },
+  guestBadge: { backgroundColor: c.brandPrimary, paddingHorizontal: 10, minHeight: 36, justifyContent: "center" },
+  guestBadgeText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onBrandPrimary, letterSpacing: 1 },
+  guestNote: { borderTopWidth: 2, borderColor: c.border, backgroundColor: c.brandTertiary, padding: 12 },
+  guestNoteText: { fontFamily: fonts.mono, fontSize: 12, color: c.onBrandTertiary, lineHeight: 18 },
   title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { paddingBottom: 24 },
   area: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surfaceInverse },

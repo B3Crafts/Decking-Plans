@@ -1,5 +1,5 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,9 +7,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { deleteBuild, listBuilds, SavedBuild } from "@/src/builds";
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
+import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
 export default function SavedScreen() {
+  const { guest } = useSession();
+  if (guest) return <Redirect href="/" />;
+  return <SavedList />;
+}
+
+function SavedList() {
   const s = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
