@@ -46,15 +46,17 @@ export type CompositeLayout = {
 };
 
 const COMPOSITE_LENGTHS = [12, 16, 20];
+const SQUARE_EDGE_LENGTHS = [16, 20];
 const COMPOSITE_MAX_IN = 240;
 const compositeLen = (ft: number) => COMPOSITE_LENGTHS.find((l) => l >= ft) ?? 20;
+const squareEdgeLen = (ft: number) => SQUARE_EDGE_LENGTHS.find((l) => l >= ft) ?? 20;
 
-// Square-edge runs split into stock pieces, aggregated by stock length (+10% waste).
+// Square-edge runs (16' or 20' stock only) split into pieces, aggregated by stock length (+10% waste).
 function squareEdgePieces(runs: number[]) {
   const byLen: Record<number, number> = {};
   for (const len of runs) {
     const pieces = Math.ceil(len / COMPOSITE_MAX_IN);
-    const stock = compositeLen(len / pieces / 12);
+    const stock = squareEdgeLen(len / pieces / 12);
     byLen[stock] = (byLen[stock] ?? 0) + pieces;
   }
   return Object.entries(byLen).map(([ft, n]) => ({ ft: Number(ft), qty: Math.ceil(n * 1.1) }));
