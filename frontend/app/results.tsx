@@ -1,9 +1,11 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
+import { SaveBuildSheet } from "@/src/components/SaveBuildSheet";
 import { BigButton } from "@/src/components/ui";
 import { calculateDeck, DeckInput, ftIn, StairSide } from "@/src/deck";
 import { fonts } from "@/src/fonts";
@@ -13,7 +15,16 @@ export default function ResultsScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string }>();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; bid?: string; cn?: string }>();
+  const [buildId, setBuildId] = useState<string | undefined>(p.bid);
+  const [customer, setCustomer] = useState(p.cn ?? "");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savingRef = useRef(false);
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
 
   const plan = useMemo(() => {
     const input: DeckInput = {
@@ -37,10 +48,40 @@ export default function ResultsScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
+  const onSave = async (customer: string, asNew: boolean) => {
+    if (!plan) return;
+    const i = plan.input;
+    const summary = [
+      `${ftIn(i.widthIn)} x ${ftIn(i.depthIn)} @ ${ftIn(i.heightIn)} high`,
+      i.boardType === "composite" ? "composite" : "5/4 wood",
+      i.railing === "none" ? "no railing" : `${i.railing} railing`,
+      i.stairSide === "none" ? "no stairs" : `${i.stairSide} stairs`,
+    ].join(" · ");
+    const params = { w: p.w, d: p.d, h: p.h, sp: p.sp, js: p.js, bt: p.bt, rl: p.rl, ft: p.ft, ss: p.ss, spos: p.spos, sw: p.sw, at: p.at };
+    if (savingRef.current) return;
+    savingRef.current = true;
+    const show = (msg: string) => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      setToast(msg);
+      toastTimer.current = setTimeout(() => setToast(null), 2500);
+    };
+    try {
+      const saved = await saveBuild({ customer, summary, params }, asNew ? undefined : buildId);
+      setBuildId(saved.id);
+      setCustomer(saved.customer);
+      setSheetOpen(false);
+      show(`SAVED FOR ${saved.customer.toUpperCase()}`);
+    } catch {
+      show("COULD NOT SAVE. TRY AGAIN.");
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={s.kicker}>SHEET A-1 · TOP-DOWN PLAN</Text>
+        <Text style={s.kicker}>{customer ? `CUSTOMER · ${customer.toUpperCase()}` : "SHEET A-1 · TOP-DOWN PLAN"}</Text>
         <Text style={s.title} testID="results-title">BLUEPRINT</Text>
       </View>
 
@@ -91,8 +132,23 @@ export default function ResultsScreen() {
       )}
 
       <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-        <BigButton testID="back-to-entry-button" label="BACK TO ENTRY" variant="dark" onPress={back} />
+        {toast && (
+          <View style={s.toast} testID="save-toast">
+            <Text style={s.toastText}>{toast}</Text>
+          </View>
+        )}
+        <View style={s.footerRow}>
+          <View style={s.flex1}>
+            <BigButton testID="back-to-entry-button" label="BACK" variant="dark" onPress={back} />
+          </View>
+          {plan && (
+            <View style={s.flex1}>
+              <BigButton testID="save-build-button" label={buildId ? "UPDATE" : "SAVE"} onPress={() => setSheetOpen(true)} />
+            </View>
+          )}
+        </View>
       </View>
+      <SaveBuildSheet key={`${sheetOpen}-${customer}`} visible={sheetOpen} initialName={customer} canUpdate={!!buildId} onClose={() => setSheetOpen(false)} onSave={onSave} />
     </View>
   );
 }
@@ -134,4 +190,8 @@ const useStyles = makeStyles((c) => ({
   empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   emptyText: { fontFamily: fonts.mono, fontSize: 16, color: c.onSurface },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
+  footerRow: { flexDirection: "row", gap: 8 },
+  flex1: { flex: 1 },
+  toast: { backgroundColor: c.surfaceInverse, padding: 12, marginBottom: 12, borderLeftWidth: 8, borderColor: c.brand },
+  toastText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse },
 }));

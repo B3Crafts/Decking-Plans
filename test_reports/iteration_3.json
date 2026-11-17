@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the 'save build under customer name' feature (on-device storage) at 390x844 via Playwright on the public Expo web preview. Every requested flow passed: SAVED BUILDS header button and empty state; SAVE/BACK footer; empty and whitespace-only names are rejected with customer-name-error, and the error clears when the user types; the save toast, the CUSTOMER kicker and the SAVE->UPDATE label all work; UPDATE opens with the name filled in and offers UPDATE BUILD and SAVE AS NEW (SAVE AS NEW makes a 2nd entry, UPDATE renames in place with no duplicate); the Enter key submits; CANCEL and tapping the backdrop close the sheet without saving; the Saved list shows name, summary and date, newest first; search is case-insensitive and shows a NO MATCHES. empty state; opening a saved build gives identical material quantities (checked for a wood build and a composite+aluminum+front-stairs build) plus the customer kicker and the UPDATE label; delete asks for confirmation, KEEP cancels and DELETE removes the row; data survives a page reload. Regression: composite/railing/stairs and freestanding wood-railing/left-stairs blueprints generate correctly. No page errors. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SaveBuildSheet", "issues": ["The sheet title still reads 'SAVE BUILD' when editing an existing build (it could read 'UPDATE BUILD' / show the customer). Cosmetic. Reference: /app/frontend/src/components/SaveBuildSheet.tsx:35"]},
+      {"screen": "Entry header", "issues": ["The open-saved-builds-button is 120x36 (below 44pt). hitSlop=8 makes up for it, so this is acceptable."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/l1.png", ".screenshots/l2_confirm.png", ".screenshots/s2_sheet_err.png"],
+  "action_items": [
+    "(Minor) saveBuild/deleteBuild ignore the boolean returned by storage.setItem, so if the write fails the UI still shows 'SAVED FOR ...'. Check the result and show an error toast. Reference: /app/frontend/src/builds.ts:23-37",
+    "(Minor) The toast setTimeout in results.tsx is never cleared. A second save within 2.5s will hide the new toast early, and the timer fires setState after unmount. Store the timer in a ref and clear it. Reference: /app/frontend/app/results.tsx:61",
+    "(Minor) onSave has no in-flight guard. A fast double tap on SAVE BUILD for a new build could create two entries (my DOM double-click test made only 1). Consider a 'saving' flag.",
+    "(Minor) If a build is deleted while its results URL (bid param) is still open, UPDATE silently re-creates it. Acceptable, but note it."
+  ],
+  "critical_code_review_comments": [
+    "Storage wrapper JSON-stringifies string values, so localStorage holds a double-encoded JSON string. This works correctly through the wrapper; just be aware of it for any migration or debugging.",
+    "All new files are small (<200 lines), use StyleSheet via makeStyles, have testIDs on interactive elements, and use KeyboardAvoidingView from react-native-keyboard-controller in the sheet."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. All saved builds were created in isolated Playwright browser contexts (localStorage only); there is no server data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Saved builds live under the storage key 'saved_builds' (web: localStorage, double-JSON-encoded string). The sheet slides in with an animation, so wait about 700ms after save-build-sheet appears before clicking its buttons, or the click fails with 'outside of viewport'. Open/delete testIDs use the build id: open-build-<id>, delete-build-<id>, confirm-delete-<id>, cancel-delete-<id>. Results accept bid and cn params for loaded builds.",
+  "rca_of_issue": ""
+}

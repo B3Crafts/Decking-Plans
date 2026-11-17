@@ -30,6 +30,7 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Aluminum stair posts 42"; stair rail posts + rails drawn on diagram
 - Theme: Blackout (black bg, white text, red #FF2D2D accents); diagram + legend on white sheet (diagram* tokens)
 - Stairs: location (front/left/right, back if freestanding), position (start/center/end), width 3/4/5'; 7.5" max riser, 10.5" tread; stringers 2x12 @16" (12" composite), treads, risers, connectors, screws, landing pad; stair railing when 4+ risers; deck railing gap at opening; drawn in diagram
+- Save builds under customer name (on-device storage, src/builds.ts): SAVE/UPDATE/SAVE AS NEW sheet on results; Saved Builds screen (/saved) with search, open, delete-confirm
 
 ## Backlog
 - P1: Share/export blueprint + material list (PDF / image)

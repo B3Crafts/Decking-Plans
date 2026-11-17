@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -51,7 +51,12 @@ export default function InputScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={s.kicker}>RECTANGLE · IMPERIAL</Text>
+        <View style={s.headerRow}>
+          <Text style={s.kicker}>RECTANGLE · IMPERIAL</Text>
+          <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
+            <Text style={s.savedBtnText}>SAVED BUILDS</Text>
+          </Pressable>
+        </View>
         <Text style={s.title} testID="app-title">DECK PLANNER</Text>
       </View>
 
@@ -129,6 +134,10 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surface },
   kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  savedBtn: { borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 36, justifyContent: "center" },
+  savedBtnPressed: { backgroundColor: c.surfaceTertiary },
+  savedBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { paddingBottom: 24 },
   area: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surfaceInverse },
