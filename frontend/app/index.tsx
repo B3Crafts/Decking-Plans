@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { HeaderMenu } from "@/src/components/HeaderMenu";
 import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
 import { deckShape } from "@/src/deck";
 import type { JoistSize, Railing, Shape, StairSide, WingPos } from "@/src/deck";
@@ -155,25 +156,23 @@ export default function InputScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
         <View style={s.headerRow}>
-          <Pressable testID="login-button" onPress={() => (user ? signOut() : router.push("/login"))} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
-            <Text style={s.loginBtnText}>{user ? "LOG OUT" : "LOGIN"}</Text>
-          </Pressable>
           {guest ? (
             <View style={s.guestBadge} testID="guest-mode-badge">
               <Text style={s.guestBadgeText}>{user?.access_request === "pending" ? "APPROVAL PENDING" : "GUEST MODE"}</Text>
             </View>
           ) : (
-            <View style={s.headerBtns}>
-              {user?.role === "admin" && (
-                <Pressable testID="open-notifications-button" onPress={() => router.push("/notifications")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
-                  <Text style={s.savedBtnText}>ALERTS{pending ? ` (${pending})` : ""}</Text>
-                </Pressable>
-              )}
-              <Pressable testID="open-saved-builds-button" onPress={() => router.push("/saved")} style={({ pressed }) => [s.savedBtn, pressed && s.savedBtnPressed]} hitSlop={8}>
-                <Text style={s.savedBtnText}>SAVED BUILDS</Text>
-              </Pressable>
-            </View>
+            <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}</Text>
           )}
+          <HeaderMenu
+            badge={isAdmin ? pending : 0}
+            items={[
+              ...(isAdmin ? [{ key: "alerts", label: `NOTIFICATIONS${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
+              ...(!guest ? [{ key: "saved", label: "SAVED BUILDS", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
+              user
+                ? { key: "auth", label: "LOG OUT", icon: "logout", testID: "login-button", onPress: signOut, accent: true }
+                : { key: "auth", label: "LOGIN", icon: "login", testID: "login-button", onPress: () => router.push("/login"), accent: true },
+            ]}
+          />
         </View>
         <Text style={s.title} testID="app-title">DECK PLANNER</Text>
       </View>
@@ -308,11 +307,8 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surface },
   kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  headerBtns: { flexDirection: "row", gap: 8 },
-  savedBtn: { borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
+  userTag: { flex: 1, marginRight: 12, fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1 },
   savedBtnPressed: { backgroundColor: c.surfaceTertiary },
-  savedBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
-  loginBtnText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.brand, letterSpacing: 1 },
   guestBadge: { backgroundColor: c.brandPrimary, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   guestBadgeText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onBrandPrimary, letterSpacing: 1 },
   guestNote: { borderTopWidth: 2, borderColor: c.border, backgroundColor: c.brandTertiary, padding: 12 },

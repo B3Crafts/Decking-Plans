@@ -50,3 +50,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Admin page (ALERTS): REQUESTS / USERS tabs. USERS lists all non-admin accounts with status; GIVE FULL ACCESS / REMOVE FULL ACCESS.
 - API: GET /api/admin/users, POST /api/admin/users/{username}/{grant|revoke} (admin only). Revoked users get access_request "revoked".
 - Welcome card after sign-up (WELCOME, @username + access-specific text, GOT IT dismisses; ?welcome=1 param cleared).
+- Header: LOGIN/LOG OUT, SAVED BUILDS, NOTIFICATIONS collapsed into a MENU dropdown (src/components/HeaderMenu.tsx; menu-button, badge with pending count for admin).

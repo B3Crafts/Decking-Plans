@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only test of the new HeaderMenu dropdown at 390x844. All 5 requested items pass. (1) The header has one menu-button (82x44) labelled MENU. Before it is opened, none of login-button, open-saved-builds-button or open-notifications-button are visible. Tapping MENU opens menu-dropdown (220px wide, anchored under the button at y=64). Tapping menu-backdrop closes it, and so does Escape on web. (2) ADMIN: the header shows @bbengtson. The dropdown lists NOTIFICATIONS, SAVED BUILDS and LOG OUT, each 216x52. With 1 pending request, menu-badge reads 1 and the item reads 'NOTIFICATIONS (1)'. With 0 pending there is no badge. NOTIFICATIONS goes to /notifications and SAVED BUILDS to /saved, and the menu closes after navigating. LOG OUT goes to /login with no login-back-button. (3) GUEST: guest-mode-badge reads GUEST MODE and the dropdown has only LOGIN, which opens /login with BACK. BACK returns to the planner. (4) PENDING sign-up (FULL ACCESS): the badge reads APPROVAL PENDING and the dropdown has only LOG OUT. LOG OUT goes to /login with no BACK. (5) Regression: welcome-card shows after sign-up and does not show for the admin. GENERATE BLUEPRINT works (16' x 12'). Save, then Saved builds -> EDIT shows editing-banner 'EDITING · TEST_MENU11', with the menu still usable.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "HeaderMenu.tsx:31 offsets the dropdown with a hard-coded marginTop of insets.top + 64. This only works because it matches the header's paddingTop (insets.top + 12) plus the 44px button. If the header layout changes, the dropdown will be mispositioned. Measuring the button with onLayout or measureInWindow would be more robust (low priority).",
+    "HeaderMenu.tsx:30 makes the full-screen backdrop a Pressable that contains the sheet. Taps on the sheet's border or padding are not caught by an inner Pressable, so they would close the menu. This is acceptable for a dropdown.",
+    "After Saved builds -> EDIT, the planner URL keeps all build query params (w, d, h, ...); only bid and cn are cleared. This is cosmetic and was already the case before this change."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (5/5 requested items)"},
+  "seed_data_creation": "Created the pending user test_menu_99300 through the sign-up UI and deleted it by exact username (1 deleted). The admin bbengtson was not changed. The saved build TEST_Menu11 was created in localStorage and deleted through the UI.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Header actions now sit inside a Modal dropdown: tap [data-testid=menu-button], wait about 700ms, then tap the item testID. The testIDs are unchanged (login-button, open-saved-builds-button, open-notifications-button). menu-badge only shows for the admin when the pending count is above 0. On save-build-confirm-button, use dispatch_event('click').",
+  "rca_of_issue": ""
+}
