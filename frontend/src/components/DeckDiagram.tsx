@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import Svg, { G, Line, Rect, Text as SvgText } from "react-native-svg";
 
-import { DeckPlan, ftIn } from "@/src/deck";
+import { BOARD_FACE_IN, DeckPlan, ftIn } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -13,7 +13,8 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
   const { colors } = useTheme();
   const { width: screenW } = useWindowDimensions();
   const [layer, setLayer] = useState<Layer>("framing");
-  const { widthIn: W, depthIn: D, attached, boardWidth } = plan.input;
+  const { widthIn: W, depthIn: D, attached, boardType } = plan.input;
+  const boardWidth = BOARD_FACE_IN;
 
   // Drawing units are inches; pad around for dimension labels.
   const pad = Math.max(W, D) * 0.14;
@@ -95,7 +96,7 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
             <LegendItem swatch={colors.onSurface} label={`POST ${plan.postSize} (${plan.postXs.length * plan.beamYs.length})`} />
           </>
         ) : (
-          <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS OF ${plan.input.boardWidth === 5.5 ? '5/4x6' : '2x4'} DECKING`} />
+          <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS OF ${boardType === "composite" ? "COMPOSITE" : "5/4x6 WOOD"} DECKING`} />
         )}
       </View>
     </View>

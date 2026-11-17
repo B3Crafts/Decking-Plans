@@ -13,7 +13,7 @@ export default function ResultsScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; bw: string; bl: string; at: string }>();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; at: string }>();
 
   const plan = useMemo(() => {
     const input: DeckInput = {
@@ -21,13 +21,14 @@ export default function ResultsScreen() {
       depthIn: Number(p.d),
       heightIn: Number(p.h),
       joistSpacing: Number(p.sp) as DeckInput["joistSpacing"],
-      boardWidth: Number(p.bw) as DeckInput["boardWidth"],
-      boardLength: Number(p.bl) as DeckInput["boardLength"],
+      joistSize: p.js as DeckInput["joistSize"],
+      boardType: p.bt === "composite" ? "composite" : "wood",
       attached: p.at === "1",
     };
-    if (!(input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && [12, 16, 24].includes(input.joistSpacing))) return null;
-    return calculateDeck(input);
-  }, [p.w, p.d, p.h, p.sp, p.bw, p.bl, p.at]);
+    const valid =
+      input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
+    return valid ? calculateDeck(input) : null;
+  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.at]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 

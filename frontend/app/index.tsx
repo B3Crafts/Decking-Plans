@@ -5,6 +5,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboa
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
+import type { JoistSize } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
 
@@ -18,8 +19,8 @@ export default function InputScreen() {
   const [depth, setDepth] = useState({ ft: "12", in: "0" });
   const [height, setHeight] = useState({ ft: "3", in: "0" });
   const [spacing, setSpacing] = useState<12 | 16 | 24>(16);
-  const [board, setBoard] = useState<3.5 | 5.5>(5.5);
-  const [boardLen, setBoardLen] = useState<12 | 16 | 20>(16);
+  const [boardType, setBoardType] = useState<"composite" | "wood">("wood");
+  const [joistSize, setJoistSize] = useState<JoistSize>("2x10");
   const [attached, setAttached] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +35,7 @@ export default function InputScreen() {
     setError(null);
     router.push({
       pathname: "/results",
-      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), bw: String(board), bl: String(boardLen), at: attached ? "1" : "0" },
+      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, at: attached ? "1" : "0" },
     });
   };
 
@@ -58,10 +59,10 @@ export default function InputScreen() {
         <SectionLabel index="02" title="STRUCTURE" />
         <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={setAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
         <Segmented testID="seg-spacing" label="JOIST SPACING (ON CENTER)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
+        <Segmented testID="seg-joist-size" label="BOARD WIDTH · JOISTS & FRAMING" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
 
         <SectionLabel index="03" title="DECKING" />
-        <Segmented testID="seg-board" label="BOARD SIZE" value={board} onChange={setBoard} options={[{ label: "5/4x6", value: 5.5 }, { label: "2x4", value: 3.5 }]} />
-        <Segmented testID="seg-board-length" label="BOARD LENGTH" value={boardLen} onChange={setBoardLen} options={[{ label: "12'", value: 12 }, { label: "16'", value: 16 }, { label: "20'", value: 20 }]} />
+        <Segmented testID="seg-board-type" label="DECK BOARD TYPE" value={boardType} onChange={setBoardType} options={[{ label: "5/4 WOOD", value: "wood" }, { label: "COMPOSITE", value: "composite" }]} />
         <View style={s.endRule} />
 
         {error && (

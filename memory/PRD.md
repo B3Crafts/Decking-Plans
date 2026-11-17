@@ -19,6 +19,10 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - SVG diagram with joists, beams, posts, ledger/house, dimension lines; decking layer
 - Material groups: Framing, Decking, Hardware, Footings; code warnings (guardrails >30", long spans)
 
+## Update (Jun 2026)
+- Board length picker replaced by "Board width · joists & framing" (2x8/2x10/2x12) — user picks joist size; intermediate beams auto-added when span exceeded
+- Board size picker replaced by "Deck board type" (5/4 wood / composite); composite >16" OC warning; 16' stock boards
+
 ## Backlog
 - P1: Share/export blueprint + material list (PDF / image)
 - P1: Railings & stairs materials

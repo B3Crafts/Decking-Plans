@@ -6,10 +6,14 @@ export type DeckInput = {
   depthIn: number; // projection away from house (inches)
   heightIn: number; // deck surface height above grade (inches)
   joistSpacing: 12 | 16 | 24; // inches on-center
-  boardWidth: 3.5 | 5.5; // actual board face width (inches)
-  boardLength: 12 | 16 | 20; // stock decking length (ft)
+  joistSize: JoistSize; // framing lumber chosen by user
+  boardType: "composite" | "wood";
   attached: boolean; // ledger-attached to house vs freestanding
 };
+
+export type JoistSize = "2x8" | "2x10" | "2x12";
+export const BOARD_FACE_IN = 5.5; // 5/4x6 wood and standard composite boards
+const BOARD_LENGTH_FT = 16;
 
 export type MaterialItem = { key: string; name: string; spec: string; qty: number; unit: string };
 export type MaterialGroup = { title: string; items: MaterialItem[] };
@@ -52,17 +56,17 @@ export function ftIn(inches: number) {
 }
 
 export function calculateDeck(input: DeckInput): DeckPlan {
-  const { widthIn, depthIn, heightIn, joistSpacing, boardWidth, boardLength, attached } = input;
+  const { widthIn, depthIn, heightIn, joistSpacing, joistSize, boardType, attached } = input;
+  const boardWidth = BOARD_FACE_IN;
+  const boardLength = BOARD_LENGTH_FT;
   const warnings: string[] = [];
-  const spans = JOIST_SPANS[joistSpacing];
-  const maxSpanIn = spans[spans.length - 1][1] * 12;
+  const maxSpanIn = JOIST_SPANS[joistSpacing].find(([size]) => size === joistSize)![1] * 12;
 
   // Beam rows: attached decks bear on the ledger at y=0; freestanding need a beam there too.
   const spanCount = Math.max(1, Math.ceil(depthIn / maxSpanIn));
   const joistSpanIn = depthIn / spanCount;
   const beamYs: number[] = [];
   for (let s = attached ? 1 : 0; s <= spanCount; s++) beamYs.push(s * joistSpanIn);
-  const joistSize = (spans.find(([, ft]) => ft * 12 >= joistSpanIn) ?? spans[spans.length - 1])[0];
 
   // Joist positions across the width.
   const joistXs: number[] = [];
@@ -107,9 +111,11 @@ export function calculateDeck(input: DeckInput): DeckPlan {
 
   if (heightIn > 30) warnings.push("Deck over 30\" high: guardrails required (not included).");
   if (heightIn > 144) warnings.push("Very tall deck: consult an engineer for post bracing.");
-  if (joistSpanIn / 12 > 16) warnings.push("Long joist span: consider adding an intermediate beam.");
+  if (spanCount > 1) warnings.push(`${joistSize} joists span max ${ftIn(maxSpanIn)} at ${joistSpacing}" OC: ${spanCount - 1} intermediate beam(s) added.`);
+  if (boardType === "composite" && joistSpacing > 16) warnings.push("Composite decking typically requires joists at 16\" OC or less.");
 
-  const deckSpec = boardWidth === 5.5 ? "5/4x6 deck board" : "2x4 deck board";
+  const deckSpec = boardType === "composite" ? "Composite deck board" : "5/4x6 wood deck board";
+  const screwSpec = boardType === "composite" ? '2-1/2" composite screws' : '2-1/2" exterior screws';
   const groups: MaterialGroup[] = [
     {
       title: "FRAMING",
@@ -132,7 +138,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     {
       title: "HARDWARE",
       items: [
-        { key: "screws", name: "Deck screws", spec: `2-1/2" exterior (${screws} ct)`, qty: screwBoxes, unit: "box" },
+        { key: "screws", name: "Deck screws", spec: `${screwSpec} (${screws} ct)`, qty: screwBoxes, unit: "box" },
         ...(attached
           ? [
               { key: "hangers", name: "Joist hangers", spec: `${joistSize} face-mount`, qty: hangers, unit: "pcs" },
