@@ -25,7 +25,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
-            <StatusBar style="dark" />
+            <StatusBar style="light" />
             <Stack screenOptions={{ headerShown: false }} />
           </KeyboardProvider>
         </QueryClientProvider>

@@ -40,28 +40,28 @@ const light = {
   // Surfaces: backgrounds, from the screen down to small fills.
   // Each `on` key is the text and icon color for that background.
   // ---------------------------------------------------------------------------
-  surface: "#F4F4F0", // primary canvas, most of every screen
-  onSurface: "#111111", // text and icons on the canvas
-  surfaceSecondary: "#FFFFFF", // cards, sheets, list rows
-  onSurfaceSecondary: "#111111", // text and icons on cards, sheets, rows
-  surfaceTertiary: "#E5E5DF", // input backgrounds, chips, deepest nesting
-  onSurfaceTertiary: "#111111", // text on inputs and chips; also muted text
-  surfaceInverse: "#111111", // tooltips, snackbars, anything popping against the theme
-  onSurfaceInverse: "#F4F4F0", // text and icons on the inverse surface
-  muted: "#666666", // subdued text on surface: captions, timestamps, placeholders
+  surface: "#0A0A0A", // primary canvas, most of every screen
+  onSurface: "#FFFFFF", // text and icons on the canvas
+  surfaceSecondary: "#161616", // cards, sheets, list rows
+  onSurfaceSecondary: "#FFFFFF", // text and icons on cards, sheets, rows
+  surfaceTertiary: "#2A2A2A", // input backgrounds, chips, deepest nesting
+  onSurfaceTertiary: "#FFFFFF", // text on inputs and chips; also muted text
+  surfaceInverse: "#FFFFFF", // tooltips, snackbars, anything popping against the theme
+  onSurfaceInverse: "#0A0A0A", // text and icons on the inverse surface
+  muted: "#9A9A9A", // subdued text on surface: captions, timestamps, placeholders
 
   // ---------------------------------------------------------------------------
   // Brand: the identity color and the fills built from it.
   // Neutral by default; replace with the design guidelines values.
   // ---------------------------------------------------------------------------
-  brand: "#FF5A00", // base hue, anchor only; Primary, Secondary, Tertiary are weights of it
-  onBrand: "#111111", // text and icons placed directly on brand
-  brandPrimary: "#FF5A00", // primary CTA, active tab indicator, selected states
-  onBrandPrimary: "#111111", // text and icons on brandPrimary
-  brandSecondary: "#FF8A4C", // secondary CTA, less prominent accents
-  onBrandSecondary: "#111111", // text and icons on brandSecondary
-  brandTertiary: "#FFD3B2", // chips, tags, badges, subtle brand moments
-  onBrandTertiary: "#111111", // text and icons on brandTertiary
+  brand: "#FF2D2D", // base hue, anchor only; Primary, Secondary, Tertiary are weights of it
+  onBrand: "#FFFFFF", // text and icons placed directly on brand
+  brandPrimary: "#FF2D2D", // primary CTA, active tab indicator, selected states
+  onBrandPrimary: "#FFFFFF", // text and icons on brandPrimary
+  brandSecondary: "#B3141C", // secondary CTA, less prominent accents
+  onBrandSecondary: "#FFFFFF", // text and icons on brandSecondary
+  brandTertiary: "#4A0E12", // chips, tags, badges, subtle brand moments
+  onBrandTertiary: "#FFFFFF", // text and icons on brandTertiary
 
   // ---------------------------------------------------------------------------
   // Status: semantic only, never decorative. Fill for badges, banners and
@@ -80,9 +80,9 @@ const light = {
   // ---------------------------------------------------------------------------
   // Lines
   // ---------------------------------------------------------------------------
-  border: "#111111", // hairline outline, 0.5pt or 1pt max: inputs, cards
-  borderStrong: "#111111", // focus rings, selected outlines, 1.5pt max
-  divider: "#111111", // subtle list separators
+  border: "#FFFFFF", // hairline outline, 0.5pt or 1pt max: inputs, cards
+  borderStrong: "#FFFFFF", // focus rings, selected outlines, 1.5pt max
+  divider: "#FFFFFF", // subtle list separators
 };
 
 export type ThemeColors = typeof light;
