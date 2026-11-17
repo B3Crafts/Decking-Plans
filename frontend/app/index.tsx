@@ -88,7 +88,17 @@ export default function InputScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ep.bid]);
 
+  // Fresh sign-up lands here with ?welcome=1: show a one-time welcome card.
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const welcome = ep.welcome === "1" && !welcomeDismissed;
+  const setWelcome = (show: boolean) => {
+    if (show) return;
+    setWelcomeDismissed(true);
+    router.setParams({ welcome: undefined });
+  };
+
   const signOut = async () => {
+    setWelcome(false);
     await logout();
     router.replace("/login");
   };
@@ -167,6 +177,23 @@ export default function InputScreen() {
         </View>
         <Text style={s.title} testID="app-title">DECK PLANNER</Text>
       </View>
+      {welcome && user && (
+        <View style={s.welcome} testID="welcome-card">
+          <View style={s.flex1}>
+            <Text style={s.welcomeTitle} testID="welcome-title">WELCOME, @{user.username}</Text>
+            <Text style={s.welcomeText} testID="welcome-text">
+              {user.access_request === "pending"
+                ? "Your account is ready. Your full access request is waiting for admin approval. You can design rectangle decks now; L-shapes, material lists, saving and PDF export unlock once you're approved."
+                : !guest
+                  ? "Your account is ready with full access. Start designing."
+                  : "Your account is ready. You can design rectangle decks and view the blueprint."}
+            </Text>
+          </View>
+          <Pressable testID="welcome-dismiss-button" onPress={() => setWelcome(false)} style={({ pressed }) => [s.editStop, pressed && s.savedBtnPressed]} hitSlop={8}>
+            <Text style={s.editStopText}>GOT IT</Text>
+          </Pressable>
+        </View>
+      )}
       {editing && !guest && (
         <View style={s.editBar} testID="editing-banner">
           <Text style={s.editText} numberOfLines={1}>EDITING · {editing.customer.toUpperCase()}</Text>
@@ -296,6 +323,10 @@ const useStyles = makeStyles((c) => ({
   areaLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, letterSpacing: 1 },
   areaValue: { fontFamily: fonts.mono, fontSize: 20, fontWeight: "700", color: c.brand },
   endRule: { borderTopWidth: 2, borderColor: c.border },
+  flex1: { flex: 1 },
+  welcome: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, paddingRight: 8, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },
+  welcomeTitle: { fontFamily: fonts.display, fontSize: 18, fontWeight: "900", color: c.brand, letterSpacing: 0.5 },
+  welcomeText: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, lineHeight: 18, marginTop: 4 },
   editBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8, paddingVertical: 6, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },
   editText: { flex: 1, fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse, letterSpacing: 1 },
   editStop: { borderWidth: 2, borderColor: c.onSurfaceInverse, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },

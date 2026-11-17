@@ -49,3 +49,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Saved builds: EDIT (prefills planner, EDITING banner, results UPDATE keeps same build) and DUPLICATE ("<name> (copy)").
 - Admin page (ALERTS): REQUESTS / USERS tabs. USERS lists all non-admin accounts with status; GIVE FULL ACCESS / REMOVE FULL ACCESS.
 - API: GET /api/admin/users, POST /api/admin/users/{username}/{grant|revoke} (admin only). Revoked users get access_request "revoked".
+- Welcome card after sign-up (WELCOME, @username + access-specific text, GOT IT dismisses; ?welcome=1 param cleared).

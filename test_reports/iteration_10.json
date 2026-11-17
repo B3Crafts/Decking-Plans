@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only test of the sign-up welcome message at 390x844. All 4 requested items pass. (1) GUEST sign-up lands on /?welcome=1 logged in: login-button reads LOG OUT, badge reads GUEST MODE, welcome-title reads 'WELCOME, @<username>', welcome-text reads 'Your account is ready. You can design rectangle decks and view the blueprint.' and seg-shape is hidden. GOT IT (72x44) hides the card. (2) FULL ACCESS sign-up (button label REQUEST FULL ACCESS) lands with the APPROVAL PENDING badge. The welcome text mentions the request waiting for admin approval. seg-shape, SAVED BUILDS and save-build-button are all hidden. (3) No welcome card appears after any of these: LOG OUT then log back in with login-submit-button, continue-as-guest, or admin login. Signing up user A, logging out without dismissing, then signing up user B correctly shows the card for B. (4) Regression: GENERATE BLUEPRINT works after dismissing (results-summary 16' x 12'). As admin, I saved TEST_Welcome10, then Saved builds -> EDIT showed 'EDITING · TEST_WELCOME10' and no welcome card.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "planner welcome card", "issue": "The welcome=1 query param is never cleared from the URL. On web, reloading after GOT IT brings the card back, and any user who opens /?welcome=1 sees it. Suggested fix: call router.setParams({ welcome: undefined }) on dismiss, or on mount after reading it, as is already done for bid/cn. Reference: /app/frontend/app/index.tsx:91-94", "testID": "welcome-card", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": ["(Low) index.tsx: clear the 'welcome' route param once it is read or dismissed, so the card does not come back on reload or deep link."],
+  "critical_code_review_comments": [
+    "index.tsx:94 setWelcome(show) only acts when show is false, so it is really just a dismiss function. Rename it to dismissWelcome to make that clear.",
+    "The welcome card state is per component instance (welcomeDismissed). That is fine, because signOut and login use router.replace, which remounts the index screen."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (4/4 requested items)"},
+  "seed_data_creation": "Created test_wg_56099, test_wf_28802, test_wa_43705 and test_wb_78598 through the signup UI and deleted them by exact username (4 deleted). The admin bbengtson was not changed. The saved build TEST_Welcome10 lives only in the browser context's localStorage.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sign-up redirects to /?welcome=1. Wait about 700ms after the SaveBuildSheet opens, then use dispatch_event('click') on save-build-confirm-button.",
+  "rca_of_issue": ""
+}
