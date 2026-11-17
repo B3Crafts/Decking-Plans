@@ -17,6 +17,8 @@ export default function SignupScreen() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [business, setBusiness] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [access, setAccess] = useState<"guest" | "full">("full");
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/login"));
@@ -40,7 +42,9 @@ export default function SignupScreen() {
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
         {field("NAME", name, setName, "signup-name-input", { placeholder: "Full name", autoCapitalize: "words", returnKeyType: "next" })}
         {field("EMAIL", email, setEmail, "signup-email-input", { placeholder: "you@example.com", keyboardType: "email-address", autoCapitalize: "none", autoCorrect: false, returnKeyType: "next" })}
-        {field("BUSINESS (OPTIONAL)", business, setBusiness, "signup-business-input", { placeholder: "Business name", autoCapitalize: "words", returnKeyType: "done" })}
+        {field("BUSINESS (OPTIONAL)", business, setBusiness, "signup-business-input", { placeholder: "Business name", autoCapitalize: "words", returnKeyType: "next" })}
+        {field("USERNAME", username, setUsername, "signup-username-input", { placeholder: "Choose a username", autoCapitalize: "none", autoCorrect: false, returnKeyType: "next" })}
+        {field("PASSWORD", password, setPassword, "signup-password-input", { placeholder: "Choose a password", secureTextEntry: true, autoCapitalize: "none", autoCorrect: false, returnKeyType: "done" })}
 
         <View style={s.segWrap}>
           <Segmented
