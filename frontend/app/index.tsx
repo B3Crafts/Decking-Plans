@@ -22,6 +22,7 @@ export default function InputScreen() {
   const [boardType, setBoardType] = useState<"composite" | "wood">("wood");
   const [joistSize, setJoistSize] = useState<JoistSize>("2x10");
   const [railing, setRailing] = useState<Railing>("none");
+  const [footing, setFooting] = useState<"concrete" | "diamond">("concrete");
   const [attached, setAttached] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +37,7 @@ export default function InputScreen() {
     setError(null);
     router.push({
       pathname: "/results",
-      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, at: attached ? "1" : "0" },
+      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing, at: attached ? "1" : "0" },
     });
   };
 
@@ -61,6 +62,7 @@ export default function InputScreen() {
         <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={setAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
         <Segmented testID="seg-spacing" label="JOIST SPACING (ON CENTER)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
         <Segmented testID="seg-joist-size" label="BOARD WIDTH · JOISTS & FRAMING" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
+        <Segmented testID="seg-footing" label="FOOTINGS" value={footing} onChange={setFooting} options={[{ label: "CONCRETE", value: "concrete" }, { label: "DIAMOND PIER", value: "diamond" }]} />
 
         <SectionLabel index="03" title="DECKING" />
         <Segmented testID="seg-board-type" label="DECK BOARD TYPE" value={boardType} onChange={setBoardType} options={[{ label: "5/4 WOOD", value: "wood" }, { label: "COMPOSITE", value: "composite" }]} />

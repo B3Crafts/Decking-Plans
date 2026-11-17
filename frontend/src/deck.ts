@@ -9,6 +9,7 @@ export type DeckInput = {
   joistSize: JoistSize; // framing lumber chosen by user
   boardType: "composite" | "wood";
   railing: Railing;
+  footing: "concrete" | "diamond";
   attached: boolean; // ledger-attached to house vs freestanding
 };
 
@@ -291,17 +292,23 @@ export function calculateDeck(input: DeckInput): DeckPlan {
           : []),
         { key: "ties", name: "Hurricane ties", spec: "Joist-to-beam", qty: hurricaneTies, unit: "pcs" },
         { key: "post-caps", name: "Post caps", spec: `${postSize} to ${beamSize}`, qty: postCount, unit: "pcs" },
-        { key: "post-bases", name: "Post bases", spec: `${postSize} adjustable`, qty: postCount, unit: "pcs" },
+        { key: "post-bases", name: "Post bases", spec: input.footing === "diamond" ? `${postSize} Diamond Pier bracket` : `${postSize} adjustable`, qty: postCount, unit: "pcs" },
         { key: "bolts", name: "Carriage bolts", spec: '1/2" x 8" w/ nut', qty: boltCount, unit: "pcs" },
       ],
     },
     {
       title: "FOOTINGS",
-      items: [
-        { key: "footings", name: "Footings", spec: '12" dia x 36" deep', qty: postCount, unit: "pcs" },
-        { key: "tubes", name: "Form tubes", spec: '12" x 4\'', qty: postCount, unit: "pcs" },
-        { key: "concrete", name: "Concrete mix", spec: "80 lb bag", qty: concreteBags, unit: "bag" },
-      ],
+      items:
+        input.footing === "diamond"
+          ? [
+              { key: "piers", name: "Diamond Pier heads", spec: "DP-50 precast pier", qty: postCount, unit: "pcs" },
+              { key: "pier-pins", name: "Pier pins", spec: '50" galv. (4 per pier)', qty: postCount * 4, unit: "pcs" },
+            ]
+          : [
+              { key: "footings", name: "Footings", spec: '12" dia x 36" deep', qty: postCount, unit: "pcs" },
+              { key: "tubes", name: "Form tubes", spec: '12" x 4\'', qty: postCount, unit: "pcs" },
+              { key: "concrete", name: "Concrete mix", spec: "80 lb bag", qty: concreteBags, unit: "bag" },
+            ],
     },
   ];
 
