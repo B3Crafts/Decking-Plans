@@ -84,6 +84,14 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
               </G>
             )}
 
+            {/* Railing: drawn on both layers */}
+            {plan.rail?.runs.map((r, i) => (
+              <Line key={`rl${i}`} x1={r.a.x} y1={r.a.y} x2={r.b.x} y2={r.b.y} stroke={colors.success} strokeWidth={unit * 0.9} strokeDasharray={`${unit * 2} ${unit}`} />
+            ))}
+            {plan.rail?.posts.map((pt, i) => (
+              <Rect key={`rp${i}`} x={pt.x - unit * 1.3} y={pt.y - unit * 1.3} width={unit * 2.6} height={unit * 2.6} fill={colors.success} stroke={colors.onSurface} strokeWidth={unit * 0.3} />
+            ))}
+
             {/* Dimensions */}
             <Line x1={0} y1={D + pad * 0.45} x2={W} y2={D + pad * 0.45} stroke={colors.brand} strokeWidth={unit * 0.5} />
             <Line x1={0} y1={D + pad * 0.3} x2={0} y2={D + pad * 0.6} stroke={colors.brand} strokeWidth={unit * 0.5} />
@@ -114,6 +122,7 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
         ) : (
           <LegendItem swatch={colors.muted} thin label={`${plan.boardRows} ROWS OF ${boardType === "composite" ? "COMPOSITE" : "5/4x6 WOOD"} DECKING`} />
         )}
+        {plan.rail && <LegendItem swatch={colors.success} label={`${plan.input.railing.toUpperCase()} RAILING · ${plan.rail.posts.length} POSTS`} />}
       </View>
     </View>
   );

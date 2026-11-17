@@ -13,7 +13,7 @@ export default function ResultsScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; at: string }>();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; at: string }>();
 
   const plan = useMemo(() => {
     const input: DeckInput = {
@@ -23,12 +23,13 @@ export default function ResultsScreen() {
       joistSpacing: Number(p.sp) as DeckInput["joistSpacing"],
       joistSize: p.js as DeckInput["joistSize"],
       boardType: p.bt === "composite" ? "composite" : "wood",
+      railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
       attached: p.at === "1",
     };
     const valid =
       input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
     return valid ? calculateDeck(input) : null;
-  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.at]);
+  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.at]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 

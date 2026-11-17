@@ -8,8 +8,32 @@ export type DeckInput = {
   joistSpacing: 12 | 16 | 24; // inches on-center
   joistSize: JoistSize; // framing lumber chosen by user
   boardType: "composite" | "wood";
+  railing: Railing;
   attached: boolean; // ledger-attached to house vs freestanding
 };
+
+export type Railing = "none" | "wood" | "aluminum";
+export type Pt = { x: number; y: number };
+const RAIL_POST_MAX_IN = 72;
+
+// Railing on exposed sides: left, front, right (+ back when freestanding).
+function railLayout(W: number, D: number, attached: boolean) {
+  const corners: Pt[] = attached
+    ? [{ x: 0, y: 0 }, { x: 0, y: D }, { x: W, y: D }, { x: W, y: 0 }]
+    : [{ x: 0, y: 0 }, { x: 0, y: D }, { x: W, y: D }, { x: W, y: 0 }, { x: 0, y: 0 }];
+  const runs: { a: Pt; b: Pt; len: number; bays: number }[] = [];
+  const posts: Pt[] = [corners[0]];
+  for (let i = 0; i < corners.length - 1; i++) {
+    const a = corners[i];
+    const b = corners[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const bays = Math.max(1, Math.ceil(len / RAIL_POST_MAX_IN));
+    runs.push({ a, b, len, bays });
+    for (let k = 1; k <= bays; k++) posts.push({ x: a.x + ((b.x - a.x) * k) / bays, y: a.y + ((b.y - a.y) * k) / bays });
+  }
+  if (!attached) posts.pop(); // closed loop: last post repeats the first
+  return { runs, posts };
+}
 
 export type JoistSize = "2x8" | "2x10" | "2x12";
 export const BOARD_FACE_IN = 5.5; // 5/4x6 wood and standard composite boards
@@ -30,6 +54,7 @@ export type DeckPlan = {
   joistSpanIn: number;
   boardRows: number;
   composite: CompositeLayout | null;
+  rail: { runs: { a: Pt; b: Pt }[]; posts: Pt[] } | null;
   areaSqFt: number;
   groups: MaterialGroup[];
   warnings: string[];
@@ -193,7 +218,40 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   const concreteBags = Math.ceil((footingCuFt * postCount) / 0.6);
   const boltCount = postCount * 2;
 
-  if (heightIn > 30) warnings.push("Deck over 30\" high: guardrails required (not included).");
+  if (heightIn > 30 && input.railing === "none") warnings.push("Deck over 30\" high: guardrails required. Select a railing option.");
+
+  // Railing (36" residential guard, no stair openings)
+  const rail = input.railing === "none" ? null : railLayout(widthIn, depthIn, attached);
+  let railItems: MaterialItem[] = [];
+  if (rail) {
+    const railPosts = rail.posts.length;
+    const railLenIn = rail.runs.reduce((a, r) => a + r.len, 0);
+    const bays = rail.runs.reduce((a, r) => a + r.bays, 0);
+    const blocks = railPosts * 2;
+    if (input.railing === "wood") {
+      const runPieces = rail.runs.reduce((a, r) => a + Math.ceil(r.len / 192), 0); // 16' stock
+      const balusters = rail.runs.reduce((a, r) => a + Math.ceil(r.len / 5), 0); // 1.5" + 3.5" gap
+      const balScrews = balusters * 4;
+      railItems = [
+        { key: "rail-posts", name: "Rail posts (PT)", spec: "4x4 x 8' (cut to 4')", qty: Math.ceil(railPosts / 2), unit: "pcs" },
+        { key: "rail-cap", name: "Top cap rail", spec: "2x6 x 16'", qty: runPieces, unit: "pcs" },
+        { key: "rail-rails", name: "Top & bottom rails", spec: "2x4 x 16'", qty: runPieces * 2, unit: "pcs" },
+        { key: "balusters", name: "Balusters", spec: '2x2 x 36" (4" max gap)', qty: balusters, unit: "pcs" },
+        { key: "rail-bolts", name: "Post bolts", spec: '1/2" x 8" hex w/ washers', qty: railPosts * 2, unit: "pcs" },
+        { key: "rail-blocking", name: "Post blocking", spec: `${joistSize} cut-offs`, qty: blocks, unit: "pcs" },
+        { key: "rail-screws", name: "Baluster screws", spec: `2-1/2" exterior (${balScrews} ct)`, qty: Math.ceil(balScrews / 350), unit: "box" },
+      ];
+    } else {
+      railItems = [
+        { key: "rail-sections", name: "Aluminum rail sections", spec: `36" x 6' pre-assembled (${ftIn(railLenIn)} total)`, qty: bays, unit: "pcs" },
+        { key: "rail-posts", name: "Aluminum posts", spec: '2-1/2" x 36" w/ base plate', qty: railPosts, unit: "pcs" },
+        { key: "rail-brackets", name: "Rail brackets", spec: "Top + bottom, 2 per end", qty: bays * 4, unit: "pcs" },
+        { key: "rail-caps", name: "Post caps", spec: "Aluminum, flat", qty: railPosts, unit: "pcs" },
+        { key: "rail-lags", name: "Base lag screws", spec: '3/8" x 5" SS', qty: railPosts * 4, unit: "pcs" },
+        { key: "rail-blocking", name: "Post blocking", spec: `${joistSize} cut-offs`, qty: blocks, unit: "pcs" },
+      ];
+    }
+  }
   if (heightIn > 144) warnings.push("Very tall deck: consult an engineer for post bracing.");
   if (spanCount > 1) warnings.push(`${joistSize} joists span max ${ftIn(maxSpanIn)} at ${joistSpacing}" OC: ${spanCount - 1} intermediate beam(s) added.`);
   if (boardType === "composite" && joistSpacing > 16) warnings.push("Composite decking typically requires joists at 16\" OC or less.");
@@ -215,6 +273,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
       title: "DECKING",
       items: deckingItems,
     },
+    ...(railItems.length ? [{ title: "RAILING", items: railItems }] : []),
     {
       title: "HARDWARE",
       items: [
@@ -254,6 +313,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     joistSpanIn,
     boardRows,
     composite: comp,
+    rail: rail ? { runs: rail.runs.map(({ a, b }) => ({ a, b })), posts: rail.posts } : null,
     areaSqFt: (widthIn * depthIn) / 144,
     groups,
     warnings,

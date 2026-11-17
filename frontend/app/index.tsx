@@ -5,7 +5,7 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboa
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
-import type { JoistSize } from "@/src/deck";
+import type { JoistSize, Railing } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { makeStyles } from "@/src/theme";
 
@@ -21,6 +21,7 @@ export default function InputScreen() {
   const [spacing, setSpacing] = useState<12 | 16 | 24>(16);
   const [boardType, setBoardType] = useState<"composite" | "wood">("wood");
   const [joistSize, setJoistSize] = useState<JoistSize>("2x10");
+  const [railing, setRailing] = useState<Railing>("none");
   const [attached, setAttached] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +36,7 @@ export default function InputScreen() {
     setError(null);
     router.push({
       pathname: "/results",
-      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, at: attached ? "1" : "0" },
+      params: { w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, at: attached ? "1" : "0" },
     });
   };
 
@@ -63,6 +64,9 @@ export default function InputScreen() {
 
         <SectionLabel index="03" title="DECKING" />
         <Segmented testID="seg-board-type" label="DECK BOARD TYPE" value={boardType} onChange={setBoardType} options={[{ label: "5/4 WOOD", value: "wood" }, { label: "COMPOSITE", value: "composite" }]} />
+
+        <SectionLabel index="04" title="RAILING" />
+        <Segmented testID="seg-railing" label={h > 30 ? 'RAILING · REQUIRED OVER 30"' : "RAILING · EXPOSED SIDES"} value={railing} onChange={setRailing} options={[{ label: "NONE", value: "none" }, { label: "WOOD", value: "wood" }, { label: "ALUMINUM", value: "aluminum" }]} />
         <View style={s.endRule} />
 
         {error && (
