@@ -15,9 +15,10 @@ export type DeckInput = {
 export type Railing = "none" | "wood" | "aluminum";
 export type Pt = { x: number; y: number };
 const RAIL_POST_MAX_IN = 72;
+const ALU_SECTIONS_IN = [54, 66, 78, 90]; // 4'6", 5'6", 6'6", 7'6"
 
 // Railing on exposed sides: left, front, right (+ back when freestanding).
-function railLayout(W: number, D: number, attached: boolean) {
+function railLayout(W: number, D: number, attached: boolean, maxBayIn: number) {
   const corners: Pt[] = attached
     ? [{ x: 0, y: 0 }, { x: 0, y: D }, { x: W, y: D }, { x: W, y: 0 }]
     : [{ x: 0, y: 0 }, { x: 0, y: D }, { x: W, y: D }, { x: W, y: 0 }, { x: 0, y: 0 }];
@@ -27,7 +28,7 @@ function railLayout(W: number, D: number, attached: boolean) {
     const a = corners[i];
     const b = corners[i + 1];
     const len = Math.hypot(b.x - a.x, b.y - a.y);
-    const bays = Math.max(1, Math.ceil(len / RAIL_POST_MAX_IN));
+    const bays = Math.max(1, Math.ceil(len / maxBayIn));
     runs.push({ a, b, len, bays });
     for (let k = 1; k <= bays; k++) posts.push({ x: a.x + ((b.x - a.x) * k) / bays, y: a.y + ((b.y - a.y) * k) / bays });
   }
@@ -221,12 +222,11 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   if (heightIn > 30 && input.railing === "none") warnings.push("Deck over 30\" high: guardrails required. Select a railing option.");
 
   // Railing (36" residential guard, no stair openings)
-  const rail = input.railing === "none" ? null : railLayout(widthIn, depthIn, attached);
+  const rail = input.railing === "none" ? null : railLayout(widthIn, depthIn, attached, input.railing === "aluminum" ? ALU_SECTIONS_IN[ALU_SECTIONS_IN.length - 1] : RAIL_POST_MAX_IN);
   let railItems: MaterialItem[] = [];
   if (rail) {
     const railPosts = rail.posts.length;
     const railLenIn = rail.runs.reduce((a, r) => a + r.len, 0);
-    const bays = rail.runs.reduce((a, r) => a + r.bays, 0);
     const blocks = railPosts * 2;
     if (input.railing === "wood") {
       const runPieces = rail.runs.reduce((a, r) => a + Math.ceil(r.len / 192), 0); // 16' stock
@@ -242,11 +242,15 @@ export function calculateDeck(input: DeckInput): DeckPlan {
         { key: "rail-screws", name: "Baluster screws", spec: `2-1/2" exterior (${balScrews} ct)`, qty: Math.ceil(balScrews / 350), unit: "box" },
       ];
     } else {
+      // Per run: equal bays, each using the shortest stock section that covers it.
+      const sections: Record<number, number> = {};
+      for (const r of rail.runs) {
+        const sec = ALU_SECTIONS_IN.find((s) => s >= r.len / r.bays)!;
+        sections[sec] = (sections[sec] ?? 0) + r.bays;
+      }
       railItems = [
-        { key: "rail-sections", name: "Aluminum rail sections", spec: `36" x 6' pre-assembled (${ftIn(railLenIn)} total)`, qty: bays, unit: "pcs" },
-        { key: "rail-posts", name: "Aluminum posts", spec: '2-1/2" x 36" w/ base plate', qty: railPosts, unit: "pcs" },
-        { key: "rail-brackets", name: "Rail brackets", spec: "Top + bottom, 2 per end", qty: bays * 4, unit: "pcs" },
-        { key: "rail-caps", name: "Post caps", spec: "Aluminum, flat", qty: railPosts, unit: "pcs" },
+        ...Object.entries(sections).map(([sec, n]) => ({ key: `rail-sections-${sec}`, name: "Aluminum rail sections", spec: `36" x ${ftIn(Number(sec))} pre-assembled`, qty: n, unit: "pcs" })),
+        { key: "rail-posts", name: "Aluminum posts", spec: `2-1/2" x 36" w/ base plate (${ftIn(railLenIn)} run)`, qty: railPosts, unit: "pcs" },
         { key: "rail-lags", name: "Base lag screws", spec: '3/8" x 5" SS', qty: railPosts * 4, unit: "pcs" },
         { key: "rail-blocking", name: "Post blocking", spec: `${joistSize} cut-offs`, qty: blocks, unit: "pcs" },
       ];

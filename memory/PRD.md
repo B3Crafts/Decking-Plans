@@ -25,6 +25,7 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Composite: square-edge picture frame (3 sides attached / 4 freestanding), grooved-edge field boards with hidden clips, square-edge face screws; 20' max board → breaker boards (square-edge) with doubled joists, shown in decking + framing diagram layers
 - Square-edge composite (frame + breakers) uses 16'/20' stock only; grooved uses 12/16/20'
 - Railing option (none / wood / aluminum) on exposed sides (3 attached, 4 freestanding), posts ≤6' OC, drawn on diagram; wood: posts, 2x6 cap, 2x4 rails, 2x2 balusters, bolts, blocking, screws; aluminum: 6' sections, posts w/ base, brackets, caps, lags, blocking
+- Aluminum railing: sections 4'6"/5'6"/6'6"/7'6" (posts ≤7'6" OC, shortest section per bay); no post caps/brackets
 
 ## Backlog
 - P1: Share/export blueprint + material list (PDF / image)
