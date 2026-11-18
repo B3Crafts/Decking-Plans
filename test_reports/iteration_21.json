@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the new top-landing exit side (seg-landing-top-turn) at 390x844, logged in as an approved TEST_ Leader (test_land21, deleted afterwards). Every requested check passes. The segmented control appears only when the Top chip is on. Its options are Front, Left side and Right side, each 106x44. Front is selected by default and aria-checked updates on tap. Blueprint, 16x12 deck at 4 ft with front stairs and a 4'x4' top landing: Front continues straight out. Right side sends the flight to screen-left and Left side sends it to screen-right. The flight leaves from the landing's side face, flush with its outer edge, and does not overlap a rectangular deck. This was also checked with a 4'x6' landing and a 6'x4' landing. Validation: Left or Right side with a 3' depth and 4' stairs shows 'Top landing must be at least 4' deep to turn.' and stays on the planner. With 3' stairs the error clears. Front with a 3' depth generates. House-wall warning: shown for attached left stairs + Right side and right stairs + Left side. Not shown for left + Left, right + Right, freestanding, or front stairs. Combination (9 ft; top 6'x4' Right side, middle Turn left, bottom) draws sensibly. The Landings group lists Top, Middle and Bottom items. Wood railing adds landing guard cap, rails and balusters (18' run, which is geometrically correct). The aluminum deck rail run is 34' with a 6' landing, both Front and Right side, against 36' with no landing, so the gap equals the landing width. Save shows its toast. EDIT restores Left side, 5'0\" x 4'6\", the middle landing's Turn right and all 3 chips. A legacy build with lt='48,48', created via the API, loads as Front and generates again as lt=48,48,straight. PDF export (web iframe) gives no errors. Its Landings row reads 'top (stairs off left side) 5' x 4' 6\", middle (turn right) 4' x 4', bottom 4' x 4''. One medium defect: on an L-shape the turned flight can run across the wing with no warning. One minor wording issue in the house-wall warning.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Top landing turn on L-shape decks", "issue": "Setup: L-shape 16x12 main with a front-left 8x8 wing, front (main) stairs centered, 4'x4' top landing set to Right side. The flight runs screen-left straight across the wing's decking (x 5'-10', y 12'-16'). No warning or validation appears. The only overlap check is the house-wall test (pt.y < 0, deck.ts:603), so a flight or landing that intersects the deck outline is never flagged. Repro URL: /results?w=192&d=144&h=48&sp=16&js=2x10&bt=wood&rl=wood&ft=concrete&spos=center&sw=48&at=1&sh=l&wp=front-left&ww=96&wd=96&ss=front&lt=48,48,right&lm=&lb=", "testID": "results-warnings", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results warnings", "issues": ["The house-wall warning always reads 'Stairs run into the house wall: turn the middle landing the other way or move the stairs.' It shows the same text when only the top landing is turned and there is no middle landing, which points the user at a setting they don't have. Make it say 'top landing' or 'landing' depending on the cause (deck.ts:604)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_landing_user.sh", "/app/test_reports/iteration_21.json"],
+  "action_items": [
+    "MEDIUM: detect a stair flight or landing that overlaps the deck outline (L-shape wing, and possibly a turned middle landing coming back under the deck). For example, test the flight and landing corners or centers against shape.sections and show a warning such as 'Stairs run into the deck: choose the other side or move the stairs.' (deck.ts:603)",
+    "LOW: make the house-wall warning text depend on which landing is turned. With only a top landing turned it should not mention the middle landing (deck.ts:604)."
+  ],
+  "critical_code_review_comments": [
+    "stairLayout silently raises the depth of a turned top landing to the stair width (deck.ts:291, td = max(depth, sw)). The UI validation stops this case, but a hand-edited or old URL such as lt=48,36,left would draw a 4' deep landing labelled differently from the saved value. Harmless.",
+    "deck.ts is now 800 lines, over the 700-line guideline. The stair and landing layout and materials could move to src/stairs.ts.",
+    "Still open from earlier: the planner-generated URL carries ww=96&wd=96 for rectangle decks. Harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of the requested checks pass (7/7 feature areas); 1 medium edge-case defect (L-shape overlap) and 1 low wording issue"},
+  "seed_data_creation": "Created TEST_ leader test_land21 via seed_landing_user.sh. Created builds c0e87c6fa7d2449bbeb7a114101a0a36 'TEST_TopTurn21' (UI) and 20e332de7bd343aab58b4cd4b3c02ddb 'TEST_Legacy21' (API, legacy lt=48,48). Both builds were deleted by id and the user through DELETE /api/admin/users/test_land21 (login now returns 401). Admin account untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "lt now carries len,depth,turn (straight|left|right). Old 'len,depth' parses as straight. Top-turn segmented control option testIDs: seg-landing-top-turn-straight / -left / -right (aria-checked). Results pages can be opened directly by URL after login (e.g. /results?...&lt=48,48,right). Save sheet: wait about 1.5s, then dispatch_event('click') on save-build-confirm-button. Use '[data-testid=\"menu-button\"]:visible'. PDF on web prints from a hidden iframe: stub window.print with add_init_script and read the iframe document.",
+  "rca_of_issue": "L-shape overlap: stairLayout places the turned flight relative to the landing only, and calculateDeck tests nothing except y < 0 (house). Mitigation: after the layout, check each flight's and landing's rectangle against shape.sections and add a warning."
+}

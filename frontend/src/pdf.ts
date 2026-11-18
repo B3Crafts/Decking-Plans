@@ -30,7 +30,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     ["Footings", i.footing === "diamond" ? "Diamond Pier" : "Concrete"],
     ["Stairs", plan.stairs ? `${plan.stairs.label.toLowerCase()}, ${ftIn(plan.stairs.widthIn)} wide, ${plan.stairs.risers} risers` : "None"],
     ...(plan.stairs?.landings.length
-      ? [["Landings", plan.stairs.landings.map((l) => `${l.kind === "mid" ? `middle${l.turn && l.turn !== "straight" ? ` (turn ${l.turn})` : ""}` : l.kind} ${ftIn(l.lenIn)} x ${ftIn(l.depthIn)}`).join(", ")]]
+      ? [["Landings", plan.stairs.landings.map((l) => `${l.kind === "mid" ? "middle" : l.kind}${l.turn && l.turn !== "straight" ? (l.kind === "top" ? ` (stairs off ${l.turn} side)` : ` (turn ${l.turn})`) : ""} ${ftIn(l.lenIn)} x ${ftIn(l.depthIn)}`).join(", ")]]
       : []),
   ];
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>

@@ -34,7 +34,8 @@ export type DeckInput = ShapeInput & {
 
 export type Turn = "straight" | "left" | "right";
 export type LandingIn = { lenIn: number; depthIn: number }; // len = across the stairs, depth = walking direction
-export type StairLandings = { top: LandingIn | null; mid: (LandingIn & { turn: Turn }) | null; bottom: LandingIn | null };
+// turn: which way the stairs leave the landing, seen walking down (top: straight = out the far side).
+export type StairLandings = { top: (LandingIn & { turn: Turn }) | null; mid: (LandingIn & { turn: Turn }) | null; bottom: LandingIn | null };
 export const NO_LANDINGS: StairLandings = { top: null, mid: null, bottom: null };
 
 // URL/saved-build encoding: "len,depth" (inches); middle adds ",turn". Empty = no landing.
@@ -42,14 +43,18 @@ const parseLanding = (v?: string): LandingIn | null => {
   const [l, d] = (v ?? "").split(",").map(Number);
   return l > 0 && d > 0 ? { lenIn: l, depthIn: d } : null;
 };
+const parseTurn = (v?: string): Turn => {
+  const t = (v ?? "").split(",")[2];
+  return t === "left" || t === "right" ? t : "straight";
+};
 export function parseLandings(lt?: string, lm?: string, lb?: string): StairLandings {
+  const top = parseLanding(lt);
   const mid = parseLanding(lm);
-  const turn = (lm ?? "").split(",")[2];
-  return { top: parseLanding(lt), mid: mid ? { ...mid, turn: turn === "left" || turn === "right" ? turn : "straight" } : null, bottom: parseLanding(lb) };
+  return { top: top ? { ...top, turn: parseTurn(lt) } : null, mid: mid ? { ...mid, turn: parseTurn(lm) } : null, bottom: parseLanding(lb) };
 }
 export function encodeLandings(l: StairLandings) {
   return {
-    lt: l.top ? `${l.top.lenIn},${l.top.depthIn}` : "",
+    lt: l.top ? `${l.top.lenIn},${l.top.depthIn},${l.top.turn}` : "",
     lm: l.mid ? `${l.mid.lenIn},${l.mid.depthIn},${l.mid.turn}` : "",
     lb: l.bottom ? `${l.bottom.lenIn},${l.bottom.depthIn}` : "",
   };
@@ -282,8 +287,20 @@ function stairLayout(input: DeckInput, edges: Edge[]): StairPlan | null {
     const tl = Math.min(Math.max(L.top.lenIn, sw), edge.len);
     const lc = Math.min(Math.max(cAlong, lo + tl / 2), lo + edge.len - tl / 2);
     gap = [lc - tl / 2, lc + tl / 2];
-    landings.push({ kind: "top", corners: rectAt(at(lc), along, d, tl, L.top.depthIn), lenIn: tl, depthIn: L.top.depthIn, heightIn: H });
-    cursor = add(cursor, d, L.top.depthIn);
+    const turn = L.top.turn;
+    const td = turn === "straight" ? L.top.depthIn : Math.max(L.top.depthIn, sw);
+    landings.push({ kind: "top", corners: rectAt(at(lc), along, d, tl, td), lenIn: tl, depthIn: td, heightIn: H, turn });
+    if (turn === "straight") {
+      cursor = add(cursor, d, td);
+    } else {
+      // Stairs leave from the landing's left/right side, flush with its outer edge.
+      const r = rightOf(d);
+      const t = turn === "right" ? r : { x: -r.x, y: -r.y };
+      const sgn = Math.sign(t.x * along.x + t.y * along.y);
+      cursor = add(at(lc + (sgn * tl) / 2), d, td - sw / 2);
+      across = d;
+      dir = t;
+    }
   }
 
   const riserIn = H / R;
@@ -583,9 +600,18 @@ export function calculateDeck(input: DeckInput): DeckPlan {
       stairItems.push({ key: "landing-pad", name: "Landing pad concrete", spec: `${ftIn(sw + 12)} x 3' x 4" pad, 80 lb bag`, qty: Math.ceil(((sw + 12) * 36 * 4) / 1728 / 0.6), unit: "bag" });
     }
     landings.forEach((l) => landingGroup.push(...landingItems(l, input)));
-    if (attached && [...flights.flatMap((f) => [f.a, f.b, add(f.a, f.out, f.runIn), add(f.b, f.out, f.runIn)]), ...landings.flatMap((l) => l.corners)].some((pt) => pt.y < -0.5)) {
-      warnings.push("Stairs run into the house wall: turn the middle landing the other way or move the stairs.");
+    const pieces = [...flights.filter((f) => f.treads).map((f) => [f.a, f.b, add(f.a, f.out, f.runIn), add(f.b, f.out, f.runIn)]), ...landings.map((l) => l.corners)];
+    const box = (pts: Pt[]) => ({ x0: Math.min(...pts.map((q) => q.x)), x1: Math.max(...pts.map((q) => q.x)), y0: Math.min(...pts.map((q) => q.y)), y1: Math.max(...pts.map((q) => q.y)) });
+    const turned = landings.some((l) => l.turn && l.turn !== "straight");
+    const fix = turned ? "turn the landing the other way or move the stairs" : "move the stairs";
+    if (attached && pieces.flat().some((pt) => pt.y < -0.5)) {
+      warnings.push(`Stairs run into the house wall: ${fix}.`);
     }
+    const hitsDeck = pieces.some((pts) => {
+      const b = box(pts);
+      return sections.some((sec) => Math.min(b.x1, sec.x + sec.w) - Math.max(b.x0, sec.x) > 1 && Math.min(b.y1, sec.y + sec.d) - Math.max(b.y0, sec.y) > 1);
+    });
+    if (hitsDeck) warnings.push(`Stairs or a landing run into the deck: ${fix}.`);
     if (stairs.midSkipped) warnings.push("Middle landing needs at least 3 risers of stairs: it was left out.");
     if (heightIn > 147 && !landings.some((l) => l.kind === "mid")) warnings.push("Total rise over 12' 3\": an intermediate stair landing is required.");
     if (risers >= 4 && input.railing === "none") warnings.push("Stairs with 4+ risers require a handrail. Select a railing option.");

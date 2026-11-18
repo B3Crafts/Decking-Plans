@@ -1,0 +1,22 @@
+{
+  "summary": "Frontend-only retest of the 2 iteration_21 fixes at 390x844, logged in as an approved TEST_ Leader (test_land22, seeded with seed_landing_user.sh and deleted afterwards). Both fixes PASS. MEDIUM fix: the repro L-shape URL (front-left wing, front stairs, lt=48,48,right) now shows 'Stairs or a landing run into the deck: turn the landing the other way or move the stairs.' The same L-shape with lt=...,left or lt=...,straight shows no warning. Rectangle front stairs with straight, left or right turns also show no warning. No false positives in 15 cases without landings: rectangle front, left and right (center, start and end), and L-shape front, wing-front, wing-right, left and right. The front-right wing-left, side-right wing-front and side-left main-left edges are also clean. Extra check: a straight bottom landing that really overlaps a side-left wing gives the plain '...: move the stairs.' text. LOW fix: the house-wall warning now reads 'Stairs run into the house wall: turn the landing the other way or move the stairs.' for attached left stairs + Right side and right stairs + Left side. It is not shown for left + Left or for a freestanding deck. Regression: a 9' rect with a top 5'x4'6\" Left side landing, a middle Turn right landing and a bottom landing renders correctly. It lists top, middle and bottom items in the Landings group and saves with a toast. The API shows lt=60,54,left, lm=48,48,right, lb=48,48 persisted. The test build was deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "deck.ts:603-614: the overlap check uses each piece's bounding box. That is exact here because flights and landings are axis-aligned. The 1\" tolerance correctly ignores edge-touching contact.",
+    "deck.ts:607: the house-wall variant '...: move the stairs.' (no turned landing) is effectively unreachable, because untuned stairs never go behind y=0. That is harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_ leader test_land22 and 1 saved build were created, then both deleted (user login now 401).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Results URLs can be opened directly after login. Use the edge keys for front-left L: front, wing-front, wing-right, left, right. The warnings box testID is results-warnings and is absent when there are no warnings. Run seed with ADMIN_PASSWORD=<from test_credentials.md> bash /app/backend/tests/seed_landing_user.sh <user>. Clean up with DELETE /api/admin/users/<user> as admin."
+}
