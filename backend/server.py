@@ -524,7 +524,7 @@ async def answer_invite(decision: str, user: PublicUser = Depends(member_user)):
     return {"ok": True, "team": update.get("team", "")}
 
 
-# ---------- Saved builds (cloud): a Leader's builds are shared with their team ----------
+# ---------- Saved builds (cloud): shared with everyone on the owner's team ----------
 class BuildIn(BaseModel):
     customer: str = Field(min_length=1, max_length=60)
     summary: str = Field(default="", max_length=300)
@@ -535,16 +535,23 @@ class BuildOut(BuildIn):
     id: str
     owner: str
     saved_at: str
-    shared: bool = False  # true when the build belongs to the viewer's Leader
+    shared: bool = False  # true when a teammate saved it
+
+
+async def team_owners(user: PublicUser) -> List[str]:
+    # Everyone on a team (the Leader plus Members with full access) shares builds.
+    leader = user.username if user.level == "leader" else user.team
+    if not leader:
+        return [user.username]
+    lead = await db.users.find_one({"username": leader, "tier": "full", **ACTIVE}, {"_id": 0, "username": 1})
+    if not lead:
+        return [user.username]
+    members = await db.users.find({"team": leader, "tier": "full", **ACTIVE}, {"_id": 0, "username": 1}).to_list(1000)
+    return list({user.username, leader, *(m["username"] for m in members)})
 
 
 async def team_owner_ok(user: PublicUser, owner: str) -> bool:
-    # A Member may view/edit their Leader's builds while that Leader still has full access.
-    if owner == user.username:
-        return True
-    if user.level != "member" or not user.team or user.team != owner:
-        return False
-    return await db.users.find_one({"username": owner, "tier": "full", **ACTIVE}) is not None
+    return owner == user.username or owner in await team_owners(user)
 
 
 def build_out(d: dict, me: str) -> BuildOut:
@@ -553,9 +560,7 @@ def build_out(d: dict, me: str) -> BuildOut:
 
 @api_router.get("/builds", response_model=List[BuildOut])
 async def list_builds(user: PublicUser = Depends(full_user)):
-    owners = [user.username]
-    if user.team and await team_owner_ok(user, user.team):
-        owners.append(user.team)
+    owners = await team_owners(user)
     docs = await db.builds.find({"owner": {"$in": owners}}, {"_id": 0}).sort("saved_at", -1).to_list(2000)
     return [build_out(d, user.username) for d in docs]
 

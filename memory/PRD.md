@@ -64,3 +64,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
   - Saved builds moved to cloud (db.builds: id, owner, customer, summary, params, saved_at). GET/POST /api/builds, PUT/DELETE /api/builds/{id}. Members see+edit+export their Leader's builds; only owner deletes. Local device builds auto-migrate on first load.
   - Screens: app/team.tsx (Menu → Team), planner invite banner, saved.tsx restyled with @leader shared tag.
   - Hardening: deleting a user moves their builds to the renamed record; one pending invite per Member; revoked members hidden from leader; accept requires leader still full; migration de-dupes.
+  - Team-wide sharing: leader + all full members on a team see/edit/export every teammate's build (team_owners); only owner deletes.

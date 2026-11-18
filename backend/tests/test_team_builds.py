@@ -144,9 +144,9 @@ def test_builds_sharing(ctx):
     # member sees both, leader's is shared
     mlist = {b["id"]: b for b in requests.get(f"{API}/builds", headers=mh).json()}
     assert mlist[lb["id"]]["shared"] is True and mlist[mb["id"]]["shared"] is False
-    # leader doesn't see member's
-    llist = {b["id"] for b in requests.get(f"{API}/builds", headers=lh).json()}
-    assert lb["id"] in llist and mb["id"] not in llist
+    # team-wide sharing: leader also sees member's build (shared=True)
+    llist = {b["id"]: b for b in requests.get(f"{API}/builds", headers=lh).json()}
+    assert lb["id"] in llist and mb["id"] in llist and llist[mb["id"]]["shared"] is True
     # other leader can't see/edit
     assert lb["id"] not in {b["id"] for b in requests.get(f"{API}/builds", headers=H(ctx["leader2_tok"])).json()}
     assert requests.put(f"{API}/builds/{lb['id']}", json={"customer": "hack", "params": {}}, headers=H(ctx["leader2_tok"])).status_code == 404

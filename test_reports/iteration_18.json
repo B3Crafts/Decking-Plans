@@ -1,0 +1,34 @@
+{
+  "summary": "Tested team-wide build sharing. Backend: added a new file test_team_wide_sharing.py (10 tests) and changed the old leader-can't-see-member's-builds check in test_team_builds.py to the new rule. Full suite: 87 tests, 86 passed on the first run. The 1 failure was a one-off 500 from the ingress on GET /api/admin/users with no token: it did not show in the backend logs and passed on rerun, so 87/87. Covered: L, M1 and M2 each see all 3 team builds with the right shared flags; any teammate can edit any build (owner kept, change seen by all); delete by a non-owner returns 404 (this includes the Leader deleting a Member's build); owner delete returns 200; an outside leader, a member on another team and a member with no team cannot list, edit or delete (404); guest gets 403; no token gets 401. A member leaving or being removed hides builds in both directions, and rejoining restores them. A revoked member gets 403 and their builds are hidden from the team; re-granting restores them. With the Leader revoked, members see only their own builds and cannot edit each other's. A deleted member's builds don't leak to the team or to a re-registered user with the same name. A deleted Leader clears the members' team link. UI at 390x844: as M1, Saved builds lists L's and M2's builds with tags '@<owner>', no delete button on them, delete button on M1's own build. Edit -> Generate -> Menu 'Update build' -> sheet 'Update' works (toast 'Updated for ...'). L's Saved list shows the edit with M2 still the owner. Team page text: 'You're a Member/Leader · builds are shared with everyone on your team'. No deprecated Expo packages were checked as part of this scope.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/builds/{id}", "issue": "A teammate's edit overwrites saved_at, so the build jumps to the top for everyone and the original save date is lost. updated_by is stored but not returned in BuildOut, so the UI can't show who last edited a shared build."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Saved builds", "issues": ["Shared tag pill is 19px high (not tappable, so OK), but a long username can push the customer name to wrap on 390px wide screens."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_team_wide_sharing.py", "/app/backend/tests/test_team_builds.py", "/app/backend/tests/seed_ui_team_share.py", "/app/test_reports/pytest/pytest_results_iter18.xml"],
+  "action_items": [
+    "Optional: expose updated_by (and keep a separate created_at) in BuildOut so shared builds can show 'edited by @x'.",
+    "Optional: update the outdated comment at frontend/app/team.tsx:15 ('Members ... see the Leader's builds') and the section comment at server.py:527 to describe team-wide sharing."
+  ],
+  "critical_code_review_comments": [
+    "team_owners() returns only [self] when the Leader is revoked or deleted. Members then lose access to each other's builds, which matches the spec.",
+    "list_builds is capped at to_list(2000) with no pagination. This is fine for now, but large teams may need paging.",
+    "team_owners() checks the leader's tier but not lead.level == 'leader'. Not exploitable today, because only leader_user can set team via invite."
+  ],
+  "updated_files": ["/app/backend/tests/test_team_builds.py", "/app/backend/tests/test_team_wide_sharing.py", "/app/backend/tests/seed_ui_team_share.py"],
+  "success_rate": {"backend": "100% (87/87 after 1 flaky ingress 500 retried)", "frontend": "100%"},
+  "flaky_tests": ["tests/test_admin_users.py::TestListUsers::test_no_token_401 - one 500 from ingress (none in backend logs), passed on rerun"],
+  "seed_data_creation": "Temporary TEST_ users and builds created by the pytest fixtures and seed_ui_team_share.py were all removed by id/username afterwards (0 left). Admin untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Build params are stored in INCHES (w=192 means 16 ft). seed_ui_team_share.py already uses inches. On the web, stacked expo-router screens duplicate testIDs (menu-button, generate-blueprint-button); use the '>> visible=true' selector. Run 'python tests/seed_ui_team_share.py cleanup' after UI tests."
+}

@@ -69,7 +69,6 @@ function SavedList() {
   };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
-  const isMember = user?.level === "member";
 
   return (
     <View style={s.root}>
@@ -79,7 +78,7 @@ function SavedList() {
           <Text style={s.backText}>Back</Text>
         </Pressable>
         <Text style={s.title} testID="saved-title">Saved builds</Text>
-        <Text style={s.kicker}>{isMember && user?.team ? `Yours and @${user.team}'s team builds` : "Shared with your team"}</Text>
+        <Text style={s.kicker}>{user?.level === "member" && !user?.team ? "Join a team to see your teammates' builds" : "Shared with everyone on your team"}</Text>
         <View style={s.search}>
           <MaterialDesignIcons name="magnify" size={20} color={colors.muted} />
           <TextInput testID="saved-search-input" value={query} onChangeText={setQuery} placeholder="Search customer" placeholderTextColor={colors.muted} style={s.searchInput} />

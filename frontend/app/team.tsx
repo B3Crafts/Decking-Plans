@@ -12,7 +12,7 @@ import { makeStyles, useTheme } from "@/src/theme";
 type Person = { username: string; name: string };
 type Team = { level: "leader" | "member"; members: Person[]; invites: Person[]; leader: Person | null; invite: Person | null };
 
-// Team page. Leaders invite Members by username; Members accept or decline and see the Leader's builds.
+// Team page. Leaders invite Members by username; Members accept or decline. Everyone on a team shares builds.
 export default function TeamScreen() {
   const { status, full } = useSession();
   if (status === "loading") return null;
@@ -103,7 +103,7 @@ function TeamView() {
           <Text style={s.backText}>Back</Text>
         </Pressable>
         <Text style={s.title} testID="team-title">Team</Text>
-        <Text style={s.kicker}>{team?.level === "member" ? "You're a Member" : "You're a Leader · your saved builds are shared with your team"}</Text>
+        <Text style={s.kicker}>{team?.level === "member" ? "You're a Member · builds are shared with everyone on your team" : "You're a Leader · builds are shared with everyone on your team"}</Text>
       </View>
 
       <ScrollView
@@ -190,7 +190,7 @@ function TeamView() {
                   <Text style={s.inviteTitle}>@{team.invite.username} invited you to their team</Text>
                   <Text style={s.inviteText}>
                     {team.leader ? `Accepting moves you off @${team.leader.username}'s team. ` : ""}
-                    {"You'll see, edit and export every build they save."}
+                    {"Everyone on the team can see, edit and export each other's builds."}
                   </Text>
                   <View style={s.inviteActions}>
                     <View style={s.flex1}>

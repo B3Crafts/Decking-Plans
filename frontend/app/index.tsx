@@ -203,7 +203,7 @@ export default function InputScreen() {
           />
         )}
         {!guest && !!user?.invite && !welcome && (
-          <Banner testID="team-invite-banner" title={`@${user.invite} invited you to their team`} text="Join to see, edit and export the builds they save." action="View" actionTestID="team-invite-view-button" onAction={() => router.push("/team")} />
+          <Banner testID="team-invite-banner" title={`@${user.invite} invited you to their team`} text="Join to see, edit and export your team's builds." action="View" actionTestID="team-invite-view-button" onAction={() => router.push("/team")} />
         )}
         {editing && !guest && (
           <Banner testID="editing-banner" title={`Editing · ${editing.customer}`} action="New build" actionTestID="stop-editing-button" onAction={() => setEditing(null)} />
