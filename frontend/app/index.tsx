@@ -37,6 +37,7 @@ export default function InputScreen() {
   const { guest, status, user, logout, refresh, authFetch, ackNotice } = useSession();
   const [pending, setPending] = useState(0);
   const isAdmin = user?.role === "admin";
+  const canUpgrade = guest && !!user && (user.access_request === "none" || user.access_request === "denied");
 
   // Re-check account on focus (picks up approvals) and load the admin's pending-request count.
   useFocusEffect(
@@ -178,6 +179,7 @@ export default function InputScreen() {
             badge={isAdmin ? pending : 0}
             items={[
               ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
+              ...(canUpgrade ? [{ key: "upgrade", label: "Request full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", onPress: () => router.push("/upgrade") }] : []),
               ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", onPress: () => router.push("/team") }] : []),
               ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
               user
@@ -230,6 +232,11 @@ export default function InputScreen() {
                       ? "Full access was removed by the admin. Rectangle decks only, no material lists, saving or PDF export."
                       : "Guest account: rectangle decks only, no material lists, saving or PDF export."}
               </Text>
+              {canUpgrade && (
+                <Pressable testID="guest-upgrade-button" onPress={() => router.push("/upgrade")} style={({ pressed }) => [s.bannerBtn, s.upgradeBtn, pressed && s.pressed]} hitSlop={8}>
+                  <Text style={s.bannerBtnText}>Request full access</Text>
+                </Pressable>
+              )}
             </View>
           ) : (
             <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={setShape} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }]} />
@@ -357,6 +364,7 @@ const useStyles = makeStyles((c) => ({
   bannerTitle: { fontFamily: fonts.textBold, fontSize: 15, color: c.onBrandTertiary },
   bannerText: { fontFamily: fonts.text, fontSize: 13, color: c.onSurface, lineHeight: 19, marginTop: 4 },
   bannerBtn: { backgroundColor: c.brandPrimary, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: "center" },
+  upgradeBtn: { alignSelf: "flex-start", marginTop: 12, minHeight: 44 },
   bannerBtnText: { fontFamily: fonts.textBold, fontSize: 13, color: c.onBrandPrimary },
   errorBox: { marginBottom: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: c.errorSoft },
   errorText: { fontFamily: fonts.textBold, fontSize: 13, color: c.error },

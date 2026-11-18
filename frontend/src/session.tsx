@@ -24,6 +24,7 @@ type Session = {
   refresh: () => Promise<void>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
   ackNotice: () => Promise<void>;
+  upgrade: (level: "leader" | "member", promo: string) => Promise<User>;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -158,6 +159,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return fetch(`${API}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` } });
   }, []);
 
+  // Guest asks for full access (Leader/Member); a valid promo code grants it right away.
+  const upgrade = useCallback(
+    async (level: "leader" | "member", promo: string) => {
+      let res: Response;
+      try {
+        res = await authFetch("/api/auth/upgrade", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level, promo }) });
+      } catch {
+        throw new Error("CAN'T REACH THE SERVER. CHECK YOUR CONNECTION.");
+      }
+      if (!res.ok) throw new Error(await errorText(res, "COULD NOT SEND YOUR REQUEST. TRY AGAIN."));
+      const me: User = await res.json();
+      noticeAcked.current = false;
+      setUser(me);
+      return me;
+    },
+    [authFetch],
+  );
+
   // Clear the one-time "you now have full access" notice (server-side, so it shows once across devices).
   const ackNotice = useCallback(async () => {
     noticeAcked.current = true;
@@ -171,8 +190,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => {
     const full = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
-    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice };
-  }, [status, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice]);
+    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade };
+  }, [status, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

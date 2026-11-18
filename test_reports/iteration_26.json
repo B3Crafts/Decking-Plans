@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the Guest Upgrade feature on the backend and on the frontend at 390x844. BACKEND: new tests/test_guest_upgrade.py passes 14/14. The full regression run passes 120/120. Checked: a guest upgrading without a promo goes to pending, the level is set and the tier stays guest. The request shows in GET /api/admin/requests with the right level (member or leader). Admin approve gives full access with notice=granted. KrummBoys (any case, with spaces around it) gives full access right away with approved and granted, adds 1 to uses in /admin/promos, and puts the user in recent. An invalid code returns 400 'That promo code isn't valid' and the account does not change. An inactive code is rejected, and works once turned back on. Pending, full and admin users get 409. A revoked user gets 403, even with a valid promo. A denied user can ask again. Other errors: bad level 422, promo over 40 characters 422, no token 401. Regression: a guest sign-up with a promo returns 400, and a leader sign-up with KrummBoys gets full access. FRONTEND: guest sign-up has no promo field. The planner shows the guest note with guest-upgrade-button (44px tall) and menu-upgrade-button. The /upgrade screen has the Leader/Member switch and its hint updates. The submit label changes when a code is typed. An invalid code shows upgrade-error 'THAT PROMO CODE ISN'T VALID'. Member without a code goes back to the planner with the badge 'Approval pending', the note text for pending, and no upgrade button or menu item; this is still the same after a reload. The admin Notifications screen shows 'MEMBER REQUEST' and Approve removes it. With KrummBoys the planner shows access-granted-banner and '@user · Leader', L-shape can be selected, Team and Saved builds appear in the menu, and the banner does not come back after dismissing and reloading. The BACK button works. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/admin/requests", "issue": "The list is sorted by created_at, and the card date shows the account's creation date, not upgrade_requested_at. An old guest who upgrades today shows up as a request with the old sign-up date. Sort and show by upgrade_requested_at when it is present."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Notifications REQUESTS empty state", "issues": ["The text 'New accounts that ask for full access show up here.' is out of date: existing guest accounts can now ask too."]},
+      {"screen": "Upgrade (navigating from the menu)", "issues": ["Minor and only for a moment: the HeaderMenu modal's fade-out shows faintly over the /upgrade header for about a second after a menu item is tapped. It clears on its own."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_guest_upgrade.py", "/app/test_reports/pytest/pytest_guest_upgrade.xml", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: in admin requests, sort and show the date using upgrade_requested_at, falling back to created_at.",
+    "Optional: update the empty-state text on the Notifications REQUESTS tab.",
+    "Optional: server.py is now 723 lines (over 700); consider splitting the auth, admin and promo routers into modules."
+  ],
+  "critical_code_review_comments": [
+    "request_upgrade guards against races with a conditional update_one (tier != full, access_request in none/denied, ACTIVE). Good.",
+    "The frontend canUpgrade (none/denied) matches the backend rules (revoked gets 403, pending gets 409).",
+    "server.py is over 700 lines."
+  ],
+  "updated_files": ["/app/backend/tests/test_guest_upgrade.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created throwaway test_upg_* and test_upgui_* guest users; all were soft-deleted via the admin DELETE endpoint. Promo codes TEST_UPG<hex> were created and left turned off, because there is no delete endpoint. KrummBoys was not changed and is ACTIVE.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "pytest runs with xdist (2 workers), so each worker cleans up its own CREATED list in the module fixture teardown. The admin is bbengtson/Krummdeck. Upgrade testIDs: guest-upgrade-button, menu-upgrade-button, upgrade-level-leader/member, upgrade-promo-input, upgrade-submit-button, upgrade-error, upgrade-back-button, access-granted-banner, guest-mode-badge.",
+  "rca_of_issue": ""
+}

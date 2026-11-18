@@ -292,8 +292,10 @@ async def register(body: RegisterIn):
 
 @api_router.get("/admin/requests", response_model=List[AccessRequest])
 async def list_requests(_: PublicUser = Depends(admin_user)):
-    docs = await db.users.find({"access_request": "pending"}, {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "created_at": 1, "level": 1}).sort("created_at", 1).to_list(500)
-    return [AccessRequest(**{"business": "", **d, "level": d.get("level") or "leader"}) for d in docs]
+    docs = await db.users.find({"access_request": "pending"}, {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "created_at": 1, "level": 1, "upgrade_requested_at": 1}).to_list(500)
+    # Guests who asked later from inside the planner show their request date, not their sign-up date.
+    out = [AccessRequest(**{"business": "", **d, "created_at": d.pop("upgrade_requested_at", None) or d["created_at"], "level": d.get("level") or "leader"}) for d in docs]
+    return sorted(out, key=lambda r: r.created_at)
 
 
 @api_router.post("/admin/requests/{username}/{decision}")
@@ -430,6 +432,33 @@ async def reset_password(body: ResetIn):
     await db.password_resets.delete_one({"username": username})
     pub = to_public(user)
     return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
+
+
+class UpgradeIn(BaseModel):
+    level: str = Field(pattern="^(leader|member)$")
+    promo: str = Field(default="", max_length=40)
+
+
+@api_router.post("/auth/upgrade", response_model=PublicUser)
+async def request_upgrade(body: UpgradeIn, user: PublicUser = Depends(current_user)):
+    # Guest accounts ask for full access in-app; a valid promo code upgrades them right away.
+    # Accounts whose access the admin removed can't upgrade themselves.
+    if user.role == "admin" or user.tier == "full":
+        raise HTTPException(status_code=409, detail="You already have full access")
+    if user.access_request == "pending":
+        raise HTTPException(status_code=409, detail="Your request is already waiting for approval")
+    if user.access_request == "revoked":
+        raise HTTPException(status_code=403, detail="Full access was removed by the admin")
+    code = body.promo.strip()
+    promo = await promo_ok(code)
+    if code and not promo:
+        raise HTTPException(status_code=400, detail="That promo code isn't valid")
+    update = {"level": body.level, "upgrade_requested_at": datetime.now(timezone.utc).isoformat()}
+    update.update({"tier": "full", "access_request": "approved", "notice": "granted", "promo": code, "promo_lc": code.lower()} if promo else {"access_request": "pending"})
+    res = await db.users.update_one({"username": user.username, "tier": {"$ne": "full"}, "access_request": {"$in": ["none", "denied"]}, **ACTIVE}, {"$set": update})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=409, detail="Could not update your account")
+    return to_public(await db.users.find_one({"username": user.username}, {"_id": 0, "password_hash": 0}))
 
 
 @api_router.get("/auth/me", response_model=PublicUser)

@@ -206,7 +206,7 @@ function AdminScreen() {
           ListEmptyComponent={
             <View style={s.empty} testID={tab === "requests" ? "notifications-empty" : "users-empty"}>
               <Text style={s.emptyTitle}>{tab === "requests" ? "NO PENDING REQUESTS." : "NO ACCOUNTS YET."}</Text>
-              <Text style={s.emptyText}>{tab === "requests" ? "New accounts that ask for full access show up here." : "Accounts created through sign up show up here."}</Text>
+              <Text style={s.emptyText}>{tab === "requests" ? "Accounts that ask for full access show up here." : "Accounts created through sign up show up here."}</Text>
             </View>
           }
           renderItem={({ item }) => (tab === "requests" ? renderRequest(item) : renderUser(item as ManagedUser))}
