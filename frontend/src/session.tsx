@@ -10,7 +10,7 @@ const API = process.env.EXPO_PUBLIC_BACKEND_URL;
 
 export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; level?: string; team?: string; invite?: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
-export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member" };
+export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member"; promo?: string };
 type Session = {
   status: Status;
   full: boolean; // full access to every feature

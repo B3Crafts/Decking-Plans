@@ -22,6 +22,7 @@ export default function SignupScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [access, setAccess] = useState<"guest" | "leader" | "member">("leader");
+  const [promo, setPromo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +37,7 @@ export default function SignupScreen() {
     setBusy(true);
     setError(null);
     try {
-      await register({ name: name.trim(), email: email.trim(), business: business.trim(), username: username.trim(), password, access });
+      await register({ name: name.trim(), email: email.trim(), business: business.trim(), username: username.trim(), password, access, promo: promo.trim() });
       if (router.canDismiss()) router.dismissAll();
       router.replace({ pathname: "/", params: { welcome: "1" } });
     } catch (e) {
@@ -86,8 +87,12 @@ export default function SignupScreen() {
           {access === "guest"
             ? "Guest: rectangle decks only. No material list, saving or PDF export."
             : access === "leader"
-              ? "Leader: full access, and you can invite Members to your team to view and edit your saved designs. Needs approval; you can use the guest planner until then."
-              : "Member: full access, and a Leader can invite you to their team to see and edit their designs. Needs approval; you can use the guest planner until then."}
+              ? `Leader: full access, and you can invite Members to your team to view and edit your saved designs.${promo.trim() ? "" : " Needs approval; you can use the guest planner until then."}`
+              : `Member: full access, and a Leader can invite you to their team to see and edit their designs.${promo.trim() ? "" : " Needs approval; you can use the guest planner until then."}`}
+        </Text>
+        {field("PROMO CODE (OPTIONAL)", promo, setPromo, "signup-promo-input", { placeholder: "Enter promo code", autoCapitalize: "none", autoCorrect: false, returnKeyType: "done" })}
+        <Text style={s.hint} testID="signup-promo-hint">
+          {promo.trim() ? `A valid promo code gives full access right away, no approval needed${access === "guest" ? " (you'll be set up as a Leader)" : ""}.` : "Have a promo code? Enter it to get full access right away."}
         </Text>
         {error && (
           <View style={s.errorBox} testID="signup-error">
@@ -96,7 +101,7 @@ export default function SignupScreen() {
         )}
 
         <View style={s.actions}>
-          <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : access === "guest" ? "CREATE ACCOUNT" : "REQUEST FULL ACCESS"} onPress={submit} />
+          <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : access === "guest" || promo.trim() ? "CREATE ACCOUNT" : "REQUEST FULL ACCESS"} onPress={submit} />
         </View>
       </KeyboardAwareScrollView>
     </View>

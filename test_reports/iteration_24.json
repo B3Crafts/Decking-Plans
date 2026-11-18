@@ -1,0 +1,25 @@
+{
+  "summary": "Promo code sign-up tested on backend and frontend at 390x844. BACKEND: new tests/test_promo_signup.py passes 10/10. Leader, Member, Guest and legacy 'full' sign-ups with KrummBoys return tier=full and access_request=approved, and never appear in /api/admin/requests. The code is case-insensitive and ignores surrounding spaces. Guest becomes a Leader, Member stays a Member, and a promo Leader can invite a promo Member right away (invite then accept works). A wrong code returns 400 'That promo code isn't valid' and no account is created. A promo longer than 40 characters returns 422. An empty or whitespace-only promo keeps the old behaviour. Full regression run: 97 tests, 95 passed on the first run. The other 2 failed with network ConnectTimeouts and passed on re-run. FRONTEND: signup-promo-input and signup-promo-hint render. The submit button changes from REQUEST FULL ACCESS to CREATE ACCOUNT when a promo is typed. Leader, Member and Guest with a promo land on /?welcome=1 with 'Your account is ready with full access. Start designing.', no guest-mode-badge, the L-shape option visible, Team and Saved builds in the Menu, and the header showing Leader or Member as expected. A wrong code stays on /signup with the error THAT PROMO CODE ISN'T VALID. An empty promo shows 'Approval pending' for a Leader and 'Guest mode' for a Guest. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "signup", "issues": ["When a promo is typed, the account-type hint (signup-access-hint) still says 'Needs approval; you can use the guest planner until then', which contradicts the promo hint just below it. Consider hiding the approval sentence when promo.trim() is set."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_promo_signup.py", "/app/backend/tests/cleanup_promo_ui.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": ["Optional: when a promo code is entered, drop the 'Needs approval' wording from the Leader/Member access hint on signup.tsx:90-91."],
+  "critical_code_review_comments": [
+    "The promo is only checked after the username-taken check, so a taken username with a bad code returns 409 rather than 400. This is acceptable.",
+    "The promo hint says 'A valid promo code gives...' before the code has been validated. This is fine because the server rejects invalid codes."
+  ],
+  "updated_files": ["/app/backend/tests/test_promo_signup.py", "/app/backend/tests/cleanup_promo_ui.py"],
+  "success_rate": {"backend": "100% (97/97 after retrying 2 network timeouts)", "frontend": "100%"},
+  "seed_data_creation": "Test users test_promo_* (pytest) and test_pui_* (UI) were created and deleted by username afterwards. 0 left over. The admin account was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Promo codes come from PROMO_CODES in backend/.env (KrummBoys). Account-type segment testIDs are signup-access-type-guest|leader|member. Full-access indicators: no guest-mode-badge, seg-shape-l present, open-team-button and open-saved-builds-button visible after clicking menu-button. Clean up UI users with: python tests/cleanup_promo_ui.py <comma-separated usernames> <wrong-code username>.",
+  "flaky_tests": ["test_register_requests.py::TestRegister::test_bad_access_422 and test_admin_delete_user.py::TestSoftDelete::test_old_token_after_reregister: ConnectTimeout to the preview host once (1 of 2 runs each), both pass on retry"]
+}

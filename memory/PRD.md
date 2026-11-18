@@ -75,3 +75,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Deck-It icon (June 2026): white 'D' with stair-step notch on forest green #2C5A48 (PIL-generated): assets/images icon.png, adaptive-icon.png (transparent fg, bg #2C5A48), splash-image.png (transparent, splash bg #2C5A48), favicon.png. Old images backed up in /tmp/iconbak (temporary).
 - Login page shows Deck-It logo (icon.png, 72px, rounded) above title.
 - PDF header shows inline-SVG Deck-It logo (64px) beside title.
+- Promo codes (June 2026): PROMO_CODES in backend/.env (comma list, case-insensitive; currently KrummBoys). Signup optional promo field; valid code = tier full + approved immediately (guest+promo -> leader); invalid non-empty code -> 400 'That promo code isn't valid'. promo stored on user.

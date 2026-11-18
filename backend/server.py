@@ -115,6 +115,12 @@ class RegisterIn(BaseModel):
     username: str = Field(min_length=3, max_length=40)
     password: str = Field(min_length=6, max_length=128)
     access: str = Field(pattern="^(guest|full|leader|member)$")  # "full" = legacy alias for leader
+    promo: str = Field(default="", max_length=40)  # valid code = full access without admin approval
+
+
+def promo_ok(code: str) -> bool:
+    codes = {c.strip().lower() for c in os.environ.get("PROMO_CODES", "").split(",") if c.strip()}
+    return bool(code.strip()) and code.strip().lower() in codes
 
 
 class AccessRequest(BaseModel):
@@ -242,13 +248,17 @@ async def register(body: RegisterIn):
         raise HTTPException(status_code=422, detail="Enter a valid email address")
     if await db.users.find_one({"username": username}):
         raise HTTPException(status_code=409, detail="Username already taken")
+    if body.promo.strip() and not promo_ok(body.promo):
+        raise HTTPException(status_code=400, detail="That promo code isn't valid")
+    promo = promo_ok(body.promo)
     doc = {
         "username": username,
         "password_hash": password_hash.hash(body.password),
         "role": "user",
-        "tier": "guest",  # full access only after admin approval
-        "access_request": "none" if body.access == "guest" else "pending",
-        "level": "" if body.access == "guest" else ("member" if body.access == "member" else "leader"),
+        "tier": "full" if promo else "guest",  # full access after admin approval, or right away with a promo code
+        "access_request": "approved" if promo else ("none" if body.access == "guest" else "pending"),
+        "level": "member" if body.access == "member" else ("leader" if promo or body.access != "guest" else ""),
+        **({"promo": body.promo.strip(), "notice": ""} if promo else {}),
         "name": body.name.strip(),
         "email": email,
         "business": body.business.strip(),
