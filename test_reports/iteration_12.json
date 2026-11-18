@@ -1,0 +1,31 @@
+{
+  "summary": "Tested the admin feature for deleting user accounts. Backend: 45 of 46 pytest checks pass (the 7 new delete tests plus the 39 earlier regression tests). The one failure is a security bug: a deleted user's old JWT works for a NEW account that reuses the same username. Frontend at 390x844: everything passes. That covers the DELETE ACCOUNT button, the confirm box (KEEP and DELETE), the card being removed, the 'account deleted' banner, the REQUESTS count updating when a pending user is deleted, a deleted user being signed out when the planner regains focus, their login being rejected, and regressions for approve/deny, grant/revoke and the MENU dropdown.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "DELETE /api/admin/users/{username} + GET /api/auth/me (current_user)", "issue": "A deleted user's old JWT works again once someone registers the same username. The token's sub is the plain username, and current_user looks it up by username. After a soft delete the name is free, so if anyone re-registers it, the old token (valid for 7 days, JWT_EXPIRE_MINUTES=10080) gets 200 as the NEW account. The old holder takes over the new account. Reproduced by tests/test_admin_delete_user.py::TestSoftDelete::test_old_token_after_reregister.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_admin_delete_user.py", "/app/backend/tests/test_admin_users.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "HIGH: Tie each JWT to a user id that never changes, not the username. Put a unique uid (uuid) on every user doc, put it in the token (sub=uid or an extra 'uid' claim), and have current_user look the user up by uid. Another option is a token_version/created_at check: reject tokens whose iat is older than the account's created_at. Either way, old tokens for a deleted account stay invalid after the username is re-registered."
+  ],
+  "critical_code_review_comments": [
+    "notifications.tsx act(): any 404 counts as success, so if another admin already deleted the user, the banner still says 'account deleted'. This is acceptable because the list reloads afterwards.",
+    "delete_user sets access_request='none', so the deleted user correctly drops out of /admin/requests, and approve then returns 404. Verified.",
+    "Register does not check that emails are unique, so a deleted user's email can be reused. Noted for information only."
+  ],
+  "updated_files": ["/app/backend/tests/test_admin_delete_user.py (new)"],
+  "success_rate": {"backend": "97.8% (45/46)", "frontend": "100%"},
+  "seed_data_creation": "Created test_* users through /api/auth/register. All were hard-removed afterwards by exact username/deleted_username. The pytest teardown does the same for its own users. Only the admin is left in users.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "On the USERS tab the testIDs are: delete-user-{u}, confirm-delete-box-{u}, cancel-delete-user-{u}, confirm-delete-user-{u}. Tab testIDs are admin-tabs-requests and admin-tabs-users. Users on the guest tier only see LOG OUT in the MENU (no saved builds). To trigger a focus refresh, use generate-blueprint-button and then go back. The backend URL key is EXPO_PUBLIC_BACKEND_URL in frontend/.env.",
+  "rca_of_issue": "current_user() decodes sub=username and runs find_one({'username': sub}). After a soft delete, the old doc is renamed to '<name>#deleted-xxxx', and a new register can insert '<name>'. The old token's sub then matches the new doc. Repro: register X → keep token T → admin DELETE X → register X again → GET /api/auth/me with T returns 200 as the new X."
+}

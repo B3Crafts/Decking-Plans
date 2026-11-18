@@ -51,3 +51,5 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - API: GET /api/admin/users, POST /api/admin/users/{username}/{grant|revoke} (admin only). Revoked users get access_request "revoked".
 - Welcome card after sign-up (WELCOME, @username + access-specific text, GOT IT dismisses; ?welcome=1 param cleared).
 - Header: LOGIN/LOG OUT, SAVED BUILDS, NOTIFICATIONS collapsed into a MENU dropdown (src/components/HeaderMenu.tsx; menu-button, badge with pending count for admin).
+- Admin USERS tab: DELETE ACCOUNT with inline confirm. DELETE /api/admin/users/{username} = soft delete (deleted+disabled, username renamed to free it, deleted_username kept).
+- Security: JWT carries cid (account created_at); tokens rejected if it doesn't match the current record (prevents old token reuse after username re-registration).

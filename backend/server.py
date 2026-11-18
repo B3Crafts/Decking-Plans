@@ -94,9 +94,10 @@ class AccessRequest(BaseModel):
     created_at: str
 
 
-def create_access_token(username: str, role: str) -> str:
+def create_access_token(username: str, role: str, created_at: str) -> str:
+    # "cid" pins the token to this exact account record, so a re-registered username can't reuse an old token.
     now = datetime.now(timezone.utc)
-    payload = {"sub": username, "role": role, "iat": now, "exp": now + timedelta(minutes=JWT_EXPIRE_MINUTES)}
+    payload = {"sub": username, "cid": created_at, "role": role, "iat": now, "exp": now + timedelta(minutes=JWT_EXPIRE_MINUTES)}
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
@@ -119,12 +120,13 @@ async def current_user(token: str = Depends(oauth2_scheme)) -> PublicUser:
     try:
         payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
         username = payload.get("sub")
-        if not username:
+        cid = payload.get("cid")
+        if not username or not cid:
             raise err
     except InvalidTokenError:
         raise err
     user = await db.users.find_one({"username": username}, {"_id": 0, "password_hash": 0})
-    if not user or user.get("disabled", False):
+    if not user or user.get("disabled", False) or user.get("created_at") != cid:
         raise err
     return to_public(user)
 
@@ -190,7 +192,7 @@ async def login(form: OAuth2PasswordRequestForm = Depends()):
     if not user or not valid or user.get("disabled", False):
         raise HTTPException(status_code=401, detail="Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
     pub = to_public(user)
-    return Token(access_token=create_access_token(pub.username, pub.role), **pub.model_dump())
+    return Token(access_token=create_access_token(pub.username, pub.role, user.get("created_at", "")), **pub.model_dump())
 
 
 @api_router.post("/auth/register", response_model=Token)
@@ -220,7 +222,7 @@ async def register(body: RegisterIn):
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="Username already taken")
     pub = to_public(doc)
-    return Token(access_token=create_access_token(pub.username, pub.role), **pub.model_dump())
+    return Token(access_token=create_access_token(pub.username, pub.role, doc["created_at"]), **pub.model_dump())
 
 
 @api_router.get("/admin/requests", response_model=List[AccessRequest])
@@ -254,7 +256,7 @@ class ManagedUser(BaseModel):
 @api_router.get("/admin/users", response_model=List[ManagedUser])
 async def list_users(_: PublicUser = Depends(admin_user)):
     docs = await db.users.find(
-        {"role": {"$ne": "admin"}},
+        {"role": {"$ne": "admin"}, "deleted": {"$ne": True}},
         {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "tier": 1, "access_request": 1, "created_at": 1},
     ).sort("created_at", -1).to_list(1000)
     return [ManagedUser(**{"name": "", "email": "", "business": "", "tier": "guest", "access_request": "none", "created_at": "", **d}) for d in docs]
@@ -266,10 +268,24 @@ async def manage_user(username: str, action: str, _: PublicUser = Depends(admin_
         raise HTTPException(status_code=404, detail="Unknown action")
     username = username.strip().lower()
     update = {"tier": "full", "access_request": "approved"} if action == "grant" else {"tier": "guest", "access_request": "revoked"}
-    res = await db.users.update_one({"username": username, "role": {"$ne": "admin"}}, {"$set": update})
+    res = await db.users.update_one({"username": username, "role": {"$ne": "admin"}, "deleted": {"$ne": True}}, {"$set": update})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
     return {"username": username, **update}
+
+
+@api_router.delete("/admin/users/{username}")
+async def delete_user(username: str, _: PublicUser = Depends(admin_user)):
+    # Soft delete: keep the record, block sign-in, and free the username for reuse.
+    username = username.strip().lower()
+    now = datetime.now(timezone.utc).isoformat()
+    res = await db.users.update_one(
+        {"username": username, "role": {"$ne": "admin"}, "deleted": {"$ne": True}},
+        {"$set": {"username": f"{username}#deleted-{uuid.uuid4().hex[:8]}", "deleted_username": username, "deleted": True, "disabled": True, "access_request": "none", "deleted_at": now}},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    return {"username": username, "deleted": True}
 
 
 @api_router.get("/auth/me", response_model=PublicUser)

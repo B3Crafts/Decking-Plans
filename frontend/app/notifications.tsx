@@ -1,3 +1,4 @@
+import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
@@ -34,6 +35,7 @@ function AdminScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -55,11 +57,11 @@ function AdminScreen() {
     }, [load]),
   );
 
-  const act = async (path: string, username: string, message: string) => {
+  const act = async (path: string, username: string, message: string, method = "POST") => {
     if (busy) return;
     setBusy(username);
     try {
-      const res = await authFetch(path, { method: "POST" });
+      const res = await authFetch(path, { method });
       if (!res.ok && res.status !== 404) throw new Error();
       setDone(message);
       await load();
@@ -75,6 +77,11 @@ function AdminScreen() {
 
   const setAccess = (username: string, action: "grant" | "revoke") =>
     act(`/api/admin/users/${encodeURIComponent(username)}/${action}`, username, `@${username} · ${action === "grant" ? "full access granted" : "full access removed"}`);
+
+  const removeUser = (username: string) => {
+    setConfirmDelete(null);
+    return act(`/api/admin/users/${encodeURIComponent(username)}`, username, `@${username} · account deleted`, "DELETE");
+  };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const data: (Req | ManagedUser)[] | null = tab === "requests" ? requests : users;
@@ -124,6 +131,24 @@ function AdminScreen() {
             </Pressable>
           )}
         </View>
+        {confirmDelete === item.username ? (
+          <View style={s.confirmBox} testID={`confirm-delete-box-${item.username}`}>
+            <Text style={s.confirmText}>DELETE THIS ACCOUNT? THEY WILL BE SIGNED OUT AND WON&apos;T BE ABLE TO LOG IN.</Text>
+            <View style={s.actions}>
+              <Pressable testID={`cancel-delete-user-${item.username}`} onPress={() => setConfirmDelete(null)} style={({ pressed }) => [s.btn, s.denyBtn, pressed && s.pressed]}>
+                <Text style={s.denyText}>KEEP</Text>
+              </Pressable>
+              <Pressable testID={`confirm-delete-user-${item.username}`} disabled={!!busy} onPress={() => removeUser(item.username)} style={({ pressed }) => [s.btn, s.deleteBtn, pressed && s.pressed]}>
+                <Text style={s.deleteText}>{busy === item.username ? "..." : "DELETE"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Pressable testID={`delete-user-${item.username}`} disabled={!!busy} onPress={() => setConfirmDelete(item.username)} style={({ pressed }) => [s.deleteLink, pressed && s.pressed]} hitSlop={4}>
+            <MaterialDesignIcons name="trash-can-outline" size={18} color={colors.error} />
+            <Text style={s.deleteLinkText}>DELETE ACCOUNT</Text>
+          </Pressable>
+        )}
       </View>
     );
   };
@@ -219,6 +244,12 @@ const useStyles = makeStyles((c) => ({
   pressed: { opacity: 0.7 },
   denyText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   approveText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onBrandPrimary, letterSpacing: 1 },
+  deleteBtn: { backgroundColor: c.error, borderColor: c.error },
+  deleteText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onError, letterSpacing: 1 },
+  deleteLink: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, marginTop: 8 },
+  deleteLinkText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.error, letterSpacing: 1 },
+  confirmBox: { marginTop: 12, padding: 12, borderWidth: 2, borderColor: c.error, backgroundColor: c.surface },
+  confirmText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.error, lineHeight: 18 },
   empty: { flex: 1, justifyContent: "center", gap: 8 },
   emptyTitle: { fontFamily: fonts.display, fontSize: 22, fontWeight: "900", color: c.onSurface },
   emptyText: { fontFamily: fonts.mono, fontSize: 13, color: c.muted },
