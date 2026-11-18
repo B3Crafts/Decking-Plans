@@ -69,3 +69,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
   - Top landing exit side (June 2026): top landing turn straight|left|right (Front / Left side / Right side, walker's view); side exit flush with outer edge, needs depth >= stair width. lt param 'len,depth,turn' (old 'len,depth' = front).
   - Landing decking (June 2026): landing boards moved from LANDINGS to DECKING group (per landing; composite = grooved field + square-edge picture frame). Diagram: decking layer draws landing board rows across the stairs (+ composite frame); framing layer draws landing joists along depth. Landing labels drawn last.
     + landing fasteners (wood screws / composite clips + frame screws) per landing in DECKING; white label backing on landings.
+- Login page title changed to DECK-IT.

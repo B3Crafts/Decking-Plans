@@ -50,7 +50,7 @@ export default function LoginScreen() {
             <Text style={s.backText}>BACK</Text>
           </Pressable>
         )}
-        <Text style={s.title} testID="login-title">LOGIN</Text>
+        <Text style={s.title} testID="login-title">DECK-IT</Text>
       </View>
 
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
