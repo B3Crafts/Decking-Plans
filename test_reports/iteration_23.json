@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only test of landing decking in the material list and diagram, run at 390x844 as an approved TEST_ Leader (test_land23, seeded with seed_landing_user.sh and deleted afterwards). All requested checks PASS. MATERIAL LIST: each landing now has '<X> landing decking' in the DECKING group. Its spec shows board type, board length and 'N rows across <width>'. Composite also adds '<X> landing picture frame' (square-edge, perimeter). Wood adds only the decking item, '5/4x6 wood x 16''. The LANDINGS group still lists joists, rim, posts, footing concrete or Diamond Piers, and hangers, with no decking (no double count). QUANTITIES: all match a hand calculation. Wood 4'x4' bottom: 9 rows across 4', 4 pcs. Composite 72x48 top: 7 rows across 5' 1\", 12' boards, 5 pcs, frame 20' perimeter, 2 pcs. Composite 48x48 middle: 7 rows across 3' 1\", 4 pcs. Composite 60x48 bottom: 7 rows across 4' 1\", 5 pcs, frame 18', 2 pcs. Composite 48x60 middle turned right: 9 rows across 3' 1\", 4 pcs. Wood with the same turned layout: top 9 rows across 6', 6 pcs; middle 11 rows across 4', 4 pcs; bottom 9 rows across 5', 4 pcs. DIAGRAM: board and joist lines were counted inside each landing outline in the SVG. Decking layer: board lines always run perpendicular to the flight arriving on the landing. Front stairs with lt=72,48,left and lm=48,60,right give top horizontal 6, middle vertical 8, bottom horizontal 6 for composite, and 8/10/8 for wood. Left-edge stairs with lt=60,48,right and lm=48,60,left give vertical 6, horizontal 8, vertical 6. Each composite landing has a light green #D5E6DC frame band (3 polygons). Framing layer: joist lines run in the depth direction at the chosen spacing: 4/2/3 at 16\" OC and 5/3/4 at 12\" OC. LANDING + size labels are drawn last, on top. PDF: Menu > Export PDF builds the print iframe with no page errors. It has 2 SVGs (the decking one has 3 frame bands) and the landing decking and picture frame rows. Regression: the existing warnings still fire correctly (house-wall warning for left stairs turned toward the house, guard and handrail warnings).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results diagram (390px)", "issues": ["When there are 3 landings and long or turned stairs, the viewBox grows and the LANDING/size labels end up about 6-8px on screen (font is clamped to u*3, where u = max(W,D)/100). They can be read but are very small. Board and joist lines also run under the text with no halo or background. Consider a white text halo/backing rect, or scaling the label minimum on the drawn landing size. Low priority."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LOW: The HARDWARE fasteners do not include landing decking. Hidden clips (composite) and deck screws (wood) are only counted for the main field crossings, and square-edge screws for the landing picture frames are not counted either. Consider adding landing board-by-joist crossings to clips/screws (deck.ts:558-590 and landingDeckingItems).",
+    "LOW: deck.ts:414 comment on landingItems still says it covers 'decking'. Update it, since decking moved to landingDeckingItems.",
+    "LOW (optional): make the landing labels more readable on small screens (see design_issues)."
+  ],
+  "critical_code_review_comments": [
+    "deck.ts:386-410: rows = ceil(innerDepth/5.625), with innerDepth = depth - 11 for composite. Rows-per-board = floor(boardLen/rowLen), and very long rows fall back to rows*ceil(rowLen/boardLen). This is correct. Note: the review request's '3 rows fit per 16' board' for a 4' row is really 4 per board, but the result is the same (3 boards, 4 pcs).",
+    "deck.ts:406: the landing frame stock is 20' when a side is over 16', but sides over 20' (240\") are not split. That is an unlikely edge case.",
+    "diagram.ts:72: the drawn board pitch is (depth - 2f)/rows, not the real 5.625\". This is only cosmetic (the lines are evenly spread).",
+    "diagram.ts:81-88 draws only interior joists (rims are the outline), while deck.ts:418 counts floor(len/sp)+1 joists. That is fine as a material count."
+  ],
+  "updated_files": ["/app/test_reports/iteration_23.json"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "TEST_ leader test_land23 was created, then deleted (its login now returns 401). No builds were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Material rows use testID material-<key>, e.g. material-landing-top-decking and material-landing-mid-frame. Groups use material-group-decking and material-group-landings. The diagram SVG is under [data-testid=deck-diagram] and the layer toggles are diagram-layer-decking and diagram-layer-framing. Landing outlines are the polygons with fill='none' (the first one is the deck outline). The composite frame band fill is #D5E6DC. For PDF, click menu-button then export-pdf-button and read the hidden iframe [data-testid=pdf-print-frame]. Seed with ADMIN_PASSWORD=<from test_credentials.md> bash /app/backend/tests/seed_landing_user.sh <user>. Clean up with DELETE /api/admin/users/<user> as admin."
+}

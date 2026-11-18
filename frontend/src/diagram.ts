@@ -1,5 +1,5 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { DeckPlan, ftIn, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { DeckPlan, ftIn, Landing, LANDING_FRAME_IN, landingDeckRows, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
 export type Layer = "framing" | "decking";
@@ -56,16 +56,41 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
   poly(outline, c.diagramFill);
 
   // Stairs
+  // Landing geometry helpers: corners[0]->[1] runs across the stairs, corners[0]->[3] is the depth.
+  const lerp = (p: Pt, q: Pt, t: number): Pt => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+  const landingBoards = (l: Landing, composite: boolean) => {
+    const [p0, p1, , p3] = l.corners;
+    const f = composite ? LANDING_FRAME_IN : 0;
+    const uA = { x: (p1.x - p0.x) / l.lenIn, y: (p1.y - p0.y) / l.lenIn };
+    const uD = { x: (p3.x - p0.x) / l.depthIn, y: (p3.y - p0.y) / l.depthIn };
+    const at = (a: number, d: number): Pt => ({ x: p0.x + uA.x * a + uD.x * d, y: p0.y + uA.y * a + uD.y * d });
+    if (composite) {
+      poly([at(0, 0), at(l.lenIn, 0), at(l.lenIn, l.depthIn), at(0, l.depthIn)], c.diagramFrame, c.onDiagram, u * 0.3);
+      poly([at(f, f), at(l.lenIn - f, f), at(l.lenIn - f, l.depthIn - f), at(f, l.depthIn - f)], c.diagramFill, c.onDiagram, u * 0.3);
+    }
+    const rows = landingDeckRows(l, composite);
+    const pitch = (l.depthIn - 2 * f) / rows;
+    for (let i = 1; i < rows; i++) {
+      const a = at(f, f + i * pitch);
+      const b = at(l.lenIn - f, f + i * pitch);
+      line(a.x, a.y, b.x, b.y, c.diagramMuted, u * 0.25);
+    }
+  };
+  const landingJoists = (l: Landing) => {
+    const [p0, p1, p2, p3] = l.corners;
+    const n = Math.floor(l.lenIn / plan.input.joistSpacing);
+    for (let i = 1; i <= n; i++) {
+      const t = Math.min(1, (i * plan.input.joistSpacing) / l.lenIn);
+      if (t >= 0.999) break;
+      const a = lerp(p0, p1, t);
+      const b = lerp(p3, p2, t);
+      line(a.x, a.y, b.x, b.y, c.onDiagram, u * 0.4);
+    }
+  };
+
   if (st) {
     for (const l of st.landings) {
       poly(l.corners, c.diagramFill, c.onDiagram, u * 0.6);
-      const cx = (l.corners[0].x + l.corners[2].x) / 2;
-      const cy = (l.corners[0].y + l.corners[2].y) / 2;
-      const side = Math.min(l.lenIn, l.depthIn);
-      const sizeText = `${ftIn(l.lenIn)} x ${ftIn(l.depthIn)}`;
-      const fs = Math.max(u * 3, Math.min(u * 4.5, side / (Math.max(LANDING_LABEL[l.kind].length, sizeText.length) * 0.62))); // fit inside the box, never tiny
-      text(cx, cy - fs * 0.15, LANDING_LABEL[l.kind], fs);
-      text(cx, cy + fs * 1.05, sizeText, fs);
     }
     for (const f of st.flights) {
       if (!f.treads) {
@@ -90,7 +115,9 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
       plan.composite.breakers.forEach((r) => rect(r.x, r.y, r.w, r.d, c.brandPrimary, c.onDiagram, u * 0.3));
     }
     plan.rowLines.forEach((r) => line(r.x0, r.y, r.x1, r.y, c.diagramMuted, u * 0.25));
+    st?.landings.forEach((l) => landingBoards(l, !!plan.composite));
   } else {
+    st?.landings.forEach(landingJoists);
     for (const f of plan.frames) {
       f.joistXs.forEach((x) => line(x, f.s.y, x, f.s.y + f.s.d, c.onDiagram, u * 0.5));
       if (f.s.support !== "free") rect(f.s.x, f.s.y - u * 0.8, f.s.w, u * 1.6, c.onDiagram);
@@ -101,6 +128,20 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
   }
 
   poly(outline, "none", c.onDiagram, u * 0.8);
+
+  // Landing labels on top of boards / joists
+  st?.landings.forEach((l) => {
+    poly(l.corners, "none", c.onDiagram, u * 0.6);
+    const cx = (l.corners[0].x + l.corners[2].x) / 2;
+    const cy = (l.corners[0].y + l.corners[2].y) / 2;
+    const side = Math.min(l.lenIn, l.depthIn);
+    const sizeText = `${ftIn(l.lenIn)} x ${ftIn(l.depthIn)}`;
+    const fs = Math.max(u * 3, Math.min(u * 4.5, side / (Math.max(LANDING_LABEL[l.kind].length, sizeText.length) * 0.62))); // fit inside the box, never tiny
+    const bw = Math.max(LANDING_LABEL[l.kind].length, sizeText.length) * fs * 0.62 + fs * 0.6;
+    rect(cx - bw / 2, cy - fs * 1.05, bw, fs * 2.5, c.diagram); // backing so labels stay readable over boards
+    text(cx, cy - fs * 0.15, LANDING_LABEL[l.kind], fs);
+    text(cx, cy + fs * 1.05, sizeText, fs);
+  });
 
   // Railing on both layers
   plan.rail?.runs.forEach((r) => line(r.a.x, r.a.y, r.b.x, r.b.y, c.success, u * 0.9, dash));

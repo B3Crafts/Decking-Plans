@@ -381,9 +381,46 @@ function landingGuardRuns(corners: Pt[], openings: [Pt, Pt][]): [Pt, Pt][] {
   return runs;
 }
 
+// Landing deck boards run across the stairs (parallel to the landing's width). Composite gets a square-edge picture frame.
+export const LANDING_FRAME_IN = 5.5;
+export function landingDeckRows(l: Landing, composite: boolean) {
+  const inner = composite ? l.depthIn - 2 * LANDING_FRAME_IN : l.depthIn;
+  return Math.max(1, Math.ceil(inner / (BOARD_FACE_IN + GAP)));
+}
+
+function landingDeckingItems(l: Landing, input: DeckInput): MaterialItem[] {
+  const k = `landing-${l.kind}`;
+  const nm = LANDING_NAMES[l.kind];
+  const comp = input.boardType === "composite";
+  const rows = landingDeckRows(l, comp);
+  const rowLen = comp ? l.lenIn - 2 * LANDING_FRAME_IN : l.lenIn;
+  const boardFt = comp ? compositeLen(rowLen / 12) : BOARD_LENGTH_FT;
+  // Short rows are cut from one stock board; long rows need several boards each.
+  const perBoard = Math.floor((boardFt * 12) / rowLen);
+  const boards = perBoard >= 1 ? Math.ceil(rows / perBoard) : rows * Math.ceil(rowLen / (boardFt * 12));
+  const items: MaterialItem[] = [
+    { key: `${k}-decking`, name: `${nm} decking`, spec: `${comp ? "Grooved-edge composite" : "5/4x6 wood"} x ${boardFt}' · ${rows} rows across ${ftIn(rowLen)} (+10%)`, qty: Math.ceil(boards * 1.1), unit: "pcs" },
+  ];
+  const joists = Math.floor(l.lenIn / input.joistSpacing) + 1;
+  const perim = 2 * (l.lenIn + l.depthIn);
+  if (comp) {
+    const clips = Math.ceil(rows * joists * 1.05);
+    const frameScrews = Math.ceil(perim / input.joistSpacing) * 2;
+    items.push({ key: `${k}-fasteners`, name: `${nm} fasteners`, spec: `Hidden clips (${clips} ct) + frame screws (${frameScrews} ct)`, qty: Math.ceil(clips / 90) + Math.ceil(frameScrews / 350), unit: "box" });
+  } else {
+    const screws = Math.ceil(rows * joists * 2 * 1.05);
+    items.push({ key: `${k}-fasteners`, name: `${nm} deck screws`, spec: `2-1/2" exterior screws (${screws} ct)`, qty: Math.ceil(screws / 350), unit: "box" });
+  }
+  if (comp) {
+    const frameFt = Math.max(l.lenIn, l.depthIn) > 192 ? 20 : 16;
+    items.push({ key: `${k}-frame`, name: `${nm} picture frame`, spec: `Square-edge composite x ${frameFt}' (${ftIn(perim)} perimeter)`, qty: Math.ceil((perim / (frameFt * 12)) * 1.1), unit: "pcs" });
+  }
+  return items;
+}
+
 const LANDING_NAMES = { top: "Top landing", mid: "Middle landing", bottom: "Bottom landing" };
 
-// Each landing is a small framed platform: joists, rim, posts, footings, decking, hangers.
+// Each landing is a small framed platform: joists, rim, posts, footings, hangers (decking is listed under DECKING).
 function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
   const k = `landing-${l.kind}`;
   const nm = LANDING_NAMES[l.kind];
@@ -391,12 +428,6 @@ function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
   const posts = l.lenIn > MAX_POST_SPACING_IN ? 6 : 4;
   const postSize = l.heightIn > 96 ? "6x6" : "4x4";
   const postFt = lumberLen(Math.max(l.heightIn, 12) / 12 + 2);
-  const comp = input.boardType === "composite";
-  const rows = Math.ceil(l.depthIn / (BOARD_FACE_IN + GAP));
-  const boardFt = comp ? compositeLen(l.lenIn / 12) : BOARD_LENGTH_FT;
-  // Short rows are cut from one stock board; long rows need several boards each.
-  const perBoard = Math.floor((boardFt * 12) / l.lenIn);
-  const boards = perBoard >= 1 ? Math.ceil(rows / perBoard) : rows * Math.ceil(l.lenIn / (boardFt * 12));
   const footing: MaterialItem =
     input.footing === "diamond"
       ? { key: `${k}-piers`, name: `${nm} Diamond Piers`, spec: "DP-50 precast pier + 4 pins", qty: posts, unit: "pcs" }
@@ -406,7 +437,6 @@ function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
     { key: `${k}-rim`, name: `${nm} rim joists`, spec: `${input.joistSize} x ${STOCK_RIM_FT}'`, qty: Math.ceil((2 * (l.lenIn + l.depthIn)) / (STOCK_RIM_FT * 12)), unit: "pcs" },
     { key: `${k}-posts`, name: `${nm} posts (PT)`, spec: `${postSize} x ${postFt}'`, qty: posts, unit: "pcs" },
     footing,
-    { key: `${k}-decking`, name: `${nm} decking`, spec: `${comp ? "Composite" : "5/4x6 wood"} x ${boardFt}' (${rows} rows, +10%)`, qty: Math.ceil(boards * 1.1), unit: "pcs" },
     { key: `${k}-hangers`, name: `${nm} joist hangers`, spec: `${input.joistSize} face-mount`, qty: joists * 2, unit: "pcs" },
   ];
 }
@@ -599,7 +629,10 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     if (!landings.some((l) => l.kind === "bottom")) {
       stairItems.push({ key: "landing-pad", name: "Landing pad concrete", spec: `${ftIn(sw + 12)} x 3' x 4" pad, 80 lb bag`, qty: Math.ceil(((sw + 12) * 36 * 4) / 1728 / 0.6), unit: "bag" });
     }
-    landings.forEach((l) => landingGroup.push(...landingItems(l, input)));
+    landings.forEach((l) => {
+      landingGroup.push(...landingItems(l, input));
+      deckingItems.push(...landingDeckingItems(l, input));
+    });
     const pieces = [...flights.filter((f) => f.treads).map((f) => [f.a, f.b, add(f.a, f.out, f.runIn), add(f.b, f.out, f.runIn)]), ...landings.map((l) => l.corners)];
     const box = (pts: Pt[]) => ({ x0: Math.min(...pts.map((q) => q.x)), x1: Math.max(...pts.map((q) => q.x)), y0: Math.min(...pts.map((q) => q.y)), y1: Math.max(...pts.map((q) => q.y)) });
     const turned = landings.some((l) => l.turn && l.turn !== "straight");
