@@ -121,10 +121,22 @@ class RegisterIn(BaseModel):
     promo: str = Field(default="", max_length=40)  # valid code = full access without admin approval
 
 
+def promo_users_q(code: str) -> dict:
+    return {"$or": [{"promo_lc": code.lower()}, {"promo": {"$regex": f"^{re.escape(code)}$", "$options": "i"}}]}
+
+
 async def promo_ok(code: str) -> bool:
     # Codes live in db.promo_codes (managed by the admin); PROMO_CODES in .env only seeds them.
-    c = code.strip().lower()
-    return bool(c) and await db.promo_codes.find_one({"code_lc": c, "active": True}) is not None
+    # Empty code -> False; bad / off / used-up code -> 400.
+    c = code.strip()
+    if not c:
+        return False
+    d = await db.promo_codes.find_one({"code_lc": c.lower(), "active": True}, {"_id": 0})
+    if not d:
+        raise HTTPException(status_code=400, detail="That promo code isn't valid")
+    if d.get("max_uses") and await db.users.count_documents(promo_users_q(d["code"])) >= d["max_uses"]:
+        raise HTTPException(status_code=400, detail="That promo code has been used up")
+    return True
 
 
 async def seed_promos() -> None:
@@ -266,8 +278,6 @@ async def register(body: RegisterIn):
     if body.access == "guest" and body.promo.strip():
         raise HTTPException(status_code=400, detail="Promo codes are only for Leader or Member accounts")
     promo = await promo_ok(body.promo)
-    if body.promo.strip() and not promo:
-        raise HTTPException(status_code=400, detail="That promo code isn't valid")
     doc = {
         "username": username,
         "password_hash": password_hash.hash(body.password),
@@ -451,8 +461,6 @@ async def request_upgrade(body: UpgradeIn, user: PublicUser = Depends(current_us
         raise HTTPException(status_code=403, detail="Full access was removed by the admin")
     code = body.promo.strip()
     promo = await promo_ok(code)
-    if code and not promo:
-        raise HTTPException(status_code=400, detail="That promo code isn't valid")
     update = {"level": body.level, "upgrade_requested_at": datetime.now(timezone.utc).isoformat()}
     update.update({"tier": "full", "access_request": "approved", "notice": "granted", "promo": code, "promo_lc": code.lower()} if promo else {"access_request": "pending"})
     res = await db.users.update_one({"username": user.username, "tier": {"$ne": "full"}, "access_request": {"$in": ["none", "denied"]}, **ACTIVE}, {"$set": update})
@@ -469,6 +477,11 @@ async def me(user: PublicUser = Depends(current_user)):
 # ---------- Promo codes (admin) ----------
 class PromoIn(BaseModel):
     code: str = Field(pattern=r"^[A-Za-z0-9_-]{3,40}$")
+    max_uses: int | None = Field(default=None, ge=1, le=100000)  # None = unlimited
+
+
+class PromoLimitIn(BaseModel):
+    max_uses: int | None = Field(default=None, ge=1, le=100000)
 
 
 class PromoOut(BaseModel):
@@ -476,14 +489,23 @@ class PromoOut(BaseModel):
     active: bool
     uses: int
     created_at: str
+    max_uses: int | None = None
     recent: List[str] = []  # latest usernames that signed up with it
 
 
 async def promo_out(d: dict) -> PromoOut:
-    q = {"$or": [{"promo_lc": d["code_lc"]}, {"promo": {"$regex": f"^{re.escape(d['code'])}$", "$options": "i"}}]}
+    q = promo_users_q(d["code"])
     uses = await db.users.count_documents(q)
     recent = await db.users.find(q, {"_id": 0, "username": 1, "deleted_username": 1}).sort("created_at", -1).to_list(5)
-    return PromoOut(code=d["code"], active=d.get("active", True), uses=uses, created_at=d.get("created_at", ""), recent=[u.get("deleted_username") or u["username"] for u in recent])
+    return PromoOut(code=d["code"], active=d.get("active", True), uses=uses, created_at=d.get("created_at", ""), max_uses=d.get("max_uses"), recent=[u.get("deleted_username") or u["username"] for u in recent])
+
+
+@api_router.put("/admin/promos/{code}", response_model=PromoOut)
+async def set_promo_limit(code: str, body: PromoLimitIn, _: PublicUser = Depends(admin_user)):
+    d = await db.promo_codes.find_one_and_update({"code_lc": code.strip().lower()}, {"$set": {"max_uses": body.max_uses}}, projection={"_id": 0}, return_document=True)
+    if not d:
+        raise HTTPException(status_code=404, detail="Promo code not found")
+    return await promo_out(d)
 
 
 @api_router.get("/admin/promos", response_model=List[PromoOut])
@@ -495,7 +517,7 @@ async def list_promos(_: PublicUser = Depends(admin_user)):
 @api_router.post("/admin/promos", response_model=PromoOut)
 async def create_promo(body: PromoIn, _: PublicUser = Depends(admin_user)):
     code = body.code.strip()
-    doc = {"code": code, "code_lc": code.lower(), "active": True, "created_at": datetime.now(timezone.utc).isoformat()}
+    doc = {"code": code, "code_lc": code.lower(), "active": True, "max_uses": body.max_uses, "created_at": datetime.now(timezone.utc).isoformat()}
     try:
         await db.promo_codes.insert_one(dict(doc))
     except DuplicateKeyError:

@@ -1,0 +1,35 @@
+{
+  "summary": "Promo Use Limits feature fully verified, backend and frontend. Backend: new tests/test_promo_limits.py has 13 tests and all pass. They cover POST with or without max_uses, 422 for 0/-1/100001/2.5/'abc', the 1 and 100000 boundaries, PUT set/change/clear/empty-body, PUT 404/401/403, GET returning max_uses, the used-up 400 on leader and member register and on /auth/upgrade (no account created, guest unchanged), raising the limit to allow use again, lowering it below current uses, an off code still giving 'isn't valid', and KrummBoys unlimited. Regression: test_admin_promos, test_guest_upgrade and test_promo_signup gave 32/32 passing (the KrummBoys off/on test was skipped on purpose so KrummBoys stayed on). A probe sent 10 sign-ups at once to a max_uses=1 code: only 1 succeeded, in 2 runs. Frontend at 375px: all PROMOS tab features worked (create with limit, 5 invalid-limit errors, 'X / N SIGN-UPS · M LEFT', USED UP badge, editor prefill/cancel/save/clear, invalid limit in editor, on/off toggle). The signup and upgrade screens show 'THAT PROMO CODE HAS BEEN USED UP'. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "promo_ok() register/upgrade", "issue": "Possible race: the limit is checked (count_documents) before the insert/update, with no atomic reservation. Two sign-ups at exactly the same time could both get past the check and go over max_uses. A 10-request burst could not reproduce it (only 1 of 10 succeeded, twice), so the risk is low."},
+      {"endpoint": "GET /api/admin/promos uses", "issue": "Soft-deleted users still count as uses (checked: the count stays the same after admin DELETE). Deleting a user does not free a slot. This is probably intended, but should be confirmed with the product owner."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Notifications > PROMOS", "issues": ["The SET/CHANGE LIMIT button (promo-limit-<code>) is not disabled while another action is busy, unlike the toggle. It is harmless because call() returns early, but it is inconsistent.", "Turned-off TEST_ codes from earlier runs pile up in the list because there is no delete or archive option for codes. Over time the admin list will get long."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_promo_limits.py", "/app/backend/tests/race_promo_limit.py", "/app/test_reports/pytest/pytest_promo_limits.xml", "/app/test_reports/pytest/pytest_promo_regression.xml"],
+  "action_items": [
+    "Optional: make the limit check atomic, e.g. keep a uses counter on promo_codes and use find_one_and_update with {$expr: uses < max_uses} and $inc, or re-count after insert and roll back if over the limit.",
+    "Optional: disable promo-limit-<code> while busy, for consistency with promo-toggle-<code>."
+  ],
+  "critical_code_review_comments": [
+    "promo_ok uses truthiness `d.get('max_uses')`. This is fine because 0 is rejected by Pydantic (ge=1), so null and missing both mean unlimited.",
+    "PUT with an empty body {} clears the limit (max_uses defaults to None). This works but is implicit; a client sending {} by mistake would remove the limit.",
+    "server.py is 747 lines, just over the 700-line guideline. Consider moving the promo/admin routes into a separate module."
+  ],
+  "updated_files": ["/app/backend/tests/test_promo_limits.py (new)", "/app/backend/tests/race_promo_limit.py (new probe)"],
+  "success_rate": {"backend": "100% (13/13 new + 32/32 regression)", "frontend": "100%"},
+  "seed_data_creation": "Throwaway TEST_Lim*/TEST_Unl*/TEST_Nul*/TEST_B1*/TEST_BX*/TEST_Race*/TEST_UI*/TEST_UF* codes, all turned OFF afterwards. test_pl_*/test_race_*/test_ui_*/test_uf_* users were soft-deleted through admin DELETE. test_admin_promos.py teardown hard-deletes its own users and codes by explicit list. KrummBoys was left active with max_uses=null; it was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Promo limits are verified. Run tests/test_promo_limits.py for regression. Its teardown asserts that KrummBoys is still active and unlimited. Tab testID is admin-tabs-promos. Card testIDs use the lower-cased code (promo-uses-<code_lc>).",
+  "rca_of_issue": ""
+}

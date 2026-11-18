@@ -6,7 +6,15 @@ import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-type Promo = { code: string; active: boolean; uses: number; created_at: string; recent: string[] };
+type Promo = { code: string; active: boolean; uses: number; created_at: string; max_uses?: number | null; recent: string[] };
+
+// "" = no limit (null); invalid = false.
+const parseLimit = (v: string): number | null | false => {
+  const t = v.trim();
+  if (!t) return null;
+  const n = Number(t);
+  return /^\d+$/.test(t) && n >= 1 && n <= 100000 ? n : false;
+};
 
 // Admin: create promo codes, turn them on/off, and see how many sign-ups used each one.
 export function PromoPanel() {
@@ -15,6 +23,7 @@ export function PromoPanel() {
   const { authFetch } = useSession();
   const [promos, setPromos] = useState<Promo[] | null>(null);
   const [code, setCode] = useState("");
+  const [limit, setLimit] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -35,13 +44,13 @@ export function PromoPanel() {
     load();
   }, [load]);
 
-  const call = async (key: string, path: string, message: string, body?: object) => {
+  const call = async (key: string, path: string, message: string, body?: object, method = "POST") => {
     if (busy) return false;
     setBusy(key);
     setError(null);
     setDone(null);
     try {
-      const res = await authFetch(path, { method: "POST", ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
+      const res = await authFetch(path, { method, ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
       if (!res.ok) {
         const detail = await res.json().then((d) => d?.detail).catch(() => null);
         throw new Error(typeof detail === "string" ? detail.toUpperCase() : "ACTION FAILED. TRY AGAIN.");
@@ -60,7 +69,21 @@ export function PromoPanel() {
   const add = async () => {
     const c = code.trim();
     if (!/^[A-Za-z0-9_-]{3,40}$/.test(c)) return setError("CODE: 3-40 LETTERS, NUMBERS, DASH OR UNDERSCORE.");
-    if (await call("add", "/api/admin/promos", `${c} · created and active`, { code: c })) setCode("");
+    const max = parseLimit(limit);
+    if (max === false) return setError("LIMIT: A WHOLE NUMBER FROM 1 TO 100000, OR LEAVE BLANK FOR NO LIMIT.");
+    if (await call("add", "/api/admin/promos", `${c} · created and active`, { code: c, max_uses: max })) {
+      setCode("");
+      setLimit("");
+    }
+  };
+
+  const saveLimit = (p: Promo, value: string) => {
+    const max = parseLimit(value);
+    if (max === false) {
+      setError("LIMIT: A WHOLE NUMBER FROM 1 TO 100000, OR LEAVE BLANK FOR NO LIMIT.");
+      return Promise.resolve(false);
+    }
+    return call(`limit-${p.code}`, `/api/admin/promos/${encodeURIComponent(p.code)}`, `${p.code} · ${max ? `limit set to ${max}` : "no limit"}`, { max_uses: max }, "PUT");
   };
 
   return (
@@ -98,6 +121,21 @@ export function PromoPanel() {
           onSubmitEditing={add}
           style={s.input}
         />
+        <Text style={s.meta}>Max sign-ups (optional). Leave blank for no limit.</Text>
+        <TextInput
+          testID="promo-new-limit-input"
+          value={limit}
+          onChangeText={(v) => {
+            setLimit(v);
+            setError(null);
+          }}
+          placeholder="No limit"
+          placeholderTextColor={colors.muted}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          onSubmitEditing={add}
+          style={s.input}
+        />
         <BigButton testID="promo-add-button" label={busy === "add" ? "ADDING..." : "ADD CODE"} onPress={add} />
       </View>
 
@@ -117,28 +155,64 @@ export function PromoPanel() {
       ) : promos.length === 0 ? (
         <Text style={s.meta} testID="promo-empty">No promo codes yet.</Text>
       ) : (
-        promos.map((p) => (
-          <View key={p.code} style={s.card} testID={`promo-${p.code.toLowerCase()}`}>
-            <View style={s.head}>
-              <Text style={[s.name, s.flex1]} numberOfLines={1}>{p.code}</Text>
-              <View style={[s.badge, p.active && s.badgeOn]}>
-                <Text style={[s.badgeText, p.active && s.badgeTextOn]} testID={`promo-status-${p.code.toLowerCase()}`}>{p.active ? "ACTIVE" : "OFF"}</Text>
-              </View>
-            </View>
-            <Text style={s.uses} testID={`promo-uses-${p.code.toLowerCase()}`}>{p.uses} {p.uses === 1 ? "SIGN-UP" : "SIGN-UPS"}</Text>
-            {p.recent.length > 0 && <Text style={s.meta} numberOfLines={2}>Latest: {p.recent.map((u) => `@${u}`).join(", ")}</Text>}
-            <Pressable
-              testID={`promo-toggle-${p.code.toLowerCase()}`}
-              disabled={!!busy}
-              onPress={() => call(p.code, `/api/admin/promos/${encodeURIComponent(p.code)}/${p.active ? "off" : "on"}`, `${p.code} · ${p.active ? "turned off" : "turned on"}`)}
-              style={({ pressed }) => [s.btn, p.active ? s.offBtn : s.onBtn, pressed && s.pressed]}
-            >
-              <Text style={p.active ? s.offText : s.onText}>{busy === p.code ? "..." : p.active ? "TURN OFF" : "TURN ON"}</Text>
-            </Pressable>
-          </View>
-        ))
+        promos.map((p) => <PromoCard key={p.code} p={p} busy={busy} onToggle={() => call(p.code, `/api/admin/promos/${encodeURIComponent(p.code)}/${p.active ? "off" : "on"}`, `${p.code} · ${p.active ? "turned off" : "turned on"}`)} onLimit={(v) => saveLimit(p, v)} />)
       )}
     </ScrollView>
+  );
+}
+
+function PromoCard({ p, busy, onToggle, onLimit }: { p: Promo; busy: string | null; onToggle: () => void; onLimit: (v: string) => Promise<boolean> }) {
+  const s = useStyles();
+  const { colors } = useTheme();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const id = p.code.toLowerCase();
+  const usedUp = !!p.max_uses && p.uses >= p.max_uses;
+  const save = async () => {
+    if (await onLimit(value)) setEditing(false);
+  };
+  return (
+    <View style={s.card} testID={`promo-${id}`}>
+      <View style={s.head}>
+        <Text style={[s.name, s.flex1]} numberOfLines={1}>{p.code}</Text>
+        <View style={[s.badge, p.active && !usedUp && s.badgeOn]}>
+          <Text style={[s.badgeText, p.active && !usedUp && s.badgeTextOn]} testID={`promo-status-${id}`}>{!p.active ? "OFF" : usedUp ? "USED UP" : "ACTIVE"}</Text>
+        </View>
+      </View>
+      <Text style={s.uses} testID={`promo-uses-${id}`}>
+        {p.max_uses ? `${p.uses} / ${p.max_uses} SIGN-UPS · ${Math.max(p.max_uses - p.uses, 0)} LEFT` : `${p.uses} ${p.uses === 1 ? "SIGN-UP" : "SIGN-UPS"} · NO LIMIT`}
+      </Text>
+      {p.recent.length > 0 && <Text style={s.meta} numberOfLines={2}>Latest: {p.recent.map((u) => `@${u}`).join(", ")}</Text>}
+      {editing ? (
+        <>
+          <TextInput testID={`promo-limit-input-${id}`} value={value} onChangeText={setValue} placeholder="Blank = no limit" placeholderTextColor={colors.muted} keyboardType="number-pad" returnKeyType="done" onSubmitEditing={save} style={s.input} autoFocus />
+          <View style={s.row}>
+            <Pressable testID={`promo-limit-cancel-${id}`} onPress={() => setEditing(false)} style={({ pressed }) => [s.btn, s.offBtn, s.flex1, pressed && s.pressed]}>
+              <Text style={s.offText}>CANCEL</Text>
+            </Pressable>
+            <Pressable testID={`promo-limit-save-${id}`} disabled={!!busy} onPress={save} style={({ pressed }) => [s.btn, s.onBtn, s.flex1, pressed && s.pressed]}>
+              <Text style={s.onText}>{busy === `limit-${p.code}` ? "..." : "SAVE LIMIT"}</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : (
+        <View style={s.row}>
+          <Pressable
+            testID={`promo-limit-${id}`}
+            onPress={() => {
+              setValue(p.max_uses ? String(p.max_uses) : "");
+              setEditing(true);
+            }}
+            style={({ pressed }) => [s.btn, s.offBtn, s.flex1, pressed && s.pressed]}
+          >
+            <Text style={s.offText}>{p.max_uses ? "CHANGE LIMIT" : "SET LIMIT"}</Text>
+          </Pressable>
+          <Pressable testID={`promo-toggle-${id}`} disabled={!!busy} onPress={onToggle} style={({ pressed }) => [s.btn, s.flex1, p.active ? s.offBtn : s.onBtn, pressed && s.pressed]}>
+            <Text style={p.active ? s.offText : s.onText}>{busy === p.code ? "..." : p.active ? "TURN OFF" : "TURN ON"}</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -147,6 +221,7 @@ const useStyles = makeStyles((c) => ({
   list: { padding: 16, gap: 12 },
   card: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, padding: 12, gap: 6 },
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
+  row: { flexDirection: "row", gap: 8 },
   name: { fontFamily: fonts.display, fontSize: 20, fontWeight: "900", color: c.onSurface },
   meta: { fontFamily: fonts.mono, fontSize: 13, color: c.muted },
   uses: { fontFamily: fonts.mono, fontSize: 14, color: c.brand },
