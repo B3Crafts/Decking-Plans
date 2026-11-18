@@ -94,6 +94,9 @@ export function Segmented<T extends string | number | boolean>({ label, options,
             <Pressable
               key={String(o.value)}
               testID={`${testID}-${String(o.value)}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active, checked: active }}
+              aria-checked={active}
               onPress={() => {
                 if (Platform.OS !== "web") Haptics.selectionAsync();
                 onChange(o.value);

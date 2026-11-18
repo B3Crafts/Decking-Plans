@@ -5,8 +5,9 @@ import { KeyboardAwareScrollView, KeyboardAwareScrollViewRef, KeyboardStickyView
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderMenu } from "@/src/components/HeaderMenu";
+import { defaultLandings, fromLandings, LandingFields, landingError, LandingsForm, toLandings } from "@/src/components/LandingFields";
 import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
-import { deckShape } from "@/src/deck";
+import { deckShape, encodeLandings, NO_LANDINGS, parseLandings } from "@/src/deck";
 import type { JoistSize, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -30,6 +31,7 @@ export default function InputScreen() {
   const [stairSide, setStairSide] = useState<StairSide>("none");
   const [stairPos, setStairPos] = useState<"start" | "center" | "end">("center");
   const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
+  const [landings, setLandings] = useState<LandingsForm>(defaultLandings);
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
   const { guest, status, user, logout, refresh, authFetch, ackNotice } = useSession();
@@ -76,6 +78,7 @@ export default function InputScreen() {
     setStairSide((ep.ss || "none") as StairSide);
     setStairPos(ep.spos === "start" || ep.spos === "end" ? ep.spos : "center");
     if (["36", "48", "60"].includes(ep.sw)) setStairWidth(Number(ep.sw) as 36 | 48 | 60);
+    setLandings(fromLandings(parseLandings(ep.lt, ep.lm, ep.lb)));
     setAttached(ep.at === "1");
     setShape(ep.sh === "l" ? "l" : "rect");
     if (["front-left", "front-right", "side-left", "side-right"].includes(ep.wp)) setWingPos(ep.wp as WingPos);
@@ -130,6 +133,10 @@ export default function InputScreen() {
     if (w < 48 || d < 48) return "Width and depth must be at least 4 ft.";
     if (w > 1200 || d > 1200) return "Max size is 100 ft per side.";
     if (h < 6) return "Height must be at least 6 in.";
+    if (activeStair) {
+      const le = landingError(landings, stairWidth);
+      if (le) return le;
+    }
     return wingError();
   };
   const currentError = validate();
@@ -144,6 +151,7 @@ export default function InputScreen() {
         w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing,
         ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
         sh: isL ? "l" : "rect", wp: wingPos, ww: String(ww), wd: String(wd),
+        ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
         ...(editing ? { bid: editing.id, cn: editing.customer } : {}),
       },
     });
@@ -292,6 +300,7 @@ export default function InputScreen() {
                 }
               />
               <Segmented testID="seg-stair-width" label="Stair width" value={stairWidth} onChange={setStairWidth} options={[{ label: "3'", value: 36 }, { label: "4'", value: 48 }, { label: "5'", value: 60 }]} />
+              <LandingFields value={landings} onChange={setLandings} error={!!error && !!landingError(landings, stairWidth)} />
             </>
           )}
         </Card>

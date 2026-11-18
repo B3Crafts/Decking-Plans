@@ -10,17 +10,17 @@ export type Prim =
   | { t: "text"; x: number; y: number; text: string; size: number; fill: string; rotate?: number };
 export type LegendEntry = { swatch: string; label: string; thin?: boolean };
 
-const stairCorners = (plan: DeckPlan): Pt[] => {
-  const st = plan.stairs!;
-  const o = { x: st.out.x * st.runIn, y: st.out.y * st.runIn };
-  return [st.a, st.b, { x: st.b.x + o.x, y: st.b.y + o.y }, { x: st.a.x + o.x, y: st.a.y + o.y }];
+const flightCorners = (f: NonNullable<DeckPlan["stairs"]>["flights"][number]): Pt[] => {
+  const o = { x: f.out.x * f.runIn, y: f.out.y * f.runIn };
+  return [f.a, f.b, { x: f.b.x + o.x, y: f.b.y + o.y }, { x: f.a.x + o.x, y: f.a.y + o.y }];
 };
+const LANDING_LABEL = { top: "LANDING", mid: "LANDING", bottom: "LANDING" };
 
 export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
   const { totalW: W, totalD: D, outline, edges } = plan.shape;
   const { attached } = plan.input;
   const st = plan.stairs;
-  const sc = st ? stairCorners(plan) : [];
+  const sc = st ? [...st.flights.flatMap(flightCorners), ...st.landings.flatMap((l) => l.corners)] : [];
   const extL = Math.max(0, ...sc.map((p) => -p.x));
   const extR = Math.max(0, ...sc.map((p) => p.x - W));
   const extT = Math.max(0, ...sc.map((p) => -p.y));
@@ -57,14 +57,31 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
 
   // Stairs
   if (st) {
-    poly(sc, c.diagramStairs, c.onDiagram, u * 0.6);
-    for (let i = 1; i < st.treads; i++) {
-      const d = i * TREAD_RUN_IN;
-      line(st.a.x + st.out.x * d, st.a.y + st.out.y * d, st.b.x + st.out.x * d, st.b.y + st.out.y * d, c.onDiagram, u * 0.3);
+    for (const l of st.landings) {
+      poly(l.corners, c.diagramFill, c.onDiagram, u * 0.6);
+      const cx = (l.corners[0].x + l.corners[2].x) / 2;
+      const cy = (l.corners[0].y + l.corners[2].y) / 2;
+      const side = Math.min(l.lenIn, l.depthIn);
+      const sizeText = `${ftIn(l.lenIn)} x ${ftIn(l.depthIn)}`;
+      const fs = Math.max(u * 3, Math.min(u * 4.5, side / (Math.max(LANDING_LABEL[l.kind].length, sizeText.length) * 0.62))); // fit inside the box, never tiny
+      text(cx, cy - fs * 0.15, LANDING_LABEL[l.kind], fs);
+      text(cx, cy + fs * 1.05, sizeText, fs);
+    }
+    for (const f of st.flights) {
+      if (!f.treads) {
+        line(f.a.x, f.a.y, f.b.x, f.b.y, c.onDiagram, u * 0.6); // single step off a landing
+        continue;
+      }
+      const fc = flightCorners(f);
+      poly(fc, c.diagramStairs, c.onDiagram, u * 0.6);
+      for (let i = 1; i < f.treads; i++) {
+        const d = i * TREAD_RUN_IN;
+        line(f.a.x + f.out.x * d, f.a.y + f.out.y * d, f.b.x + f.out.x * d, f.b.y + f.out.y * d, c.onDiagram, u * 0.3);
+      }
+      text((fc[0].x + fc[2].x) / 2, (fc[0].y + fc[2].y) / 2 + u * 1.5, "DN", u * 4);
     }
     st.rail?.lines.forEach(([p1, p2]) => line(p1.x, p1.y, p2.x, p2.y, c.success, u * 0.9, dash));
     st.rail?.posts.forEach(railPost);
-    text((sc[0].x + sc[2].x) / 2, (sc[0].y + sc[2].y) / 2 + u * 1.5, "DN", u * 4);
   }
 
   if (layer === "decking") {
@@ -122,7 +139,8 @@ export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): Leg
   if (plan.rail) out.push({ swatch: c.success, label: `${plan.input.railing === "wood" ? "Wood" : "Aluminum"} railing · ${plan.rail.posts.length} posts` });
   const st = plan.stairs;
   if (st) out.push({ swatch: c.diagramStairs, label: `Stairs ${st.label.toLowerCase()} · ${ftIn(st.widthIn)} wide · ${st.risers} risers` });
-  if (st?.rail) out.push({ swatch: c.success, label: `Stair rail · ${st.rail.posts.length} posts` });
+  if (st?.landings.length) out.push({ swatch: c.diagramFill, label: `${st.landings.length} framed landing${st.landings.length > 1 ? "s" : ""}` });
+  if (st?.rail) out.push({ swatch: c.success, label: `Stair & landing rail · ${st.rail.posts.length} posts` });
   return out;
 }
 

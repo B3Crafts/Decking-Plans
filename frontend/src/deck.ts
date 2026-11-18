@@ -29,7 +29,31 @@ export type DeckInput = ShapeInput & {
   stairSide: StairSide;
   stairPos: "start" | "center" | "end"; // horizontal edges: left→right; vertical edges: back(house)→front
   stairWidth: 36 | 48 | 60;
+  landings: StairLandings;
 };
+
+export type Turn = "straight" | "left" | "right";
+export type LandingIn = { lenIn: number; depthIn: number }; // len = across the stairs, depth = walking direction
+export type StairLandings = { top: LandingIn | null; mid: (LandingIn & { turn: Turn }) | null; bottom: LandingIn | null };
+export const NO_LANDINGS: StairLandings = { top: null, mid: null, bottom: null };
+
+// URL/saved-build encoding: "len,depth" (inches); middle adds ",turn". Empty = no landing.
+const parseLanding = (v?: string): LandingIn | null => {
+  const [l, d] = (v ?? "").split(",").map(Number);
+  return l > 0 && d > 0 ? { lenIn: l, depthIn: d } : null;
+};
+export function parseLandings(lt?: string, lm?: string, lb?: string): StairLandings {
+  const mid = parseLanding(lm);
+  const turn = (lm ?? "").split(",")[2];
+  return { top: parseLanding(lt), mid: mid ? { ...mid, turn: turn === "left" || turn === "right" ? turn : "straight" } : null, bottom: parseLanding(lb) };
+}
+export function encodeLandings(l: StairLandings) {
+  return {
+    lt: l.top ? `${l.top.lenIn},${l.top.depthIn}` : "",
+    lm: l.mid ? `${l.mid.lenIn},${l.mid.depthIn},${l.mid.turn}` : "",
+    lb: l.bottom ? `${l.bottom.lenIn},${l.bottom.depthIn}` : "",
+  };
+}
 
 export type Section = Rect & { name: "main" | "wing"; support: "ledger" | "hung" | "free" };
 export type Edge = { key: string; label: string; a: Pt; b: Pt; out: Pt; house: boolean; len: number; vertical: boolean };
@@ -167,20 +191,25 @@ export type MaterialItem = { key: string; name: string; spec: string; qty: numbe
 export type MaterialGroup = { title: string; items: MaterialItem[] };
 export type RowLine = { y: number; x0: number; x1: number };
 
+export type Flight = { a: Pt; b: Pt; out: Pt; risers: number; treads: number; runIn: number; riseIn: number };
+export type Landing = { kind: "top" | "mid" | "bottom"; corners: Pt[]; lenIn: number; depthIn: number; heightIn: number; turn?: Turn };
+
 export type StairPlan = {
   side: string; // edge key
   label: string;
-  a: Pt; // opening start on deck edge
-  b: Pt; // opening end on deck edge
-  out: Pt; // outward unit vector
+  a: Pt; // railing gap start on deck edge (stair or top landing)
+  b: Pt; // railing gap end on deck edge
+  out: Pt; // outward unit vector from the deck
   vertical: boolean;
   widthIn: number;
-  risers: number;
+  risers: number; // total
   riserIn: number;
-  treads: number;
-  runIn: number;
-  stringers: number;
-  rail: { lines: [Pt, Pt][]; posts: Pt[] } | null; // stair handrails (plan view)
+  treads: number; // total
+  stringers: number; // per flight
+  flights: Flight[];
+  landings: Landing[];
+  midSkipped: boolean;
+  rail: { lines: [Pt, Pt][]; posts: Pt[] } | null; // stair handrails + landing guards (plan view)
 };
 
 export type FramePlan = { s: Section; spanCount: number; span: number; joistXs: number[]; beamYs: number[]; posts: Pt[]; postBayIn: number };
@@ -219,18 +248,150 @@ function frameSection(s: Section, spacing: number, maxSpanIn: number): FramePlan
   return { s, spanCount, span, joistXs, beamYs, posts, postBayIn: s.w / bays };
 }
 
+const add = (p: Pt, v: Pt, k = 1): Pt => ({ x: p.x + v.x * k, y: p.y + v.y * k });
+const rightOf = (d: Pt): Pt => ({ x: -d.y, y: d.x }); // walker's right when facing d (screen y points down)
+// Rectangle whose near side is centred on c (across vector e), extending `depth` along d.
+const rectAt = (c: Pt, e: Pt, d: Pt, len: number, depth: number): Pt[] => {
+  const p0 = add(c, e, -len / 2);
+  const p1 = add(c, e, len / 2);
+  return [p0, p1, add(p1, d, depth), add(p0, d, depth)];
+};
+
+// Stairs as flights joined by optional top (deck height), middle (split rise, may turn) and bottom (grade) landings.
 function stairLayout(input: DeckInput, edges: Edge[]): StairPlan | null {
   const edge = edges.find((e) => e.key === input.stairSide && !e.house);
-  const risers = Math.ceil(input.heightIn / MAX_RISER_IN);
-  if (!edge || risers < 2) return null;
+  const H = input.heightIn;
+  const R = Math.ceil(H / MAX_RISER_IN);
+  if (!edge || R < 2) return null;
+  const L = input.landings;
   const sw = Math.min(input.stairWidth, edge.len);
   const off = input.stairPos === "start" ? 0 : input.stairPos === "center" ? (edge.len - sw) / 2 : edge.len - sw;
-  const start = edge.vertical ? Math.min(edge.a.y, edge.b.y) : Math.min(edge.a.x, edge.b.x);
-  const a = edge.vertical ? { x: edge.a.x, y: start + off } : { x: start + off, y: edge.a.y };
-  const b = edge.vertical ? { x: edge.a.x, y: start + off + sw } : { x: start + off + sw, y: edge.a.y };
-  const treads = risers - 1;
+  const lo = edge.vertical ? Math.min(edge.a.y, edge.b.y) : Math.min(edge.a.x, edge.b.x);
+  const at = (t: number): Pt => (edge.vertical ? { x: edge.a.x, y: t } : { x: t, y: edge.a.y });
+  const along: Pt = edge.vertical ? { x: 0, y: 1 } : { x: 1, y: 0 };
+  const d = edge.out;
+  const cAlong = lo + off + sw / 2;
+  const landings: Landing[] = [];
+  const flights: Flight[] = [];
+  let gap: [number, number] = [cAlong - sw / 2, cAlong + sw / 2];
+  let cursor = at(cAlong);
+  let dir = d;
+  let across = along;
+
+  if (L.top) {
+    const tl = Math.min(Math.max(L.top.lenIn, sw), edge.len);
+    const lc = Math.min(Math.max(cAlong, lo + tl / 2), lo + edge.len - tl / 2);
+    gap = [lc - tl / 2, lc + tl / 2];
+    landings.push({ kind: "top", corners: rectAt(at(lc), along, d, tl, L.top.depthIn), lenIn: tl, depthIn: L.top.depthIn, heightIn: H });
+    cursor = add(cursor, d, L.top.depthIn);
+  }
+
+  const riserIn = H / R;
+  const useMid = !!L.mid && R >= 3;
+  const counts = useMid ? [Math.ceil(R / 2), R - Math.ceil(R / 2)] : [R];
+  let level = H;
+  counts.forEach((n, i) => {
+    const treads = n - 1;
+    const run = treads * TREAD_RUN_IN;
+    flights.push({ a: add(cursor, across, -sw / 2), b: add(cursor, across, sw / 2), out: dir, risers: n, treads, runIn: run, riseIn: n * riserIn });
+    level -= n * riserIn;
+    const end = add(cursor, dir, run);
+    cursor = end;
+    if (i > 0 || !useMid) return;
+    const m = L.mid!;
+    const ml = Math.max(m.lenIn, sw);
+    if (m.turn === "straight") {
+      landings.push({ kind: "mid", corners: rectAt(end, across, dir, ml, m.depthIn), lenIn: ml, depthIn: m.depthIn, heightIn: level, turn: m.turn });
+      cursor = add(end, dir, m.depthIn);
+      return;
+    }
+    const md = Math.max(m.depthIn, sw);
+    const r = rightOf(dir);
+    const t = m.turn === "right" ? r : { x: -r.x, y: -r.y };
+    const p0 = add(end, t, -sw / 2); // flush with the flight on the side away from the turn
+    const p1 = add(p0, t, ml);
+    landings.push({ kind: "mid", corners: [p0, p1, add(p1, dir, md), add(p0, dir, md)], lenIn: ml, depthIn: md, heightIn: level, turn: m.turn });
+    cursor = add(p1, dir, md - sw / 2);
+    across = dir;
+    dir = t;
+  });
+
+  if (L.bottom) {
+    const bl = Math.max(L.bottom.lenIn, sw);
+    landings.push({ kind: "bottom", corners: rectAt(cursor, across, dir, bl, L.bottom.depthIn), lenIn: bl, depthIn: L.bottom.depthIn, heightIn: 0 });
+  }
+
   const stringers = Math.floor(sw / (input.boardType === "composite" ? 12 : 16)) + 1;
-  return { side: edge.key, label: edge.label, a, b, out: edge.out, vertical: edge.vertical, widthIn: sw, risers, riserIn: input.heightIn / risers, treads, runIn: treads * TREAD_RUN_IN, stringers, rail: null };
+  return {
+    side: edge.key,
+    label: edge.label,
+    a: at(gap[0]),
+    b: at(gap[1]),
+    out: d,
+    vertical: edge.vertical,
+    widthIn: sw,
+    risers: R,
+    riserIn,
+    treads: sum(flights.map((f) => f.treads)),
+    stringers,
+    flights,
+    landings,
+    midSkipped: !!L.mid && !useMid,
+    rail: null,
+  };
+}
+
+// Sides of a landing rectangle minus the openings (deck contact, flight connections).
+function landingGuardRuns(corners: Pt[], openings: [Pt, Pt][]): [Pt, Pt][] {
+  const runs: [Pt, Pt][] = [];
+  for (let i = 0; i < 4; i++) {
+    const A = corners[i];
+    const B = corners[(i + 1) % 4];
+    const len = Math.hypot(B.x - A.x, B.y - A.y);
+    const u = { x: (B.x - A.x) / len, y: (B.y - A.y) / len };
+    const n = rightOf(u);
+    const offAxis = (p: Pt) => Math.abs((p.x - A.x) * n.x + (p.y - A.y) * n.y);
+    const tOf = (p: Pt) => (p.x - A.x) * u.x + (p.y - A.y) * u.y;
+    let ranges: Iv[] = [[0, len]];
+    for (const [p, q] of openings) {
+      if (offAxis(p) > 0.5 || offAxis(q) > 0.5) continue;
+      const s0 = Math.min(tOf(p), tOf(q));
+      const s1 = Math.max(tOf(p), tOf(q));
+      ranges = ranges.flatMap(([r0, r1]) => ([[r0, Math.min(r1, s0)], [Math.max(r0, s1), r1]] as Iv[]).filter(([x, y]) => y - x > 1));
+    }
+    ranges.forEach(([r0, r1]) => runs.push([add(A, u, r0), add(A, u, r1)]));
+  }
+  return runs;
+}
+
+const LANDING_NAMES = { top: "Top landing", mid: "Middle landing", bottom: "Bottom landing" };
+
+// Each landing is a small framed platform: joists, rim, posts, footings, decking, hangers.
+function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
+  const k = `landing-${l.kind}`;
+  const nm = LANDING_NAMES[l.kind];
+  const joists = Math.floor(l.lenIn / input.joistSpacing) + 1;
+  const posts = l.lenIn > MAX_POST_SPACING_IN ? 6 : 4;
+  const postSize = l.heightIn > 96 ? "6x6" : "4x4";
+  const postFt = lumberLen(Math.max(l.heightIn, 12) / 12 + 2);
+  const comp = input.boardType === "composite";
+  const rows = Math.ceil(l.depthIn / (BOARD_FACE_IN + GAP));
+  const boardFt = comp ? compositeLen(l.lenIn / 12) : BOARD_LENGTH_FT;
+  // Short rows are cut from one stock board; long rows need several boards each.
+  const perBoard = Math.floor((boardFt * 12) / l.lenIn);
+  const boards = perBoard >= 1 ? Math.ceil(rows / perBoard) : rows * Math.ceil(l.lenIn / (boardFt * 12));
+  const footing: MaterialItem =
+    input.footing === "diamond"
+      ? { key: `${k}-piers`, name: `${nm} Diamond Piers`, spec: "DP-50 precast pier + 4 pins", qty: posts, unit: "pcs" }
+      : { key: `${k}-concrete`, name: `${nm} footing concrete`, spec: `${posts} x 12" dia x 36" footings, 80 lb bag`, qty: Math.ceil((Math.PI * 0.25 * 3 * posts) / 0.6), unit: "bag" };
+  return [
+    { key: `${k}-joists`, name: `${nm} joists`, spec: `${input.joistSize} x ${lumberLen(l.depthIn / 12)}' @ ${input.joistSpacing}" OC · ${ftIn(l.lenIn)} x ${ftIn(l.depthIn)}`, qty: joists, unit: "pcs" },
+    { key: `${k}-rim`, name: `${nm} rim joists`, spec: `${input.joistSize} x ${STOCK_RIM_FT}'`, qty: Math.ceil((2 * (l.lenIn + l.depthIn)) / (STOCK_RIM_FT * 12)), unit: "pcs" },
+    { key: `${k}-posts`, name: `${nm} posts (PT)`, spec: `${postSize} x ${postFt}'`, qty: posts, unit: "pcs" },
+    footing,
+    { key: `${k}-decking`, name: `${nm} decking`, spec: `${comp ? "Composite" : "5/4x6 wood"} x ${boardFt}' (${rows} rows, +10%)`, qty: Math.ceil(boards * 1.1), unit: "pcs" },
+    { key: `${k}-hangers`, name: `${nm} joist hangers`, spec: `${input.joistSize} face-mount`, qty: joists * 2, unit: "pcs" },
+  ];
 }
 
 // Railing on every exposed (non-house) edge, with a gap at the stair opening.
@@ -400,52 +561,111 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   const stairs = stairLayout(input, edges);
   if (input.stairSide !== "none" && Math.ceil(heightIn / MAX_RISER_IN) < 2) warnings.push("Deck is low enough for a single step: no stair stringers needed.");
   const stairItems: MaterialItem[] = [];
+  const landingGroup: MaterialItem[] = [];
   if (stairs) {
-    const { widthIn: sw, treads, risers, runIn, stringers } = stairs;
-    const stringerFt = lumberLen(Math.hypot(heightIn, runIn + TREAD_RUN_IN) / 12 + 1);
+    const { widthIn: sw, treads, risers, stringers, flights, landings } = stairs;
     const perStock = Math.max(1, Math.floor(192 / sw)); // 16' stock
     const treadScrews = treads * 2 * stringers * 2;
-    const padBags = Math.ceil(((sw + 12) * 36 * 4) / 1728 / 0.6);
     const comp = boardType === "composite";
+    const multi = flights.filter((f) => f.treads).length > 1;
+    flights.forEach((f, i) => {
+      if (!f.treads) return; // a single step off a landing needs no stringers
+      const stringerFt = lumberLen(Math.hypot(f.riseIn, f.runIn + TREAD_RUN_IN) / 12 + 1);
+      stairItems.push({ key: `stringers${multi ? `-${i + 1}` : ""}`, name: `Stair stringers${multi ? ` · flight ${i + 1}` : ""}`, spec: `2x12 x ${stringerFt}' (${f.risers} risers @ ${stairs.riserIn.toFixed(2)}")`, qty: stringers, unit: "pcs" });
+    });
     stairItems.push(
-      { key: "stringers", name: "Stair stringers", spec: `2x12 x ${stringerFt}' (${risers} risers @ ${stairs.riserIn.toFixed(2)}")`, qty: stringers, unit: "pcs" },
       { key: "treads", name: "Tread boards", spec: `${comp ? "Composite square-edge" : "5/4x6 wood"} x 16' (2 per tread, ${treads} treads)`, qty: Math.ceil((treads * 2) / perStock), unit: "pcs" },
       { key: "risers", name: "Riser boards", spec: comp ? "Composite fascia x 16'" : "1x8 x 16'", qty: Math.ceil(risers / perStock), unit: "pcs" },
-      { key: "stringer-hangers", name: "Stringer connectors", spec: "Galv. stair stringer hanger", qty: stringers, unit: "pcs" },
+      { key: "stringer-hangers", name: "Stringer connectors", spec: "Galv. stair stringer hanger", qty: stringers * flights.filter((f) => f.treads).length, unit: "pcs" },
       { key: "tread-screws", name: "Tread screws", spec: `${comp ? "Composite" : "Exterior"} 2-1/2" (${treadScrews} ct)`, qty: Math.ceil(treadScrews / 350), unit: "box" },
-      { key: "landing-pad", name: "Landing pad concrete", spec: `${ftIn(sw + 12)} x 3' x 4" pad, 80 lb bag`, qty: padBags, unit: "bag" },
     );
-    if (heightIn > 147) warnings.push("Total rise over 12' 3\": an intermediate stair landing is required.");
+    if (!landings.some((l) => l.kind === "bottom")) {
+      stairItems.push({ key: "landing-pad", name: "Landing pad concrete", spec: `${ftIn(sw + 12)} x 3' x 4" pad, 80 lb bag`, qty: Math.ceil(((sw + 12) * 36 * 4) / 1728 / 0.6), unit: "bag" });
+    }
+    landings.forEach((l) => landingGroup.push(...landingItems(l, input)));
+    if (attached && [...flights.flatMap((f) => [f.a, f.b, add(f.a, f.out, f.runIn), add(f.b, f.out, f.runIn)]), ...landings.flatMap((l) => l.corners)].some((pt) => pt.y < -0.5)) {
+      warnings.push("Stairs run into the house wall: turn the middle landing the other way or move the stairs.");
+    }
+    if (stairs.midSkipped) warnings.push("Middle landing needs at least 3 risers of stairs: it was left out.");
+    if (heightIn > 147 && !landings.some((l) => l.kind === "mid")) warnings.push("Total rise over 12' 3\": an intermediate stair landing is required.");
     if (risers >= 4 && input.railing === "none") warnings.push("Stairs with 4+ risers require a handrail. Select a railing option.");
-    if (risers >= 4 && input.railing !== "none") {
-      const slopeIn = Math.hypot(heightIn, runIn);
-      const maxBay = input.railing === "aluminum" ? 90 : RAIL_POST_MAX_IN;
-      const sideBays = Math.max(1, Math.ceil(slopeIn / maxBay));
-      const houseTopPost = attached && stairs.vertical && Math.min(stairs.a.y, stairs.b.y) < 1 ? 1 : 0;
-      const extraPosts = sideBays * 2 + houseTopPost; // bottom + intermediate posts per side (+ top post at house wall)
+    if (landings.some((l) => l.kind !== "bottom" && l.heightIn > 30) && input.railing === "none") warnings.push("Landings over 30\" high need guardrails. Select a railing option.");
+    if (input.railing !== "none") {
+      const alu = input.railing === "aluminum";
+      const maxBay = alu ? 90 : RAIL_POST_MAX_IN;
       const lines: [Pt, Pt][] = [];
-      const railPts: Pt[] = [];
-      for (const e of [stairs.a, stairs.b]) {
-        const end = { x: e.x + stairs.out.x * runIn, y: e.y + stairs.out.y * runIn };
-        lines.push([e, end]);
-        const atHouse = houseTopPost && e.y < 1;
-        for (let k = atHouse ? 0 : 1; k <= sideBays; k++) railPts.push({ x: e.x + (end.x - e.x) * (k / sideBays), y: e.y + (end.y - e.y) * (k / sideBays) });
+      const posts = new Map<string, Pt>();
+      const addPost = (p: Pt) => posts.set(`${Math.round(p.x)},${Math.round(p.y)}`, p);
+      let stairPieces = 0;
+      let balusters = 0;
+      const secs: Record<number, number> = {};
+      const houseTop = attached && stairs.vertical && !landings.some((l) => l.kind === "top") && Math.min(stairs.a.y, stairs.b.y) < 1;
+      // Handrails along each flight (4+ risers in total)
+      if (risers >= 4) {
+        flights.forEach((f, fi) => {
+          if (!f.treads) return;
+          const slopeIn = Math.hypot(f.riseIn, f.runIn);
+          const sideBays = Math.max(1, Math.ceil(slopeIn / maxBay));
+          for (const e of [f.a, f.b]) {
+            const end = add(e, f.out, f.runIn);
+            lines.push([e, end]);
+            const first = fi === 0 && houseTop && e.y < 1 ? 0 : 1;
+            for (let k = first; k <= sideBays; k++) addPost({ x: e.x + (end.x - e.x) * (k / sideBays), y: e.y + (end.y - e.y) * (k / sideBays) });
+          }
+          stairPieces += 2 * Math.ceil(slopeIn / 192);
+          balusters += 2 * Math.ceil(f.runIn / 5);
+          const sec = ALU_SECTIONS_IN.find((s2) => s2 >= slopeIn / sideBays) ?? 90;
+          secs[sec] = (secs[sec] ?? 0) + sideBays * 2;
+        });
       }
-      stairs.rail = { lines, posts: railPts };
-      if (input.railing === "wood") {
-        const pieces = 2 * Math.ceil(slopeIn / 192);
-        stairItems.push(
-          { key: "stair-rail-posts", name: "Stair rail posts", spec: "4x4 x 8' (PT)", qty: extraPosts, unit: "pcs" },
-          { key: "stair-rail-cap", name: "Stair cap rail", spec: "2x6 x 16'", qty: pieces, unit: "pcs" },
-          { key: "stair-rail-rails", name: "Stair top & bottom rails", spec: "2x4 x 16'", qty: pieces * 2, unit: "pcs" },
-          { key: "stair-balusters", name: "Stair balusters", spec: '2x2 x 42"', qty: 2 * Math.ceil(runIn / 5), unit: "pcs" },
-        );
-      } else {
-        const sec = ALU_SECTIONS_IN.find((s2) => s2 >= slopeIn / sideBays) ?? 90;
-        stairItems.push(
-          { key: "stair-rail-sections", name: "Aluminum stair sections", spec: `36" x ${ftIn(sec)} stair rail`, qty: sideBays * 2, unit: "pcs" },
-          { key: "stair-rail-posts", name: "Aluminum stair posts", spec: '2-1/2" x 42" w/ base plate', qty: extraPosts, unit: "pcs" },
-        );
+      // Guards around raised landings (top / middle over 30")
+      let guardLen = 0;
+      let guardPieces = 0;
+      let guardBays = 0;
+      const guardSecs: Record<number, number> = {};
+      const fi = (k: number) => flights[Math.min(k, flights.length - 1)];
+      for (const l of landings.filter((x) => x.kind !== "bottom" && x.heightIn > 30)) {
+        const openings: [Pt, Pt][] =
+          l.kind === "top"
+            ? [[l.corners[0], l.corners[1]], [fi(0).a, fi(0).b]]
+            : [[add(fi(0).a, fi(0).out, fi(0).runIn), add(fi(0).b, fi(0).out, fi(0).runIn)], [fi(1).a, fi(1).b]];
+        for (const [p, q] of landingGuardRuns(l.corners, openings)) {
+          const len = Math.hypot(q.x - p.x, q.y - p.y);
+          const bays = Math.max(1, Math.ceil(len / maxBay));
+          lines.push([p, q]);
+          for (let k = 0; k <= bays; k++) addPost({ x: p.x + ((q.x - p.x) * k) / bays, y: p.y + ((q.y - p.y) * k) / bays });
+          guardLen += len;
+          guardPieces += pieces16(len);
+          guardBays += bays;
+          const sec = ALU_SECTIONS_IN.find((s2) => s2 >= len / bays) ?? 90;
+          guardSecs[sec] = (guardSecs[sec] ?? 0) + bays;
+        }
+      }
+      if (lines.length) {
+        stairs.rail = { lines, posts: [...posts.values()] };
+        const postCt = posts.size;
+        if (!alu) {
+          stairItems.push({ key: "stair-rail-posts", name: "Stair rail posts", spec: "4x4 x 8' (PT)", qty: postCt, unit: "pcs" });
+          if (stairPieces) {
+            stairItems.push(
+              { key: "stair-rail-cap", name: "Stair cap rail", spec: "2x6 x 16'", qty: stairPieces, unit: "pcs" },
+              { key: "stair-rail-rails", name: "Stair top & bottom rails", spec: "2x4 x 16'", qty: stairPieces * 2, unit: "pcs" },
+              { key: "stair-balusters", name: "Stair balusters", spec: '2x2 x 42"', qty: balusters, unit: "pcs" },
+            );
+          }
+          if (guardPieces) {
+            stairItems.push(
+              { key: "landing-rail-cap", name: "Landing guard cap rail", spec: `2x6 x 16' (${ftIn(guardLen)} run)`, qty: guardPieces, unit: "pcs" },
+              { key: "landing-rail-rails", name: "Landing guard top & bottom rails", spec: "2x4 x 16'", qty: guardPieces * 2, unit: "pcs" },
+              { key: "landing-balusters", name: "Landing guard balusters", spec: '2x2 x 36" (4" max gap)', qty: Math.ceil(guardLen / 5), unit: "pcs" },
+            );
+          }
+        } else {
+          Object.entries(secs).forEach(([sec, n]) => stairItems.push({ key: `stair-rail-sections-${sec}`, name: "Aluminum stair sections", spec: `36" x ${ftIn(Number(sec))} stair rail`, qty: n, unit: "pcs" }));
+          Object.entries(guardSecs).forEach(([sec, n]) => stairItems.push({ key: `landing-rail-sections-${sec}`, name: "Aluminum landing guard sections", spec: `36" x ${ftIn(Number(sec))} pre-assembled`, qty: n, unit: "pcs" }));
+          stairItems.push({ key: "stair-rail-posts", name: "Aluminum stair posts", spec: '2-1/2" x 42" w/ base plate', qty: postCt, unit: "pcs" });
+          if (guardBays) stairItems.push({ key: "landing-rail-lags", name: "Landing post lag screws", spec: '3/8" x 5" SS', qty: postCt * 4, unit: "pcs" });
+        }
       }
     }
   }
@@ -507,6 +727,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     { title: "DECKING", items: deckingItems },
     ...(railItems.length ? [{ title: "RAILING", items: railItems }] : []),
     ...(stairItems.length ? [{ title: "STAIRS", items: stairItems }] : []),
+    ...(landingGroup.length ? [{ title: "LANDINGS", items: landingGroup }] : []),
     {
       title: "HARDWARE",
       items: [

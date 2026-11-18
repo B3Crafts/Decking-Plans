@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only retest of the iteration 19 fixes at 390x844, as an approved TEST_ Leader (test_land20, deleted afterwards). All 4 fixes pass. FIX 1: a 4'x4' wood top landing now orders 4 pcs, spec \"5/4x6 wood x 16' (9 rows, +10%)\" (was 10 pcs). A 4'x4' composite landing orders 4 pcs of 12' stock. A 6'x4' wood landing orders 6 pcs. FIX 2: on an attached 16x12 deck at 9 ft, left stairs with Turn right show 'Stairs run into the house wall: turn the middle landing the other way or move the stairs.' Right stairs with Turn left show it too. The warning is absent for left stairs with Turn left, right stairs with Turn right, front stairs with Turn right, and a freestanding deck with left stairs and Turn right. FIX 3: every landing label says 'LANDING' plus its size and fits inside its box. On a 16x12 deck the labels are drawn about 12px tall, slightly larger than HOUSE and DN, and are readable. FIX 4: at 1'6\" with a middle landing the item is 'Stair stringers' with key material-stringers and no flight suffix. At 9 ft the suffixes '· flight 1' and '· flight 2' are still there. The landing chips (role=checkbox) and the Segmented options (seg-stair-side, seg-landing-mid-turn) now set aria-checked true/false and update on tap. Regression passes: landing toggles appear only after a stair side is picked; all 3 validation messages are correct; saving shows the toast; the saved card says '+ 3 landings'; EDIT restores all 3 toggles, Turn right and all six sizes (including 4'6\"); generating again works; Export PDF gives no error or console errors. One minor issue: on large decks the landing labels shrink below what can be read.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Blueprint diagram (large decks)", "issues": ["Landing labels are scaled to fit the landing box, so they shrink with the deck. On a 40'x20' deck, a 4'x3' top landing and a 4'6\"x4' bottom landing draw 'LANDING' and the size at about 5px tall on a 390px screen (fs about 8 viewBox units, while HOUSE and DN are 19). They cannot be read there. Consider a minimum on-screen size, an abbreviation such as 'LDG', or a label placed outside the box with a leader line. Reference: /app/frontend/src/diagram.ts:66"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_landing_user.sh", "/app/test_reports/iteration_20.json"],
+  "action_items": [
+    "Optional (LOW): give landing labels a minimum readable size on large decks, or move them outside the box (diagram.ts:66)."
+  ],
+  "critical_code_review_comments": [
+    "The house-wall check (deck.ts:586) only tests y < 0. That covers the house line at y=0, but it would not catch a turned flight that runs back into the deck outline or the wing of an L-shape. This was not reproduced in normal configurations.",
+    "deck.ts is still 783 lines, over the 700-line guideline. The stair/landing logic could move to src/stairs.ts.",
+    "Still open from earlier: the planner-generated URL carries ww=96&wd=96 for rectangle decks. Harmless."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of the requested fix checks and regression flows pass; 1 low-priority legibility point on large decks"},
+  "seed_data_creation": "Created TEST_ leader test_land20 (seed_landing_user.sh) and build 63ada446463d422bb5a5483df07fe0c9 'TEST_Landing20'. Deleted the build through the UI and the user through DELETE /api/admin/users/test_land20 (login now returns 401). Admin account untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Results URL pattern: /results?w=192&d=144&h=108&sp=16&js=2x10&bt=wood&rl=wood&ft=concrete&spos=center&sw=48&at=1&sh=rect&wp=front-left&ww=0&wd=0&ss=left&lm=48,48,right (lt/lm/lb = len,depth[,turn] in inches). In the save sheet a normal Playwright click on save-build-confirm-button can fail with 'outside of viewport' while the sheet animates in. Wait about 1.5s and use dispatch_event('click'). Use ':visible' for menu-button.",
+  "rca_of_issue": "No new bugs. The fixes are in deck.ts:381-382 (perBoard stock cutting), deck.ts:586-588 (house-line check on attached decks), diagram.ts:66 (label fit-to-box) and deck.ts:570-574 (multi = more than one flight with treads), plus aria-checked in LandingFields.tsx:67 and ui.tsx:99."
+}
