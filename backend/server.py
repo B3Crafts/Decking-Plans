@@ -131,7 +131,7 @@ async def promo_ok(code: str) -> bool:
     c = code.strip()
     if not c:
         return False
-    d = await db.promo_codes.find_one({"code_lc": c.lower(), "active": True}, {"_id": 0})
+    d = await db.promo_codes.find_one({"code_lc": c.lower(), "active": True, "deleted": {"$ne": True}}, {"_id": 0})
     if not d:
         raise HTTPException(status_code=400, detail="That promo code isn't valid")
     if d.get("max_uses") and await db.users.count_documents(promo_users_q(d["code"])) >= d["max_uses"]:
@@ -502,7 +502,7 @@ async def promo_out(d: dict) -> PromoOut:
 
 @api_router.put("/admin/promos/{code}", response_model=PromoOut)
 async def set_promo_limit(code: str, body: PromoLimitIn, _: PublicUser = Depends(admin_user)):
-    d = await db.promo_codes.find_one_and_update({"code_lc": code.strip().lower()}, {"$set": {"max_uses": body.max_uses}}, projection={"_id": 0}, return_document=True)
+    d = await db.promo_codes.find_one_and_update({"code_lc": code.strip().lower(), "deleted": {"$ne": True}}, {"$set": {"max_uses": body.max_uses}}, projection={"_id": 0}, return_document=True)
     if not d:
         raise HTTPException(status_code=404, detail="Promo code not found")
     return await promo_out(d)
@@ -510,7 +510,7 @@ async def set_promo_limit(code: str, body: PromoLimitIn, _: PublicUser = Depends
 
 @api_router.get("/admin/promos", response_model=List[PromoOut])
 async def list_promos(_: PublicUser = Depends(admin_user)):
-    docs = await db.promo_codes.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    docs = await db.promo_codes.find({"deleted": {"$ne": True}}, {"_id": 0}).sort("created_at", -1).to_list(500)
     return [await promo_out(d) for d in docs]
 
 
@@ -521,15 +521,30 @@ async def create_promo(body: PromoIn, _: PublicUser = Depends(admin_user)):
     try:
         await db.promo_codes.insert_one(dict(doc))
     except DuplicateKeyError:
-        raise HTTPException(status_code=409, detail="That promo code already exists")
+        # A removed code with the same name can be brought back.
+        res = await db.promo_codes.update_one({"code_lc": doc["code_lc"], "deleted": True}, {"$set": doc, "$unset": {"deleted": "", "deleted_at": ""}})
+        if res.matched_count == 0:
+            raise HTTPException(status_code=409, detail="That promo code already exists")
     return await promo_out(doc)
+
+
+@api_router.delete("/admin/promos/{code}")
+async def delete_promo(code: str, _: PublicUser = Depends(admin_user)):
+    # Soft delete: hidden and unusable; the record stays so the .env seed doesn't bring it back.
+    res = await db.promo_codes.update_one(
+        {"code_lc": code.strip().lower(), "deleted": {"$ne": True}},
+        {"$set": {"deleted": True, "active": False, "deleted_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Promo code not found")
+    return {"code": code, "deleted": True}
 
 
 @api_router.post("/admin/promos/{code}/{state}", response_model=PromoOut)
 async def set_promo(code: str, state: str, _: PublicUser = Depends(admin_user)):
     if state not in ("on", "off"):
         raise HTTPException(status_code=404, detail="Unknown action")
-    d = await db.promo_codes.find_one_and_update({"code_lc": code.strip().lower()}, {"$set": {"active": state == "on"}}, projection={"_id": 0}, return_document=True)
+    d = await db.promo_codes.find_one_and_update({"code_lc": code.strip().lower(), "deleted": {"$ne": True}}, {"$set": {"active": state == "on"}}, projection={"_id": 0}, return_document=True)
     if not d:
         raise HTTPException(status_code=404, detail="Promo code not found")
     return await promo_out(d)

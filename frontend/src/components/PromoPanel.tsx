@@ -60,6 +60,7 @@ export function PromoPanel() {
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "ACTION FAILED. TRY AGAIN.");
+      await load(); // e.g. code changed in another session
       return false;
     } finally {
       setBusy(null);
@@ -155,16 +156,26 @@ export function PromoPanel() {
       ) : promos.length === 0 ? (
         <Text style={s.meta} testID="promo-empty">No promo codes yet.</Text>
       ) : (
-        promos.map((p) => <PromoCard key={p.code} p={p} busy={busy} onToggle={() => call(p.code, `/api/admin/promos/${encodeURIComponent(p.code)}/${p.active ? "off" : "on"}`, `${p.code} · ${p.active ? "turned off" : "turned on"}`)} onLimit={(v) => saveLimit(p, v)} />)
+        promos.map((p) => (
+          <PromoCard
+            key={p.code}
+            p={p}
+            busy={busy}
+            onToggle={() => call(p.code, `/api/admin/promos/${encodeURIComponent(p.code)}/${p.active ? "off" : "on"}`, `${p.code} · ${p.active ? "turned off" : "turned on"}`)}
+            onLimit={(v) => saveLimit(p, v)}
+            onDelete={() => call(`del-${p.code}`, `/api/admin/promos/${encodeURIComponent(p.code)}`, `${p.code} · removed`, undefined, "DELETE")}
+          />
+        ))
       )}
     </ScrollView>
   );
 }
 
-function PromoCard({ p, busy, onToggle, onLimit }: { p: Promo; busy: string | null; onToggle: () => void; onLimit: (v: string) => Promise<boolean> }) {
+function PromoCard({ p, busy, onToggle, onLimit, onDelete }: { p: Promo; busy: string | null; onToggle: () => void; onLimit: (v: string) => Promise<boolean>; onDelete: () => void }) {
   const s = useStyles();
   const { colors } = useTheme();
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [value, setValue] = useState("");
   const id = p.code.toLowerCase();
   const usedUp = !!p.max_uses && p.uses >= p.max_uses;
@@ -212,6 +223,24 @@ function PromoCard({ p, busy, onToggle, onLimit }: { p: Promo; busy: string | nu
           </Pressable>
         </View>
       )}
+      {!editing &&
+        (confirming ? (
+          <>
+            <Text style={s.meta} testID={`promo-delete-warning-${id}`}>Remove {p.code}? It stops working right away. Accounts that already used it keep their access.</Text>
+            <View style={s.row}>
+              <Pressable testID={`promo-delete-cancel-${id}`} onPress={() => setConfirming(false)} style={({ pressed }) => [s.btn, s.offBtn, s.flex1, pressed && s.pressed]}>
+                <Text style={s.offText}>KEEP</Text>
+              </Pressable>
+              <Pressable testID={`promo-delete-confirm-${id}`} disabled={!!busy} onPress={onDelete} style={({ pressed }) => [s.btn, s.delBtn, s.flex1, pressed && s.pressed]}>
+                <Text style={s.delText}>{busy === `del-${p.code}` ? "..." : "REMOVE"}</Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <Pressable testID={`promo-delete-${id}`} disabled={!!busy} onPress={() => setConfirming(true)} style={({ pressed }) => [s.linkBtn, pressed && s.pressed]} hitSlop={8}>
+            <Text style={s.linkText}>REMOVE CODE</Text>
+          </Pressable>
+        ))}
     </View>
   );
 }
@@ -236,6 +265,10 @@ const useStyles = makeStyles((c) => ({
   offText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   onText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onBrandPrimary, letterSpacing: 1 },
   pressed: { opacity: 0.7 },
+  delBtn: { backgroundColor: c.error, borderColor: c.error },
+  delText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onError, letterSpacing: 1 },
+  linkBtn: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
+  linkText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error, letterSpacing: 1 },
   loader: { marginTop: 32 },
   banner: { padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },
   bannerText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse },

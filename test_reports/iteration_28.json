@@ -1,0 +1,45 @@
+{
+  "summary": "Promo code removal (soft-delete) tested end-to-end. Backend: new test_promo_delete.py 8/8 passed; promo regression suites (test_admin_promos, test_promo_limits, test_promo_signup, test_promo_delete) 40/40 passed; test_guest_upgrade 14/14 passed. DELETE /api/admin/promos/{code}: 401 no/bad token, 403 non-admin, 404 unknown and already removed, case-insensitive; removed code leaves the GET list, signup and /auth/upgrade return 400 'That promo code isn't valid', on/off/PUT limit return 404 (and 'on' does not bring it back). Users who already used it keep tier=full (both /me and after logging in again). POST with the same name brings it back (200, active, new limit or no limit, deleted fields cleared, one document), and an active duplicate in any case still returns 409. Restarting the backend with a throwaway env-seeded code (TEST_EnvSeed..., added to PROMO_CODES for the test, then .env restored) did not bring the removed code back. Frontend (375x667): Notifications -> PROMOS create/limit/toggle still work; REMOVE CODE -> warning -> KEEP closes the warning and keeps the card -> REMOVE removes the card and shows '<code> · removed'; bringing a code back from the UI works. Touch targets are at least 44px. No React Native or deprecated-package issues in the reviewed files. KrummBoys is untouched (active, unlimited).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/promos (revive)", "issue": "A code that is brought back still counts users from before it was removed (promo_users_q counts every user with promo_lc). Example: the code had 1 old user, it was brought back with max_uses=1, and it was immediately USED UP (the next signup got 400 'has been used up'). This may be intended, but the admin is not warned."},
+      {"endpoint": "DELETE /api/admin/promos/{code}", "issue": "The response echoes the path value (for example an uppercase input) instead of the stored code name. Cosmetic."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PromoPanel call()", "issue": "When an action fails (for example a 404 because the code was already removed in another session), load() is not called, so the stale card stays on screen with only an error banner. Suggest reloading the list on 404.", "testID": "promo-delete-confirm-<code>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_promo_delete.py",
+    "/app/backend/tests/probe_promo_revive_uses.py",
+    "/app/backend/tests/cleanup_old_test_promos.py",
+    "/app/test_reports/pytest/pytest_promo_delete.xml",
+    "/app/test_reports/pytest/pytest_promo_regression.xml"
+  ],
+  "action_items": [
+    "Optional: decide whether a code that is brought back should reset its use count (for example only count users with promo_at after revived_at), or show a hint in the UI that old sign-ups still count toward the new limit.",
+    "Optional: in PromoPanel call(), reload the list when the server returns 404 so removed codes disappear.",
+    "Optional: test_guest_upgrade.py and test_promo_limits.py leave turned-off TEST_ codes behind. Clean them up through DELETE /api/admin/promos in teardown."
+  ],
+  "critical_code_review_comments": [
+    "Soft-delete is applied the same way in promo_ok, list, PUT, on/off and DELETE (deleted != true); seed_promos uses $setOnInsert on code_lc, so removed env-seeded codes stay removed. Looks correct.",
+    "server.py is 762 lines, over the 700-line guideline. Consider splitting the promo and team routers into modules."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_promo_delete.py (new)",
+    "/app/backend/tests/probe_promo_revive_uses.py (new)",
+    "/app/backend/tests/cleanup_old_test_promos.py (new)",
+    "/app/backend/.env was changed for the restart test only (PROMO_CODES=KrummBoys,TEST_EnvSeed...) and restored to PROMO_CODES=KrummBoys; backend restarted"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Test codes and users were created with the TEST_ / test_pd_ prefix. Users were soft-deleted with admin DELETE /api/admin/users; the code documents I created were hard-deleted by exact code_lc. As the main agent allowed, 32 leftover turned-off TEST_* codes from earlier runs were soft-deleted with DELETE /api/admin/promos. KrummBoys is the only code left in the list.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Promo removal feature verified. Run tests/test_promo_delete.py for regression. Remove codes through DELETE /api/admin/promos/{code}. Never remove, turn off or limit KrummBoys. The full promo regression takes about 55s; test_guest_upgrade takes about 45s, so run it on its own or use timeout 280."
+}
