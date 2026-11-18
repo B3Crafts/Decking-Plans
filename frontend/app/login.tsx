@@ -9,7 +9,7 @@ import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-// Login screen: sign in with username + password, or continue as a limited guest.
+// Login screen: sign in with username + password, or create an account.
 export default function LoginScreen() {
   const s = useStyles();
   const { colors } = useTheme();
@@ -19,7 +19,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { login, continueAsGuest, status } = useSession();
+  const { login, status } = useSession();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const toPlanner = () => {
@@ -94,20 +94,6 @@ export default function LoginScreen() {
         <View style={s.actions}>
           <BigButton testID="login-submit-button" label={busy ? "LOGGING IN..." : "LOGIN"} onPress={submit} />
           <BigButton testID="create-account-button" label="CREATE ACCOUNT" variant="dark" onPress={() => router.push("/signup")} />
-          <View style={s.divider}>
-            <View style={s.rule} />
-            <Text style={s.or}>OR</Text>
-            <View style={s.rule} />
-          </View>
-          <BigButton
-            testID="guest-login-button"
-            label="CONTINUE AS GUEST"
-            variant="dark"
-            onPress={() => {
-              continueAsGuest();
-              toPlanner();
-            }}
-          />
         </View>
       </KeyboardAwareScrollView>
     </View>
@@ -127,7 +113,4 @@ const useStyles = makeStyles((c) => ({
   actions: { gap: 12, marginTop: 32 },
   errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
-  divider: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 8 },
-  rule: { flex: 1, height: 2, backgroundColor: c.border },
-  or: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 2 },
 }));
