@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { storage } from "@/src/utils/storage";
 
@@ -8,7 +8,7 @@ const TOKEN_KEY = "auth_token";
 const GUEST_KEY = "guest_mode";
 const API = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-export type User = { username: string; role: string; tier: string; access_request: string };
+export type User = { username: string; role: string; tier: string; access_request: string; notice?: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
 export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "full" };
 type Session = {
@@ -22,6 +22,7 @@ type Session = {
   continueAsGuest: () => void;
   refresh: () => Promise<void>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  ackNotice: () => Promise<void>;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -38,6 +39,7 @@ const errorText = async (res: Response, fallback: string) => {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<User | null>(null);
+  const noticeAcked = useRef(false); // banner dismissed this session; ignore stale refreshes
 
   const fetchMe = useCallback(async (): Promise<User | null> => {
     const token = await storage.secureGet(TOKEN_KEY, "");
@@ -70,7 +72,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const startSession = useCallback(async (data: User & { access_token: string }) => {
     await storage.secureSet(TOKEN_KEY, data.access_token);
     await storage.removeItem(GUEST_KEY);
-    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request };
+    noticeAcked.current = false;
+    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "" };
     setUser(u);
     setStatus("user");
     return u;
@@ -125,7 +128,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const me = await fetchMe();
-      if (me) setUser(me);
+      if (me) setUser(noticeAcked.current ? { ...me, notice: "" } : me);
       else if (status === "user") await logout();
     } catch {
       // keep current state when offline
@@ -137,10 +140,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return fetch(`${API}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` } });
   }, []);
 
+  // Clear the one-time "you now have full access" notice (server-side, so it shows once across devices).
+  const ackNotice = useCallback(async () => {
+    noticeAcked.current = true;
+    setUser((u) => (u ? { ...u, notice: "" } : u));
+    try {
+      await authFetch("/api/auth/notice/ack", { method: "POST" });
+    } catch {
+      // offline: hidden for this session; it shows again next launch
+    }
+  }, [authFetch]);
+
   const value = useMemo(() => {
     const full = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
-    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, continueAsGuest, refresh, authFetch };
-  }, [status, user, login, register, logout, continueAsGuest, refresh, authFetch]);
+    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, continueAsGuest, refresh, authFetch, ackNotice };
+  }, [status, user, login, register, logout, continueAsGuest, refresh, authFetch, ackNotice]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

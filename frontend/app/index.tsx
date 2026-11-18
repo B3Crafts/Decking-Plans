@@ -32,7 +32,7 @@ export default function InputScreen() {
   const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
-  const { guest, status, user, logout, refresh, authFetch } = useSession();
+  const { guest, status, user, logout, refresh, authFetch, ackNotice } = useSession();
   const [pending, setPending] = useState(0);
   const isAdmin = user?.role === "admin";
 
@@ -176,6 +176,17 @@ export default function InputScreen() {
         </View>
         <Text style={s.title} testID="app-title">DECK PLANNER</Text>
       </View>
+      {user?.notice === "granted" && !guest && !welcome && (
+        <View style={s.welcome} testID="access-granted-banner">
+          <View style={s.flex1}>
+            <Text style={s.welcomeTitle}>YOU NOW HAVE FULL ACCESS</Text>
+            <Text style={s.welcomeText}>L-shaped decks, material lists, saving builds and PDF export are unlocked.</Text>
+          </View>
+          <Pressable testID="access-granted-dismiss-button" onPress={ackNotice} style={({ pressed }) => [s.editStop, pressed && s.savedBtnPressed]} hitSlop={8}>
+            <Text style={s.editStopText}>GOT IT</Text>
+          </Pressable>
+        </View>
+      )}
       {welcome && user && (
         <View style={s.welcome} testID="welcome-card">
           <View style={s.flex1}>

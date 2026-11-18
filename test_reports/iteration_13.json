@@ -1,0 +1,26 @@
+{
+  "summary": "One-time 'YOU NOW HAVE FULL ACCESS' notice tested end to end on the backend and the frontend (390x844). Backend: 56/56 pytest pass, including 3 new notice tests (revoke then grant shows it again, double approve returns 404, granting the admin returns 404 and a non-admin approving gets 403). Frontend: all the requested flows pass. A FULL ACCESS signup shows the welcome card and no banner, with the APPROVAL PENDING badge. Admin approves in /notifications. The user logs in and sees access-granted-banner plus seg-shape. GOT IT hides the banner, and it stays hidden after a reload and after logging out and in. When approval lands while the user is on the planner, a focus refresh (results -> back) picks it up. The banner stays hidden while the welcome card is visible and appears once the welcome card is dismissed. After revoke there is no banner; after grant again the banner shows once more and does not come back after dismiss and reload. No banner for guest, pending or admin. Regression checks pass: MENU dropdown opens and closes via the backdrop, admin delete account (confirm, row removed, deleted user login 401), welcome card.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_access_notice.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: ackNotice ignores a non-ok response (e.g. 500). The banner hides locally but comes back on the next focus refresh. This is acceptable, but you could retry or log it.",
+    "Optional: race condition. If the user taps GOT IT while a focus refresh() is still in flight, the late /auth/me response (notice='granted') can set user again and briefly bring the banner back for that session. Consider ignoring the notice from refresh once it has been acked locally (e.g. an ackedRef).",
+    "Cleanup: leftover test users from earlier runs are still in the DB: test_nb1_a9dbad, test_nb2_cee98d, test_nb3_6b23f4. They were not created by this run, so they were not deleted."
+  ],
+  "critical_code_review_comments": [
+    "The backend is sound. Approve and grant set notice='granted', revoke clears it, deny does not set it. ack uses current_user (with the cid check), so it is auth-protected and idempotent.",
+    "Frontend: the banner condition (notice==='granted' && !guest && !welcome) correctly excludes guest and pending users and never shows alongside the welcome card. Admins never get a notice, because grant excludes role admin and admins are never pending."
+  ],
+  "updated_files": ["/app/backend/tests/test_access_notice.py (added 3 tests)"],
+  "success_rate": {"backend": "100% (56/56)", "frontend": "100%"},
+  "seed_data_creation": "Created test_fe_ag_62231 and test_fe_ag2_62274 (UI), plus pytest test_* users. All were removed by exact username / deleted_username afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Admin is bbengtson/Krummdeck. Viewport 390x844. Notice flow testIDs: access-granted-banner, access-granted-dismiss-button. Focus refresh can be triggered with generate-blueprint-button -> back-to-entry-button. Admin APIs can be called from the page via fetch for speed."
+}

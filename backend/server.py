@@ -58,6 +58,7 @@ class Token(BaseModel):
     role: str
     tier: str
     access_request: str
+    notice: str = ""
 
 
 class PublicUser(BaseModel):
@@ -65,6 +66,7 @@ class PublicUser(BaseModel):
     role: str
     tier: str  # "full" or "guest"
     access_request: str  # "none" | "pending" | "approved" | "denied" | "revoked"
+    notice: str = ""  # "granted" until the user dismisses the "you now have full access" banner
 
 
 def to_public(u: dict) -> PublicUser:
@@ -74,6 +76,7 @@ def to_public(u: dict) -> PublicUser:
         role=u.get("role", "user"),
         tier="full" if admin else u.get("tier", "guest"),
         access_request=u.get("access_request", "none"),
+        notice=u.get("notice", ""),
     )
 
 
@@ -236,7 +239,7 @@ async def decide_request(username: str, decision: str, _: PublicUser = Depends(a
     if decision not in ("approve", "deny"):
         raise HTTPException(status_code=404, detail="Unknown action")
     username = username.strip().lower()
-    update = {"tier": "full", "access_request": "approved"} if decision == "approve" else {"access_request": "denied"}
+    update = {"tier": "full", "access_request": "approved", "notice": "granted"} if decision == "approve" else {"access_request": "denied"}
     res = await db.users.update_one({"username": username, "access_request": "pending"}, {"$set": update})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="No pending request for this user")
@@ -267,7 +270,7 @@ async def manage_user(username: str, action: str, _: PublicUser = Depends(admin_
     if action not in ("grant", "revoke"):
         raise HTTPException(status_code=404, detail="Unknown action")
     username = username.strip().lower()
-    update = {"tier": "full", "access_request": "approved"} if action == "grant" else {"tier": "guest", "access_request": "revoked"}
+    update = {"tier": "full", "access_request": "approved", "notice": "granted"} if action == "grant" else {"tier": "guest", "access_request": "revoked", "notice": ""}
     res = await db.users.update_one({"username": username, "role": {"$ne": "admin"}, "deleted": {"$ne": True}}, {"$set": update})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
@@ -286,6 +289,12 @@ async def delete_user(username: str, _: PublicUser = Depends(admin_user)):
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
     return {"username": username, "deleted": True}
+
+
+@api_router.post("/auth/notice/ack", response_model=PublicUser)
+async def ack_notice(user: PublicUser = Depends(current_user)):
+    await db.users.update_one({"username": user.username}, {"$set": {"notice": ""}})
+    return user.model_copy(update={"notice": ""})
 
 
 @api_router.get("/auth/me", response_model=PublicUser)

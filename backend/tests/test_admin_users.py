@@ -120,7 +120,7 @@ class TestManageUser:
         tok = _register(u, access="guest").json()["access_token"]
         r = requests.post(f"{BASE_URL}/api/admin/users/{u}/grant", headers=_h(admin_token), timeout=20)
         assert r.status_code == 200
-        assert r.json() == {"username": u, "tier": "full", "access_request": "approved"}
+        assert r.json() == {"username": u, "tier": "full", "access_request": "approved", "notice": "granted"}
         assert _me(tok)["tier"] == "full"
         r = requests.post(f"{BASE_URL}/api/admin/users/{u.upper()}/revoke", headers=_h(admin_token), timeout=20)
         assert r.status_code == 200

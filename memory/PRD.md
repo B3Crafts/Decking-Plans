@@ -53,3 +53,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Header: LOGIN/LOG OUT, SAVED BUILDS, NOTIFICATIONS collapsed into a MENU dropdown (src/components/HeaderMenu.tsx; menu-button, badge with pending count for admin).
 - Admin USERS tab: DELETE ACCOUNT with inline confirm. DELETE /api/admin/users/{username} = soft delete (deleted+disabled, username renamed to free it, deleted_username kept).
 - Security: JWT carries cid (account created_at); tokens rejected if it doesn't match the current record (prevents old token reuse after username re-registration).
+- One-time 'YOU NOW HAVE FULL ACCESS' banner: approve/grant sets user.notice='granted'; /auth/me returns notice; POST /api/auth/notice/ack clears it (server-side, shows once across devices). Revoke clears it.
