@@ -37,7 +37,7 @@ export default function SignupScreen() {
     setBusy(true);
     setError(null);
     try {
-      await register({ name: name.trim(), email: email.trim(), business: business.trim(), username: username.trim(), password, access, promo: promo.trim() });
+      await register({ name: name.trim(), email: email.trim(), business: business.trim(), username: username.trim(), password, access, promo: access === "guest" ? "" : promo.trim() });
       if (router.canDismiss()) router.dismissAll();
       router.replace({ pathname: "/", params: { welcome: "1" } });
     } catch (e) {
@@ -90,10 +90,14 @@ export default function SignupScreen() {
               ? `Leader: full access, and you can invite Members to your team to view and edit your saved designs.${promo.trim() ? "" : " Needs approval; you can use the guest planner until then."}`
               : `Member: full access, and a Leader can invite you to their team to see and edit their designs.${promo.trim() ? "" : " Needs approval; you can use the guest planner until then."}`}
         </Text>
-        {field("PROMO CODE (OPTIONAL)", promo, setPromo, "signup-promo-input", { placeholder: "Enter promo code", autoCapitalize: "none", autoCorrect: false, returnKeyType: "done" })}
-        <Text style={s.hint} testID="signup-promo-hint">
-          {promo.trim() ? `A valid promo code gives full access right away, no approval needed${access === "guest" ? " (you'll be set up as a Leader)" : ""}.` : "Have a promo code? Enter it to get full access right away."}
-        </Text>
+        {access !== "guest" && (
+          <>
+            {field("PROMO CODE (OPTIONAL)", promo, setPromo, "signup-promo-input", { placeholder: "Enter promo code", autoCapitalize: "none", autoCorrect: false, returnKeyType: "done" })}
+            <Text style={s.hint} testID="signup-promo-hint">
+              {promo.trim() ? "A valid promo code gives full access right away, no approval needed." : "Have a promo code? Enter it to get full access right away."}
+            </Text>
+          </>
+        )}
         {error && (
           <View style={s.errorBox} testID="signup-error">
             <Text style={s.errorText}>{error}</Text>

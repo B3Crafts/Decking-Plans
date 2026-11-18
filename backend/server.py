@@ -46,6 +46,9 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("owner", ASCENDING), ("saved_at", DESCENDING)], name="owner_saved"),
     ],
+    "promo_codes": [
+        IndexModel([("code_lc", ASCENDING)], name="code_lc", unique=True),
+    ],
     "password_resets": [
         IndexModel([("username", ASCENDING)], name="username", unique=True),
     ],
@@ -118,9 +121,21 @@ class RegisterIn(BaseModel):
     promo: str = Field(default="", max_length=40)  # valid code = full access without admin approval
 
 
-def promo_ok(code: str) -> bool:
-    codes = {c.strip().lower() for c in os.environ.get("PROMO_CODES", "").split(",") if c.strip()}
-    return bool(code.strip()) and code.strip().lower() in codes
+async def promo_ok(code: str) -> bool:
+    # Codes live in db.promo_codes (managed by the admin); PROMO_CODES in .env only seeds them.
+    c = code.strip().lower()
+    return bool(c) and await db.promo_codes.find_one({"code_lc": c, "active": True}) is not None
+
+
+async def seed_promos() -> None:
+    for raw in os.environ.get("PROMO_CODES", "").split(","):
+        code = raw.strip()
+        if code:
+            await db.promo_codes.update_one(
+                {"code_lc": code.lower()},
+                {"$setOnInsert": {"code": code, "code_lc": code.lower(), "active": True, "created_at": datetime.now(timezone.utc).isoformat()}},
+                upsert=True,
+            )
 
 
 class AccessRequest(BaseModel):
@@ -248,17 +263,19 @@ async def register(body: RegisterIn):
         raise HTTPException(status_code=422, detail="Enter a valid email address")
     if await db.users.find_one({"username": username}):
         raise HTTPException(status_code=409, detail="Username already taken")
-    if body.promo.strip() and not promo_ok(body.promo):
+    if body.access == "guest" and body.promo.strip():
+        raise HTTPException(status_code=400, detail="Promo codes are only for Leader or Member accounts")
+    promo = await promo_ok(body.promo)
+    if body.promo.strip() and not promo:
         raise HTTPException(status_code=400, detail="That promo code isn't valid")
-    promo = promo_ok(body.promo)
     doc = {
         "username": username,
         "password_hash": password_hash.hash(body.password),
         "role": "user",
         "tier": "full" if promo else "guest",  # full access after admin approval, or right away with a promo code
         "access_request": "approved" if promo else ("none" if body.access == "guest" else "pending"),
-        "level": "member" if body.access == "member" else ("leader" if promo or body.access != "guest" else ""),
-        **({"promo": body.promo.strip(), "notice": ""} if promo else {}),
+        "level": "" if body.access == "guest" else ("member" if body.access == "member" else "leader"),
+        **({"promo": body.promo.strip(), "promo_lc": body.promo.strip().lower(), "notice": ""} if promo else {}),
         "name": body.name.strip(),
         "email": email,
         "business": body.business.strip(),
@@ -420,6 +437,53 @@ async def me(user: PublicUser = Depends(current_user)):
     return user
 
 # Include the router in the main app
+# ---------- Promo codes (admin) ----------
+class PromoIn(BaseModel):
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{3,40}$")
+
+
+class PromoOut(BaseModel):
+    code: str
+    active: bool
+    uses: int
+    created_at: str
+    recent: List[str] = []  # latest usernames that signed up with it
+
+
+async def promo_out(d: dict) -> PromoOut:
+    q = {"$or": [{"promo_lc": d["code_lc"]}, {"promo": {"$regex": f"^{re.escape(d['code'])}$", "$options": "i"}}]}
+    uses = await db.users.count_documents(q)
+    recent = await db.users.find(q, {"_id": 0, "username": 1, "deleted_username": 1}).sort("created_at", -1).to_list(5)
+    return PromoOut(code=d["code"], active=d.get("active", True), uses=uses, created_at=d.get("created_at", ""), recent=[u.get("deleted_username") or u["username"] for u in recent])
+
+
+@api_router.get("/admin/promos", response_model=List[PromoOut])
+async def list_promos(_: PublicUser = Depends(admin_user)):
+    docs = await db.promo_codes.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return [await promo_out(d) for d in docs]
+
+
+@api_router.post("/admin/promos", response_model=PromoOut)
+async def create_promo(body: PromoIn, _: PublicUser = Depends(admin_user)):
+    code = body.code.strip()
+    doc = {"code": code, "code_lc": code.lower(), "active": True, "created_at": datetime.now(timezone.utc).isoformat()}
+    try:
+        await db.promo_codes.insert_one(dict(doc))
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="That promo code already exists")
+    return await promo_out(doc)
+
+
+@api_router.post("/admin/promos/{code}/{state}", response_model=PromoOut)
+async def set_promo(code: str, state: str, _: PublicUser = Depends(admin_user)):
+    if state not in ("on", "off"):
+        raise HTTPException(status_code=404, detail="Unknown action")
+    d = await db.promo_codes.find_one_and_update({"code_lc": code.strip().lower()}, {"$set": {"active": state == "on"}}, projection={"_id": 0}, return_document=True)
+    if not d:
+        raise HTTPException(status_code=404, detail="Promo code not found")
+    return await promo_out(d)
+
+
 # ---------- Teams: Leaders invite Members by username ----------
 ACTIVE = {"deleted": {"$ne": True}, "disabled": {"$ne": True}}
 
@@ -621,6 +685,7 @@ logger = logging.getLogger(__name__)
 async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
     await seed_admin()
+    await seed_promos()
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

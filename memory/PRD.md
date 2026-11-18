@@ -76,3 +76,5 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Login page shows Deck-It logo (icon.png, 72px, rounded) above title.
 - PDF header shows inline-SVG Deck-It logo (64px) beside title.
 - Promo codes (June 2026): PROMO_CODES in backend/.env (comma list, case-insensitive; currently KrummBoys). Signup optional promo field; valid code = tier full + approved immediately (guest+promo -> leader); invalid non-empty code -> 400 'That promo code isn't valid'. promo stored on user.
+- Promo code management (June 2026): db.promo_codes {code, code_lc unique, active, created_at}; seeded from PROMO_CODES env on startup (insert-only). Signup validates against active DB codes. Admin API: GET /api/admin/promos (uses + 5 recent usernames), POST /api/admin/promos {code}, POST /api/admin/promos/{code}/on|off. No delete (turn off). UI: Notifications → PROMOS tab (src/components/PromoPanel.tsx). Users store promo + promo_lc.
+- Promo codes only for Leader/Member: signup hides promo field for Guest; backend rejects guest+promo with 400.

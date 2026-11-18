@@ -107,11 +107,10 @@ class TestPromoValid:
         acc = requests.post(f"{BASE_URL}/api/team/accept", headers=_h(d["access_token"]), timeout=20)
         assert acc.status_code == 200 and acc.json()["team"] == lead["username"]
 
-    def test_guest_promo_becomes_leader(self, admin_token):
+    def test_guest_promo_rejected(self, admin_token):
         u = _uname("gst")
-        d = _register(u, "guest", promo="KrummBoys").json()
-        assert d["tier"] == "full" and d["level"] == "leader" and d["access_request"] == "approved"
-        assert u not in _pending(admin_token)
+        r = _register(u, "guest", promo="KrummBoys")
+        assert r.status_code == 400 and "Leader or Member" in r.json()["detail"]
 
     def test_legacy_full_alias_promo(self):
         d = _register(_uname("full"), "full", promo="KrummBoys").json()

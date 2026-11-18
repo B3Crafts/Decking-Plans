@@ -5,13 +5,14 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BigButton, Segmented } from "@/src/components/ui";
+import { PromoPanel } from "@/src/components/PromoPanel";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type Req = { username: string; name: string; email: string; business: string; created_at: string; level?: string };
 type ManagedUser = Req & { tier: string; access_request: string; team?: string };
-type Tab = "requests" | "users";
+type Tab = "requests" | "users" | "promos";
 
 // Admin page: pending full-access requests (approve / deny) and all accounts (grant / remove full access).
 export default function NotificationsScreen() {
@@ -170,19 +171,21 @@ function AdminScreen() {
         options={[
           { label: `REQUESTS${requests?.length ? ` (${requests.length})` : ""}`, value: "requests" as Tab },
           { label: "USERS", value: "users" as Tab },
+          { label: "PROMOS", value: "promos" as Tab },
         ]}
       />
-      {done && (
+      {tab === "promos" && <PromoPanel />}
+      {done && tab !== "promos" && (
         <View style={s.banner} testID="notifications-done">
           <Text style={s.bannerText}>{done}</Text>
         </View>
       )}
-      {error && (
+      {error && tab !== "promos" && (
         <View style={s.errorBox} testID="notifications-error">
           <Text style={s.errorText}>{error}</Text>
         </View>
       )}
-      {data === null ? (
+      {tab === "promos" ? null : data === null ? (
         <ActivityIndicator style={s.loader} color={colors.brand} testID="notifications-loading" />
       ) : (
         <FlatList<Req | ManagedUser>

@@ -1,0 +1,28 @@
+{
+  "summary": "Tested admin promo code management on the backend and the frontend at 390x844. BACKEND: new tests/test_admin_promos.py passes 9/9. Checked: no token returns 401 and a non-admin returns 403 on list, create and on/off. GET /api/admin/promos lists KrummBoys as seeded and active, and its uses count matches the users in the DB who signed up with it. A KrummBoys sign-up (mixed case) adds 1 to uses and the new username is first in recent. Create returns active with 0 uses. A duplicate returns 409, in any case and also for 'krummboys'. Invalid patterns (too short, space, 41 characters, '!', empty) return 422. A new code works for sign-up right away and gives tier=full. A turned-off code returns 400 'That promo code isn't valid' and uses does not change. Turning it back on makes it work again. KrummBoys was turned off then back on and is ACTIVE. Unknown code or action returns 404. Full regression run: 106 tests, 104 passed on the first run. The other 2 failed with network ConnectTimeouts (test_no_token_401, test_register_requests::test_unknown_action_404) and passed on re-run. FRONTEND: the flow login, Menu, Notifications, PROMOS tab works. Checked: the KrummBoys card shows ACTIVE and its uses. An invalid code shows the error in the app. Adding a code clears the input, shows the promo-done banner and adds a new card (ACTIVE, 0 SIGN-UPS). A duplicate shows promo-error 'THAT PROMO CODE ALREADY EXISTS'. TURN OFF changes the status to OFF and the button to TURN ON, and TURN ON switches it back. After a sign-up with the new code, the card shows '1 SIGN-UP' and 'Latest: @user'. The REQUESTS and USERS tabs still work, and USERS shows the promo user with FULL ACCESS. Touch targets are 44px or more. No page errors.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "GET /api/admin/promos", "issue": "N+1 queries: each code runs a count plus a find, using a $or with a case-insensitive regex on users.promo that cannot use an index, and there is no index on users.promo_lc. This is fine at the current scale but will slow down as codes and users grow."},
+    {"endpoint": "GET /api/admin/promos (uses)", "issue": "The uses count includes soft-deleted accounts, and recent shows their original username. This may be intended, since they did sign up with the code, but there is no deleted marker in the UI."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "PromoPanel", "issues": ["TURN OFF has no confirmation step, so one tap disables a live code (minor UX).", "Right after navigating, the Menu dropdown fade-out briefly shows over the Notifications header (cosmetic, only during the transition)."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_admin_promos.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: add an index on users.promo_lc and drop the regex fallback after migrating older users (or backfill promo_lc).",
+    "Optional: ask for confirmation before turning off a promo code."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 694 lines, close to the 700-line limit. Consider moving the admin and promo routes into their own module.",
+    "test_admin_promos.py::test_krummboys_off_then_on turns KrummBoys off for about 1s. Under xdist this could flake test_promo_signup.py if both run at the same moment (they did not flake in this run)."
+  ],
+  "updated_files": ["/app/backend/tests/test_admin_promos.py"],
+  "success_rate": {"backend": "100% (after re-running 2 network timeouts)", "frontend": "100%"},
+  "seed_data_creation": "Created test_ap_* users and TEST_Promo*/TEST_Ui* codes, plus test_ui_promo1. All were deleted by name. KrummBoys is ACTIVE.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Promo testIDs: admin-tabs-promos, promo-new-input, promo-add-button, promo-done, promo-error, promo-<lowercase code>, promo-status-*, promo-uses-*, promo-toggle-*. Codes are in db.promo_codes (code, code_lc unique, active, created_at), seeded from PROMO_CODES. To clean up test codes, delete from db.promo_codes by code_lc. The DB still has 5 old soft-deleted test_land* users from earlier runs (not created by this run)."
+}
