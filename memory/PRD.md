@@ -74,3 +74,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Email sender name: EMAIL_FROM_NAME=Deck-It.
 - Deck-It icon (June 2026): white 'D' with stair-step notch on forest green #2C5A48 (PIL-generated): assets/images icon.png, adaptive-icon.png (transparent fg, bg #2C5A48), splash-image.png (transparent, splash bg #2C5A48), favicon.png. Old images backed up in /tmp/iconbak (temporary).
 - Login page shows Deck-It logo (icon.png, 72px, rounded) above title.
+- PDF header shows inline-SVG Deck-It logo (64px) beside title.

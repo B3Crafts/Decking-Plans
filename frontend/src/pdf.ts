@@ -7,6 +7,11 @@ import { buildDrawing, drawingToSvg, esc, Layer, legendEntries } from "@/src/dia
 import type { ThemeColors } from "@/src/theme";
 
 // Print-friendly blueprint: both diagram layers, legend, material list, warnings.
+// Deck-It "D" with a stair-step notch (same artwork as the app icon), inline so the PDF needs no image files.
+const LOGO_SVG = (bg: string) =>
+  `<svg class="logo" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><rect width="1024" height="1024" rx="224" fill="${bg}"/><path fill="#FFFFFF" fill-rule="evenodd" d="M300 250H498A262 262 0 0 1 498 774H420V734H380V694H340V654H300Z M420 370H498A142 142 0 0 1 498 654H420Z"/></svg>`;
+
+
 export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string) {
   const i = plan.input;
   const date = new Date().toLocaleDateString();
@@ -39,6 +44,8 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     body { font-family: Helvetica, Arial, sans-serif; color: #0A0A0A; margin: 0; }
     header { border-bottom: 4px solid ${c.brand}; padding-bottom: 8px; margin-bottom: 12px; }
     header .kicker { font-size: 11px; letter-spacing: 2px; color: ${c.brand}; font-weight: bold; }
+    header .brand { display: flex; align-items: center; gap: 14px; }
+    header .logo { width: 64px; height: 64px; flex: none; }
     h1 { font-size: 30px; margin: 2px 0 0; letter-spacing: -0.5px; }
     .customer { font-size: 18px; font-weight: bold; margin-top: 6px; }
     .meta { font-size: 11px; color: #555; margin-top: 2px; }
@@ -57,10 +64,12 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     .disclaimer { font-size: 9px; color: #777; margin-top: 8px; }
   </style></head><body>
   <header>
+    <div class="brand">${LOGO_SVG(c.brand)}<div>
     <div class="kicker">DECK-IT · SHEET A-1</div>
     <h1>DECK BLUEPRINT</h1>
     ${customer ? `<div class="customer">Customer: ${esc(customer)}</div>` : ""}
     <div class="meta">Prepared ${date}</div>
+    </div></div>
   </header>
   <table class="specs">${specs.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
   ${sheet("framing", "FRAMING PLAN")}
