@@ -72,3 +72,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Login page title changed to DECK-IT.
 - App renamed Deck-It: app.json name, planner header, PDF kicker.
 - Email sender name: EMAIL_FROM_NAME=Deck-It.
+- Deck-It icon (June 2026): white 'D' with stair-step notch on forest green #2C5A48 (PIL-generated): assets/images icon.png, adaptive-icon.png (transparent fg, bg #2C5A48), splash-image.png (transparent, splash bg #2C5A48), favicon.png. Old images backed up in /tmp/iconbak (temporary).
