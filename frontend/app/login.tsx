@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -50,6 +50,7 @@ export default function LoginScreen() {
             <Text style={s.backText}>BACK</Text>
           </Pressable>
         )}
+        <Image source={require("../assets/images/icon.png")} style={s.logo} testID="login-logo" accessibilityLabel="Deck-It logo" />
         <Text style={s.title} testID="login-title">DECK-IT</Text>
       </View>
 
@@ -109,6 +110,7 @@ const useStyles = makeStyles((c) => ({
   backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   backPressed: { backgroundColor: c.surfaceTertiary },
   backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
+  logo: { width: 72, height: 72, borderRadius: 16, marginTop: 8, marginBottom: 8 },
   title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
