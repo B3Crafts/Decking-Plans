@@ -71,3 +71,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
     + landing fasteners (wood screws / composite clips + frame screws) per landing in DECKING; white label backing on landings.
 - Login page title changed to DECK-IT.
 - App renamed Deck-It: app.json name, planner header, PDF kicker.
+- Email sender name: EMAIL_FROM_NAME=Deck-It.
