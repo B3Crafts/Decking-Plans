@@ -10,6 +10,13 @@ import { ErrorBoundary } from "@/src/components/error-boundary";
 import { fontAssets } from "@/src/fonts";
 import { SessionProvider } from "@/src/session";
 import { queryClient } from "@/src/query-client";
+import { initializeRevenueCat, SubscriptionProvider } from "@/src/revenuecat";
+
+try {
+  initializeRevenueCat();
+} catch (err) {
+  console.warn("RevenueCat unavailable:", err);
+}
 
 // Disable logbox errors etc so that users can see the app
 // and agent works as expected.
@@ -26,10 +33,12 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <KeyboardProvider>
-            <SessionProvider>
-              <StatusBar style="light" />
-              <Stack screenOptions={{ headerShown: false }} />
-            </SessionProvider>
+            <SubscriptionProvider>
+              <SessionProvider>
+                <StatusBar style="light" />
+                <Stack screenOptions={{ headerShown: false }} />
+              </SessionProvider>
+            </SubscriptionProvider>
           </KeyboardProvider>
         </QueryClientProvider>
       </ErrorBoundary>

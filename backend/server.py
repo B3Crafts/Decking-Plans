@@ -74,9 +74,11 @@ class Token(BaseModel):
     tier: str
     access_request: str
     notice: str = ""
+    fee_exempt: bool = False
     level: str = ""
     team: str = ""
     invite: str = ""
+    uid: str = ""
 
 
 class PublicUser(BaseModel):
@@ -85,9 +87,11 @@ class PublicUser(BaseModel):
     tier: str  # "full" or "guest"
     access_request: str  # "none" | "pending" | "approved" | "denied" | "revoked"
     notice: str = ""  # "granted" until the user dismisses the "you now have full access" banner
+    fee_exempt: bool = False  # admin and promo-code accounts skip the monthly fee
     level: str = ""  # "leader" | "member" ("" for guest accounts)
     team: str = ""  # member: username of the Leader whose team they're on
     invite: str = ""  # member: Leader who invited them (pending)
+    uid: str = ""  # stable account id (payments identity; never reused like usernames)
 
 
 def to_public(u: dict) -> PublicUser:
@@ -98,9 +102,11 @@ def to_public(u: dict) -> PublicUser:
         tier="full" if admin else u.get("tier", "guest"),
         access_request=u.get("access_request", "none"),
         notice=u.get("notice", ""),
+        fee_exempt=admin or bool(u.get("promo")),
         level=level_of(u),
         team=u.get("team", ""),
         invite=u.get("team_invite", ""),
+        uid=u.get("uid", ""),
     )
 
 
@@ -182,6 +188,7 @@ async def seed_admin() -> None:
             "access_request": "none",
             "disabled": False,
             "created_at": datetime.now(timezone.utc).isoformat(),
+            "uid": uuid.uuid4().hex,
         })
 
 
@@ -291,6 +298,7 @@ async def register(body: RegisterIn):
         "business": body.business.strip(),
         "disabled": False,
         "created_at": datetime.now(timezone.utc).isoformat(),
+        "uid": uuid.uuid4().hex,
     }
     try:
         await db.users.insert_one(doc)
@@ -752,6 +760,8 @@ async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
     await seed_admin()
     await seed_promos()
+    async for u in db.users.find({"uid": {"$exists": False}}, {"_id": 1}):  # backfill stable ids
+        await db.users.update_one({"_id": u["_id"], "uid": {"$exists": False}}, {"$set": {"uid": uuid.uuid4().hex}})
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

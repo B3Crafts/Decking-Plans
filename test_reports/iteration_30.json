@@ -1,0 +1,31 @@
+{
+  "summary": "Retest of the iteration_29 critical bug: FIXED. For an approved Leader without a promo, subscribe-buy-button shows 'SUBSCRIBE · $9.99/MO' right away (0s) instead of hanging on 'LINKING ACCOUNT...'. The purchase flow works: subscribe-confirm-modal, subscribe-confirm-buy, the RC Test Store dialog, 'Test valid purchase', then subscribe-active. Full access follows: seg-shape visible, Saved builds and Team in the menu, menu item reads 'Subscription'. Access survives a page reload. RESTORE PURCHASES shows 'SUBSCRIPTION RESTORED.' After logout, leader2 sees 'Subscription needed', so nothing leaks between users. From network traffic, the RC identity is deckit_<uid>. A new account that reuses a soft-deleted username gets a new uid (deckit_c0a5f...). It shows 'Subscription needed', and Restore says 'NO ACTIVE SUBSCRIPTION FOUND', so it does not inherit the old subscription. Backend: new test_uid_identity.py 5/5. Every user has a non-empty, unique 32-hex uid (DB check: 176 users, 0 missing, 0 duplicates). The uid is the same across login, me and register, and stays the same after approval. Total backend 53/53, including fee_exempt, auth, register_requests and promo_signup. PRICE: subscribe-price shows '$9.99 / month'. The home guest-subscribe-button shows 'Subscribe · $9.99/month', and the restriction note says 'Subscribe for $9.99/month'. The RC Test Store dialog shows product pro.monthly at 'Price: $9.99'. The proxy upsert to $5.00 has not reached the Test Store product. The home text is no longer hardcoded and uses the store price. Regressions pass: the admin and a promo Leader get full access with no subscribe prompt, and /subscribe shows subscribe-active for the promo user; the guest sees 'Guest mode' and an upgrade button with no subscribe prompt; the pending user sees 'Approval pending'. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Store price", "issue": "Price shows $9.99/month on subscribe-price, guest-subscribe-button, the restriction note, the confirm modal and the RC Test Store dialog (product pro.monthly). The $5.00 proxy upsert did not reach the web Test Store product. This is configuration, not code.", "testID": "subscribe-price", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "subscribe (promo/admin exempt user)", "issues": ["Exempt (promo) users see \"You're subscribed ... Manage or cancel your subscription in your App Store or Google Play account settings\" and a RESTORE PURCHASES link, but they have no subscription. Consider copy like 'Free with your promo code'."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_uid_identity.py", "/app/backend/tests/test_fee_exempt.py", "/app/backend/tests/seed_ui_fee.py", "/app/test_reports/pytest/pytest_iter30.xml"],
+  "action_items": [
+    "HIGH (config): The web Test Store product pro.monthly is still $9.99. Check that the proxy /products upsert targets the Test Store app/product, not only the App Store/Play products, or tell the user the preview price differs.",
+    "LOW: /memory/revenuecat.md still says 'RevenueCat app user id = our username'. Update it to deckit_<uid>.",
+    "LOW: On /subscribe, show different copy for fee-exempt (promo) users instead of \"You're subscribed\" plus App Store manage text."
+  ],
+  "critical_code_review_comments": [
+    "session.tsx: if the backend ever returns an empty uid, username stays undefined and paymentChecking stays true forever for approved non-exempt users. The startup backfill covers this today (0 missing).",
+    "Startup backfill only matches {uid: {$exists: false}}. A doc with uid '' would not be fixed (none exist). There is no unique index on uid.",
+    "On logout, the cached customer-info is not cleared. This is harmless because gating waits for rcBoundTo === the new identity, which I verified."
+  ],
+  "updated_files": ["/app/backend/tests/test_uid_identity.py"],
+  "success_rate": {"backend": "100% (53/53)", "frontend": "100% of tested flows (the price is a config issue)"},
+  "seed_data_creation": "Used seed_ui_fee.py to create test_feeui_* users (leader, leader2, promo, guest, pending), plus a re-registered leader that reuses a soft-deleted username. All were soft-deleted afterwards via admin DELETE. The pytest users clean up after themselves.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The RC identity is deckit_<uid>; check it via page.on('request') URLs containing subscribers/deckit_. The Test Store dialog button text is 'Test valid purchase'. Leader login gets a new RC Test Store anonymous id per browser context, and purchases persist per deckit_ id."
+}

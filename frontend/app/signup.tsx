@@ -94,7 +94,7 @@ export default function SignupScreen() {
           <>
             {field("PROMO CODE (OPTIONAL)", promo, setPromo, "signup-promo-input", { placeholder: "Enter promo code", autoCapitalize: "none", autoCorrect: false, returnKeyType: "done" })}
             <Text style={s.hint} testID="signup-promo-hint">
-              {promo.trim() ? "A valid promo code gives full access right away, no approval needed." : "Have a promo code? Enter it to get full access right away."}
+              {promo.trim() ? "A valid promo code gives full access right away, free of the monthly fee." : "Full access is $5/month after approval. Have a promo code? Enter it to get full access right away, free."}
             </Text>
           </>
         )}

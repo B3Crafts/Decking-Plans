@@ -66,7 +66,7 @@ export default function UpgradeScreen() {
         <Text style={s.label}>PROMO CODE (OPTIONAL)</Text>
         <TextInput testID="upgrade-promo-input" value={promo} onChangeText={setPromo} placeholder="Enter promo code" placeholderTextColor={colors.muted} style={s.input} autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={submit} />
         <Text style={s.hint} testID="upgrade-promo-hint">
-          {promo.trim() ? "A valid promo code gives full access right away, no approval needed." : "Without a code your request goes to the admin for approval. You can keep using the guest planner until then."}
+          {promo.trim() ? "A valid promo code gives full access right away, free of the monthly fee." : "Without a code your request goes to the admin for approval, then full access is $5/month. You can keep using the guest planner until then."}
         </Text>
         {error && (
           <View style={s.errorBox} testID="upgrade-error">

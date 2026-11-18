@@ -1,5 +1,8 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import Purchases from "react-native-purchases";
 
+import { queryClient } from "@/src/query-client";
+import { rcEnabled, useSubscription } from "@/src/revenuecat";
 import { storage } from "@/src/utils/storage";
 
 // App session: users with full tier (or admin) get full access; guests and
@@ -8,13 +11,17 @@ const TOKEN_KEY = "auth_token";
 const GUEST_KEY = "guest_mode";
 const API = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; level?: string; team?: string; invite?: string };
+export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; fee_exempt?: boolean; level?: string; team?: string; invite?: string; uid?: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
 export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member"; promo?: string };
 type Session = {
   status: Status;
   full: boolean; // full access to every feature
   guest: boolean; // restricted planner
+  needsPayment: boolean; // approved Leader/Member without an active $5/month subscription
+  paymentChecking: boolean; // still confirming the subscription
+  paymentsLinked: boolean; // RevenueCat identity bound to this account
+  purchaseIdentityError: string | null;
   user: User | null;
   login: (username: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<User>;
@@ -50,6 +57,39 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<User | null>(null);
   const noticeAcked = useRef(false); // banner dismissed this session; ignore stale refreshes
+  const sub = useSubscription();
+  const rcIdentity = useRef<string | null>(null);
+  const [rcBoundTo, setRcBoundTo] = useState<string | null>(null);
+  const [purchaseIdentityError, setPurchaseIdentityError] = useState<string | null>(null);
+
+  // Bind RevenueCat to the account's stable id (restore, sign-in, sign-up); log out on sign-out.
+  // Usernames can be reused after an account is deleted, so the payments identity is the uid.
+  const username = status === "user" && user?.uid ? `deckit_${user.uid}` : undefined;
+  useEffect(() => {
+    if (!rcEnabled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        if (username && rcIdentity.current !== username) {
+          const { customerInfo } = await Purchases.logIn(username);
+          if (cancelled) return;
+          rcIdentity.current = username;
+          queryClient.setQueryData(["revenuecat", "customer-info"], customerInfo);
+          setPurchaseIdentityError(null);
+          setRcBoundTo(username);
+        } else if (!username && rcIdentity.current) {
+          rcIdentity.current = null;
+          setRcBoundTo(null);
+          await Purchases.logOut();
+        }
+      } catch (e) {
+        if (!cancelled) setPurchaseIdentityError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [username]);
 
   const fetchMe = useCallback(async (): Promise<User | null> => {
     const token = await storage.secureGet(TOKEN_KEY, "");
@@ -83,7 +123,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await storage.secureSet(TOKEN_KEY, data.access_token);
     await storage.removeItem(GUEST_KEY);
     noticeAcked.current = false;
-    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "", level: data.level ?? "", team: data.team ?? "", invite: data.invite ?? "" };
+    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "", fee_exempt: !!data.fee_exempt, level: data.level ?? "", team: data.team ?? "", invite: data.invite ?? "", uid: data.uid ?? "" };
     setUser(u);
     setStatus("user");
     return u;
@@ -189,9 +229,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [authFetch]);
 
   const value = useMemo(() => {
-    const full = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
-    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade };
-  }, [status, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade]);
+    const approved = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
+    const exempt = !!user && (user.role === "admin" || !!user.fee_exempt);
+    const paymentChecking = approved && !exempt && rcEnabled && (!username || rcBoundTo !== username || sub.isLoading);
+    const needsPayment = approved && !exempt && !paymentChecking && !sub.isSubscribed;
+    const full = approved && (exempt || (!paymentChecking && sub.isSubscribed));
+    const paymentsLinked = !!username && rcBoundTo === username;
+    return { status, full, guest: (status === "guest" || status === "user") && !full, needsPayment, paymentChecking, paymentsLinked, purchaseIdentityError, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade };
+  }, [status, user, username, sub.isLoading, sub.isSubscribed, rcBoundTo, purchaseIdentityError, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

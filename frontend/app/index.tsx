@@ -10,6 +10,7 @@ import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/compon
 import { deckShape, encodeLandings, NO_LANDINGS, parseLandings } from "@/src/deck";
 import type { JoistSize, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
+import { useSubscription } from "@/src/revenuecat";
 import { useSession } from "@/src/session";
 import { makeStyles } from "@/src/theme";
 
@@ -34,9 +35,11 @@ export default function InputScreen() {
   const [landings, setLandings] = useState<LandingsForm>(defaultLandings);
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
-  const { guest, status, user, logout, refresh, authFetch, ackNotice } = useSession();
+  const { guest, needsPayment, status, user, logout, refresh, authFetch, ackNotice } = useSession();
   const [pending, setPending] = useState(0);
   const isAdmin = user?.role === "admin";
+  const monthly = useSubscription().offerings?.current?.monthly?.product.priceString;
+  const fee = monthly ? `${monthly}/month` : "the monthly fee";
   const canUpgrade = guest && !!user && (user.access_request === "none" || user.access_request === "denied");
 
   // Re-check account on focus (picks up approvals) and load the admin's pending-request count.
@@ -169,7 +172,7 @@ export default function InputScreen() {
             <Text style={s.title} testID="app-title">Deck-It</Text>
             {guest ? (
               <View style={s.guestBadge} testID="guest-mode-badge">
-                <Text style={s.guestBadgeText}>{user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
+                <Text style={s.guestBadgeText}>{needsPayment ? "Subscription needed" : user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
               </View>
             ) : (
               <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}{user?.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}</Text>
@@ -179,6 +182,7 @@ export default function InputScreen() {
             badge={isAdmin ? pending : 0}
             items={[
               ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
+              ...(needsPayment || (!guest && !isAdmin && !user?.fee_exempt) ? [{ key: "subscribe", label: needsPayment ? "Subscribe" : "Subscription", icon: "credit-card-outline", testID: "menu-subscribe-button", onPress: () => router.push("/subscribe") }] : []),
               ...(canUpgrade ? [{ key: "upgrade", label: "Request full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", onPress: () => router.push("/upgrade") }] : []),
               ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", onPress: () => router.push("/team") }] : []),
               ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
@@ -224,7 +228,9 @@ export default function InputScreen() {
           {guest ? (
             <View style={s.guestNote} testID="guest-restrictions-note">
               <Text style={s.guestNoteText}>
-                {user?.access_request === "pending"
+                {needsPayment
+                  ? `Your full access is approved. Subscribe for ${fee} to unlock L-shapes, material lists, saving, team builds and PDF export. Until then: rectangle decks only.`
+                  : user?.access_request === "pending"
                   ? "Full access request pending approval. Until then: rectangle decks only, no material lists, saving or PDF export."
                   : user?.access_request === "denied"
                     ? "Full access request was denied. Rectangle decks only, no material lists, saving or PDF export."
@@ -232,6 +238,11 @@ export default function InputScreen() {
                       ? "Full access was removed by the admin. Rectangle decks only, no material lists, saving or PDF export."
                       : "Guest account: rectangle decks only, no material lists, saving or PDF export."}
               </Text>
+              {needsPayment && (
+                <Pressable testID="guest-subscribe-button" onPress={() => router.push("/subscribe")} style={({ pressed }) => [s.bannerBtn, s.upgradeBtn, pressed && s.pressed]} hitSlop={8}>
+                  <Text style={s.bannerBtnText}>{monthly ? `Subscribe · ${monthly}/month` : "Subscribe"}</Text>
+                </Pressable>
+              )}
               {canUpgrade && (
                 <Pressable testID="guest-upgrade-button" onPress={() => router.push("/upgrade")} style={({ pressed }) => [s.bannerBtn, s.upgradeBtn, pressed && s.pressed]} hitSlop={8}>
                   <Text style={s.bannerBtnText}>Request full access</Text>
