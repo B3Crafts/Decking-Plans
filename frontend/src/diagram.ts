@@ -107,22 +107,22 @@ export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): Leg
   const breakers = plan.composite?.breakers.length ?? 0;
   if (layer === "framing") {
     out.push(
-      { swatch: c.onDiagram, thin: true, label: `JOIST ${plan.joistSize} @ ${plan.input.joistSpacing}" OC` },
-      { swatch: c.brand, label: `BEAM ${plan.beamSize}` },
-      { swatch: c.onDiagram, label: `POST ${plan.postSize} (${plan.postCount})` },
+      { swatch: c.onDiagram, thin: true, label: `Joist ${plan.joistSize} @ ${plan.input.joistSpacing}" OC` },
+      { swatch: c.brand, label: `Beam ${plan.beamSize}` },
+      { swatch: c.onDiagram, label: `Post ${plan.postSize} (${plan.postCount})` },
     );
-    if (breakers) out.push({ swatch: c.brandSecondary, label: "DOUBLED JOIST AT BREAKER" });
+    if (breakers) out.push({ swatch: c.brandSecondary, label: "Doubled joist at breaker" });
   } else if (plan.composite) {
-    out.push({ swatch: c.diagramFrame, label: "SQUARE-EDGE PICTURE FRAME" });
-    if (breakers) out.push({ swatch: c.brandPrimary, label: `SQUARE-EDGE BREAKER (${breakers})` });
-    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} ROWS GROOVED COMPOSITE` });
+    out.push({ swatch: c.diagramFrame, label: "Square-edge picture frame" });
+    if (breakers) out.push({ swatch: c.brandPrimary, label: `Square-edge breaker (${breakers})` });
+    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} rows grooved composite` });
   } else {
-    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} ROWS OF 5/4x6 WOOD DECKING` });
+    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} rows of 5/4x6 wood decking` });
   }
-  if (plan.rail) out.push({ swatch: c.success, label: `${plan.input.railing.toUpperCase()} RAILING · ${plan.rail.posts.length} POSTS` });
+  if (plan.rail) out.push({ swatch: c.success, label: `${plan.input.railing === "wood" ? "Wood" : "Aluminum"} railing · ${plan.rail.posts.length} posts` });
   const st = plan.stairs;
-  if (st) out.push({ swatch: c.diagramStairs, label: `STAIRS ${st.label} · ${ftIn(st.widthIn)} W · ${st.risers} RISERS` });
-  if (st?.rail) out.push({ swatch: c.success, label: `STAIR RAIL · ${st.rail.posts.length} POSTS` });
+  if (st) out.push({ swatch: c.diagramStairs, label: `Stairs ${st.label.toLowerCase()} · ${ftIn(st.widthIn)} wide · ${st.risers} risers` });
+  if (st?.rail) out.push({ swatch: c.success, label: `Stair rail · ${st.rail.posts.length} posts` });
   return out;
 }
 

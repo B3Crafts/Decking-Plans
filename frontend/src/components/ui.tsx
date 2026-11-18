@@ -1,15 +1,21 @@
 import * as Haptics from "expo-haptics";
-import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ReactNode } from "react";
+import { Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
 
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
-export function SectionLabel({ index, title }: { index: string; title: string }) {
+export function SectionLabel({ title }: { index?: string; title: string }) {
+  const s = useStyles();
+  return <Text style={s.sectionTitle}>{title}</Text>;
+}
+
+// Inset-grouped white card. Fields inside draw a hairline on top; the first one is clipped away.
+export function Card({ children, style, testID }: { children: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const s = useStyles();
   return (
-    <View style={s.sectionRow}>
-      <Text style={s.sectionIndex}>{index}</Text>
-      <Text style={s.sectionTitle}>{title}</Text>
+    <View style={[s.card, style]} testID={testID}>
+      <View style={s.cardInner}>{children}</View>
     </View>
   );
 }
@@ -29,10 +35,10 @@ export function DimInput({ label, feet, inches, onFeet, onInches, testID, error 
   const { colors } = useTheme();
   const clean = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 3);
   return (
-    <View style={[s.dimBlock, error && s.dimError]} testID={testID}>
-      <Text style={s.dimLabel}>{label}</Text>
+    <View style={s.field} testID={testID}>
+      <Text style={[s.label, error && s.labelError]}>{label}</Text>
       <View style={s.dimRow}>
-        <View style={s.dimCell}>
+        <View style={[s.dimCell, error && s.dimCellError]}>
           <TextInput
             testID={`${testID}-feet`}
             value={feet}
@@ -43,9 +49,9 @@ export function DimInput({ label, feet, inches, onFeet, onInches, testID, error 
             style={s.dimValue}
             maxLength={3}
           />
-          <Text style={s.dimUnit}>FT</Text>
+          <Text style={s.dimUnit}>ft</Text>
         </View>
-        <View style={[s.dimCell, s.dimCellRight]}>
+        <View style={[s.dimCell, error && s.dimCellError]}>
           <TextInput
             testID={`${testID}-inches`}
             value={inches}
@@ -59,7 +65,7 @@ export function DimInput({ label, feet, inches, onFeet, onInches, testID, error 
             style={s.dimValue}
             maxLength={2}
           />
-          <Text style={s.dimUnit}>IN</Text>
+          <Text style={s.dimUnit}>in</Text>
         </View>
       </View>
     </View>
@@ -75,29 +81,15 @@ type SegProps<T> = {
   columns?: number; // wrap into rows of N when there are many options
 };
 
+// iOS-style segmented control: grey track, white raised thumb on the active option.
 export function Segmented<T extends string | number | boolean>({ label, options, value, onChange, testID, columns }: SegProps<T>) {
   const s = useStyles();
   return (
-    <View style={s.segBlock} testID={testID}>
-      <Text style={s.dimLabel}>{label}</Text>
-      <View style={[s.segRow, !!columns && s.segWrap]}>
-        {options.map((o, i) => {
+    <View style={s.field} testID={testID}>
+      <Text style={s.label}>{label}</Text>
+      <View style={[s.segTrack, !!columns && s.segWrap]}>
+        {options.map((o) => {
           const active = o.value === value;
-          if (columns) {
-            return (
-              <Pressable
-                key={String(o.value)}
-                testID={`${testID}-${String(o.value)}`}
-                onPress={() => {
-                  if (Platform.OS !== "web") Haptics.selectionAsync();
-                  onChange(o.value);
-                }}
-                style={[s.segItem, s.segCell, { flexBasis: `${100 / columns}%` }, i % columns > 0 && s.segItemBorder, i >= columns && s.segCellTop, active && s.segActive]}
-              >
-                <Text style={[s.segText, s.segTextSmall, active && s.segTextActive]} numberOfLines={1} adjustsFontSizeToFit>{o.label}</Text>
-              </Pressable>
-            );
-          }
           return (
             <Pressable
               key={String(o.value)}
@@ -106,9 +98,11 @@ export function Segmented<T extends string | number | boolean>({ label, options,
                 if (Platform.OS !== "web") Haptics.selectionAsync();
                 onChange(o.value);
               }}
-              style={[s.segItem, i > 0 && s.segItemBorder, active && s.segActive]}
+              style={[s.segItem, !!columns && { flexBasis: `${100 / columns - 1}%`, flexGrow: 0 }, active && s.segActive]}
             >
-              <Text style={[s.segText, active && s.segTextActive]}>{o.label}</Text>
+              <Text style={[s.segText, active && s.segTextActive]} numberOfLines={1} adjustsFontSizeToFit>
+                {o.label}
+              </Text>
             </Pressable>
           );
         })}
@@ -123,43 +117,55 @@ export function BigButton({ label, onPress, testID, variant = "primary" }: { lab
     <Pressable
       testID={testID}
       onPress={() => {
-        if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onPress();
       }}
       style={({ pressed }) => [s.btn, variant === "dark" ? s.btnDark : s.btnPrimary, pressed && s.btnPressed]}
     >
-      {({ pressed }) => <Text style={[s.btnText, variant === "dark" && !pressed && s.btnTextDark]}>{label}</Text>}
+      <Text style={[s.btnText, variant === "dark" && s.btnTextDark]}>{label}</Text>
     </Pressable>
   );
 }
 
 const useStyles = makeStyles((c) => ({
-  sectionRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 24, paddingBottom: 8 },
-  sectionIndex: { fontFamily: fonts.mono, fontSize: 12, color: c.onBrandPrimary, backgroundColor: c.brandPrimary, paddingHorizontal: 6, paddingVertical: 2 },
-  sectionTitle: { fontFamily: fonts.display, fontSize: 14, fontWeight: "800", letterSpacing: 1.5, color: c.onSurface },
-  dimBlock: { borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
-  dimError: { backgroundColor: c.brandTertiary },
-  dimLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, paddingHorizontal: 16, paddingTop: 12 },
-  dimRow: { flexDirection: "row" },
-  dimCell: { flex: 1, flexDirection: "row", alignItems: "flex-end", paddingHorizontal: 16, paddingBottom: 8 },
-  dimCellRight: { borderLeftWidth: 2, borderColor: c.border },
-  dimValue: { flex: 1, fontFamily: fonts.mono, fontSize: 40, fontWeight: "700", color: c.onSurface, paddingVertical: 4, minHeight: 56 },
-  dimUnit: { fontFamily: fonts.display, fontSize: 16, fontWeight: "800", color: c.brand, paddingBottom: 12 },
-  segBlock: { borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
-  segRow: { flexDirection: "row", marginTop: 8, borderTopWidth: 2, borderColor: c.border },
-  segItem: { flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary },
-  segItemBorder: { borderLeftWidth: 2, borderColor: c.border },
+  sectionTitle: { fontFamily: fonts.textBold, fontSize: 13, color: c.muted, paddingHorizontal: 32, paddingTop: 24, paddingBottom: 8 },
+  card: {
+    marginHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: c.surfaceSecondary,
+    overflow: "hidden",
+    shadowColor: c.shadow,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  cardInner: { marginTop: -StyleSheet.hairlineWidth },
+  field: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  label: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface, marginBottom: 8 },
+  labelError: { color: c.error },
+  dimRow: { flexDirection: "row", gap: 8 },
+  dimCell: { flex: 1, flexDirection: "row", alignItems: "center", borderRadius: 12, backgroundColor: c.surfaceTertiary, paddingHorizontal: 14 },
+  dimCellError: { backgroundColor: c.errorSoft },
+  dimValue: { flex: 1, minWidth: 0, fontFamily: fonts.mono, fontSize: 22, color: c.onSurface, minHeight: 48, paddingVertical: 0 },
+  dimUnit: { fontFamily: fonts.text, fontSize: 14, color: c.muted },
+  segTrack: { flexDirection: "row", padding: 2, borderRadius: 9, backgroundColor: c.surfaceTertiary, gap: 2 },
   segWrap: { flexWrap: "wrap" },
-  segCell: { flexGrow: 0, flexShrink: 0, paddingHorizontal: 4 },
-  segCellTop: { borderTopWidth: 2, borderColor: c.border },
-  segTextSmall: { fontSize: 12 },
-  segActive: { backgroundColor: c.surfaceInverse },
-  segText: { fontFamily: fonts.mono, fontSize: 14, fontWeight: "700", color: c.onSurface },
-  segTextActive: { color: c.brand },
-  btn: { minHeight: 60, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: c.border },
+  segItem: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 7, paddingHorizontal: 6 },
+  segActive: {
+    backgroundColor: c.surfaceSecondary,
+    shadowColor: c.shadow,
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  segText: { fontFamily: fonts.text, fontSize: 13, color: c.muted },
+  segTextActive: { fontFamily: fonts.textBold, color: c.onSurface },
+  btn: { minHeight: 52, borderRadius: 999, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   btnPrimary: { backgroundColor: c.brandPrimary },
-  btnDark: { backgroundColor: c.surfaceInverse },
-  btnPressed: { backgroundColor: c.surfaceSecondary },
-  btnText: { fontFamily: fonts.display, fontSize: 18, fontWeight: "900", letterSpacing: 2, color: c.onBrandPrimary },
-  btnTextDark: { color: c.onSurfaceInverse },
+  btnDark: { backgroundColor: c.surfaceTertiary },
+  btnPressed: { opacity: 0.8 },
+  btnText: { fontFamily: fonts.textBold, fontSize: 16, color: c.onBrandPrimary },
+  btnTextDark: { color: c.onSurface },
 }));

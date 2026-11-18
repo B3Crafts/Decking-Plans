@@ -1,40 +1,41 @@
 {
-  "app_name": "Blueprint Deck Pro",
-  "personality": "5 Brutalist Mobile",
-  "personality_one_liner": "A highly operational, rugged, blueprint-style construction calculator built for the job site.",
+  "app_name": "Deck Planner",
+  "personality": "1 iOS-Native Clean",
+  "personality_one_liner": "A precise, airy planner that transforms complex measurements into clear blueprints with zero visual noise.",
   "color": {
-    "surface": "#F4F4F0",
-    "onSurface": "#111111",
+    "surface": "#F7F7F6",
+    "onSurface": "#1C1C1E",
     "surfaceSecondary": "#FFFFFF",
-    "onSurfaceSecondary": "#111111",
-    "surfaceTertiary": "#E5E5DF",
-    "onSurfaceTertiary": "#111111",
-    "surfaceInverse": "#111111",
-    "onSurfaceInverse": "#F4F4F0",
-    "brand": "#FF5A00",
-    "brandPrimary": "#FF5A00",
-    "onBrandPrimary": "#111111",
-    "brandSecondary": "#FF8A4C",
-    "onBrandSecondary": "#111111",
-    "brandTertiary": "#FFD3B2",
-    "onBrandTertiary": "#111111",
-    "success": "#00A859",
+    "onSurfaceSecondary": "#1C1C1E",
+    "surfaceTertiary": "#EFEFF0",
+    "onSurfaceTertiary": "#1C1C1E",
+    "surfaceInverse": "#1C1C1E",
+    "onSurfaceInverse": "#FFFFFF",
+    "brand": "#2C5A48",
+    "onBrand": "#FFFFFF",
+    "brandPrimary": "#2C5A48",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#427A64",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#E7EFEA",
+    "onBrandTertiary": "#2C5A48",
+    "success": "#34C759",
     "onSuccess": "#FFFFFF",
-    "warning": "#FFB800",
-    "onWarning": "#111111",
-    "error": "#E63946",
+    "warning": "#FF9500",
+    "onWarning": "#FFFFFF",
+    "error": "#FF3B30",
     "onError": "#FFFFFF",
-    "info": "#111111",
+    "info": "#007AFF",
     "onInfo": "#FFFFFF",
-    "border": "#111111",
-    "borderStrong": "#111111",
-    "divider": "#111111",
-    "muted": "#666666",
-    "onBrand": "#111111"
+    "border": "#E5E5EA",
+    "borderStrong": "#D1D1D6",
+    "divider": "#E5E5EA",
+    "muted": "#8E8E93"
   },
   "typography": {
-    "displayFontFamily": "Archivo",
-    "textFontFamily": "JetBrains Mono",
+    "displayFontFamily": "Plus Jakarta Sans",
+    "textFontFamily": "Plus Jakarta Sans",
+    "monoFontFamily": "Space Grotesk",
     "scale": {
       "sm": 12,
       "base": 14,
@@ -44,7 +45,7 @@
     }
   },
   "spacing": {
-    "rule": "Intentional imbalance, rigid grids, exposing structural space.",
+    "rule": "Generous iOS-style padding. Group related inputs into inset cards.",
     "xs": 4,
     "sm": 8,
     "md": 12,
@@ -54,18 +55,25 @@
     "3xl": 48
   },
   "radius_tokens": {
-    "sm": 0,
-    "md": 0,
-    "lg": 0,
-    "pill": 0
+    "sm": 8,
+    "md": 12,
+    "lg": 20,
+    "pill": 999
   },
-  "shadow_tier": "0",
+  "shadow_tier": "1",
   "navigation": "stack_only",
-  "icon_set": "Phosphor",
+  "icon_set": "Ionicons",
   "glassmorphism": {
-    "enabled": "false",
-    "do's": [],
-    "dont's": ["No glassmorphism, clashes with Brutalist utility"]
+    "enabled": true,
+    "do's": [
+      "Use blur on sticky bottom CTA bars to let scrolling content peek through",
+      "Use blur on bottom sheets containing the material list",
+      "Use blur on sticky top headers"
+    ],
+    "dont's": [
+      "Don't blur individual input fields or segmented controls",
+      "Don't blur the blueprint diagram sheet"
+    ]
   },
   "platform_libraries": {
     "glass": {
@@ -81,40 +89,40 @@
   },
   "screens": [
     {
-      "name": "Input",
-      "purpose": "A rugged, high-contrast form for inputting deck dimensions in imperial units.",
+      "name": "Planner (Measurement Entry)",
+      "purpose": "A streamlined form to capture deck specifications without overwhelming the user.",
       "states": {
-        "loading": "Centered industrial orange spinner with mono 'CALCULATING...'",
-        "empty": "N/A",
-        "error": "Hard-edged black box with red mono text overlay"
+        "loading": "Centered spinner during blueprint generation",
+        "empty": "Default sensible values pre-filled",
+        "error": "Inline red text below the specific dimension input that failed validation"
       },
-      "layout": "Header reads 'DECK PLANNER' in huge Archivo font with a 2pt horizontal black divider beneath. The layout uses hard vertical stacking: each input field spans full width. Label placed horizontally adjacent or above, with the value set in oversized JetBrains Mono. Use large, chunky segment controls for board width and joist spacing rather than dropdowns. Submit CTA is sticky at bottom: full-bleed or heavily bordered button labeled 'GENERATE BLUEPRINT'."
+      "layout": "Use an iOS 'Inset Grouped' layout. Group related inputs (e.g., 'Dimensions', 'Materials', 'Stairs') into white cards (surfaceSecondary) with lg radius, sitting on the light grey surface. Inside the cards, stack fields vertically separated by a 0.5pt divider. The 'Generate Blueprint' CTA MUST be pinned to the bottom inside a frosted glass container so it's always reachable while scrolling through the long form."
     },
     {
-      "name": "Results",
-      "purpose": "A dual-function display showing the top-down SVG deck blueprint and a tabulated material list.",
+      "name": "Blueprint and Material List",
+      "purpose": "Display the generated SVG diagram and the required materials clearly.",
       "states": {
-        "loading": "Centered industrial orange spinner with mono 'PREPARING BLUEPRINT...'",
-        "empty": "Illustration of a ruler/blueprint with 'Enter stats first'.",
-        "error": "Hard-edged black box with red mono text overlay"
+        "loading": "Skeleton of the blueprint loading",
+        "empty": "N/A",
+        "error": "Failed to load diagram, retry button"
       },
-      "layout": "Top section features the SVG 'Top-down Framing Diagram', encapsulated inside a 2pt `#111111` border with a newsprint-white background, resembling an architectural drawing. Below the diagram, an edge-to-edge tabular data layout splits materials into Frames, Decking, and Hardware. Use 'JetBrains Mono' for all quantities to enforce the structured, receipt-like table feel. A sticky bottom CTA 'BACK TO ENTRY' allows reconfiguration natively."
+      "layout": "The Blueprint SVG sits on a pure white canvas filling the top portion of the screen (or the whole screen), allowing native pinch/pan. The Material List and Summary Stats are housed in a draggable bottom sheet (@gorhom/bottom-sheet) that overlays the blueprint. This keeps the screen uncluttered while allowing easy access to the data."
     }
   ],
   "images": {
-    "hero_construction": {
-      "url": "https://images.unsplash.com/photo-1574120583586-de8847ae992c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzR8MHwxfHNlYXJjaHwyfHx3b29kZW4lMjBkZWNrJTIwY29uc3RydWN0aW9uJTIwcGF0aW98ZW58MHx8fHwxNzk0ODc4Mzc4fDA&ixlib=rb-4.1.0&q=85",
-      "alt": "brown wooden deck setting the construction theme"
+    "welcome_banner_bg": {
+      "url": "https://images.pexels.com/photos/28084136/pexels-photo-28084136.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "alt": "Clean minimalist wood desk representing carpentry and planning"
     }
   },
   "instructions_to_main_agent": [
-    "Use Brutalist style: hard lines, 2pt `#111111` dividers for every input block, absolute zero border-radius.",
-    "Do not use modal popups; use straight navigation stack.",
-    "For Imperial inputs, split the values into feet (ft) and inches (in) prominently using a massive mono font.",
-    "The SVG rendered must match the brutalist aesthetics—using simple black strokes, white, and subtle orange accents to illustrate joists/beams/posts rather than hyper-realistic rendering.",
-    "Categorize the material list into strong tabular rows with the label aligned left and quantity aligned right in mono font, separated by thick raw borders.",
-    "Primary button should have an aggressive tactile click (haptic feedback) and a high-contrast state flip using color instead of scale for the pressed variant.",
-    "No indigo/blue/violet per standard rules. Do not use border-radius anywhere, it breaks the Brutalist personality completely.",
-    "Never rely on glassmorphism here; it clashes directly with the utilitarian construction theme."
+    "REPLACE existing Blackout colors with the new light, airy iOS-Native Clean palette. Use the provided surface/surfaceSecondary/brand colors.",
+    "BORDERS: Remove all 2px harsh borders. Use 0.5pt 'border' (#E5E5EA) for dividers between grouped list items. Cards and inputs should rely on elevation (shadow 1) and color contrast (surfaceTertiary vs surfaceSecondary), not heavy outlines.",
+    "SEGMENTED CONTROLS: Restyle them to look native iOS. Track is surfaceTertiary, thumb is surfaceSecondary with a subtle shadow (tier 1). Radius sm (8px).",
+    "DIMENSION INPUTS: Instead of bulky rectangles, use soft rounded boxes (radius md: 12px) filled with surfaceTertiary and no borders. Use monoFontFamily (Space Grotesk) for the numbers so they align cleanly.",
+    "BUTTONS: The main 'Generate' button should be pill-shaped or lg-radius, sticky at the bottom of the screen inside a glass/blurred container so content scrolls behind it. Use brandPrimary for the background.",
+    "TYPOGRAPHY: Ditch the 36px uppercase headers. Use standard iOS title sizing (e.g., 24px or 28px max for headers, 16px/14px for labels). Keep capitalization normal (Sentence case or Title case), no aggressive ALL CAPS.",
+    "LAYOUT - INSET GROUPED: For the Planner screen, wrap form sections in surfaceSecondary cards with lg radius. This breaks up the long wall of inputs and makes it digestible.",
+    "LAYOUT - BLUEPRINT: Use a bottom sheet for the material list and summary stats. The SVG diagram should take center stage on a white sheet."
   ]
 }

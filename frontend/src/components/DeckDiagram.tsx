@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 
 import { DeckPlan } from "@/src/deck";
@@ -20,8 +20,8 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
     <View style={s.wrap} testID="deck-diagram">
       <View style={s.layerRow}>
         {(["framing", "decking"] as Layer[]).map((l) => (
-          <Pressable key={l} testID={`diagram-layer-${l}`} onPress={() => setLayer(l)} style={[s.layerBtn, l === "decking" && s.layerBtnBorder, layer === l && s.layerActive]}>
-            <Text style={[s.layerText, layer === l && s.layerTextActive]}>{l.toUpperCase()}</Text>
+          <Pressable key={l} testID={`diagram-layer-${l}`} onPress={() => setLayer(l)} style={[s.layerBtn, layer === l && s.layerActive]}>
+            <Text style={[s.layerText, layer === l && s.layerTextActive]}>{l.charAt(0).toUpperCase() + l.slice(1)}</Text>
           </Pressable>
         ))}
       </View>
@@ -58,17 +58,16 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
 }
 
 const useStyles = makeStyles((c) => ({
-  wrap: { marginHorizontal: 16, borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
-  layerRow: { flexDirection: "row", borderBottomWidth: 2, borderColor: c.border },
-  layerBtn: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  layerBtnBorder: { borderLeftWidth: 2, borderColor: c.border },
-  layerActive: { backgroundColor: c.surfaceInverse },
-  layerText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", letterSpacing: 1, color: c.onSurface },
-  layerTextActive: { color: c.brand },
+  wrap: { marginHorizontal: 16, borderRadius: 20, overflow: "hidden", backgroundColor: c.surfaceSecondary, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  layerRow: { flexDirection: "row", margin: 12, marginBottom: 0, padding: 2, gap: 2, borderRadius: 9, backgroundColor: c.surfaceTertiary },
+  layerBtn: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 7 },
+  layerActive: { backgroundColor: c.surfaceSecondary, shadowColor: c.shadow, shadowOpacity: 0.1, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  layerText: { fontFamily: fonts.text, fontSize: 13, color: c.muted },
+  layerTextActive: { fontFamily: fonts.textBold, color: c.onSurface },
   canvas: { alignItems: "center", paddingVertical: 8, overflow: "hidden", backgroundColor: c.diagram },
-  legend: { borderTopWidth: 2, borderColor: c.border, padding: 12, gap: 8, backgroundColor: c.diagram },
+  legend: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 16, gap: 8, backgroundColor: c.diagram },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 8 },
-  swatch: { width: 16, height: 10 },
+  swatch: { width: 16, height: 10, borderRadius: 2 },
   swatchThin: { height: 3 },
-  legendText: { fontFamily: fonts.mono, fontSize: 12, color: c.onDiagram },
+  legendText: { fontFamily: fonts.text, fontSize: 12, color: c.onDiagram },
 }));

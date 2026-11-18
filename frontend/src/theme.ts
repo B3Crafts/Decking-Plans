@@ -40,49 +40,49 @@ const light = {
   // Surfaces: backgrounds, from the screen down to small fills.
   // Each `on` key is the text and icon color for that background.
   // ---------------------------------------------------------------------------
-  surface: "#0A0A0A", // primary canvas, most of every screen
-  onSurface: "#FFFFFF", // text and icons on the canvas
-  surfaceSecondary: "#161616", // cards, sheets, list rows
-  onSurfaceSecondary: "#FFFFFF", // text and icons on cards, sheets, rows
-  surfaceTertiary: "#2A2A2A", // input backgrounds, chips, deepest nesting
-  onSurfaceTertiary: "#FFFFFF", // text on inputs and chips; also muted text
-  surfaceInverse: "#FFFFFF", // tooltips, snackbars, anything popping against the theme
-  onSurfaceInverse: "#0A0A0A", // text and icons on the inverse surface
-  muted: "#9A9A9A", // subdued text on surface: captions, timestamps, placeholders
+  surface: "#F7F7F6", // primary canvas, most of every screen
+  onSurface: "#1C1C1E", // text and icons on the canvas
+  surfaceSecondary: "#FFFFFF", // cards, sheets, list rows
+  onSurfaceSecondary: "#1C1C1E", // text and icons on cards, sheets, rows
+  surfaceTertiary: "#EFEFF0", // input backgrounds, chips, deepest nesting
+  onSurfaceTertiary: "#1C1C1E", // text on inputs and chips; also muted text
+  surfaceInverse: "#1C1C1E", // tooltips, snackbars, anything popping against the theme
+  onSurfaceInverse: "#FFFFFF", // text and icons on the inverse surface
+  muted: "#6C6C70", // subdued text on surface: captions, timestamps, placeholders
 
   // ---------------------------------------------------------------------------
   // Brand: the identity color and the fills built from it.
   // Neutral by default; replace with the design guidelines values.
   // ---------------------------------------------------------------------------
-  brand: "#FF2D2D", // base hue, anchor only; Primary, Secondary, Tertiary are weights of it
+  brand: "#2C5A48", // base hue, anchor only; Primary, Secondary, Tertiary are weights of it
   onBrand: "#FFFFFF", // text and icons placed directly on brand
-  brandPrimary: "#FF2D2D", // primary CTA, active tab indicator, selected states
+  brandPrimary: "#2C5A48", // primary CTA, active tab indicator, selected states
   onBrandPrimary: "#FFFFFF", // text and icons on brandPrimary
-  brandSecondary: "#B3141C", // secondary CTA, less prominent accents
+  brandSecondary: "#427A64", // secondary CTA, less prominent accents
   onBrandSecondary: "#FFFFFF", // text and icons on brandSecondary
-  brandTertiary: "#4A0E12", // chips, tags, badges, subtle brand moments
-  onBrandTertiary: "#FFFFFF", // text and icons on brandTertiary
+  brandTertiary: "#E7EFEA", // chips, tags, badges, subtle brand moments
+  onBrandTertiary: "#2C5A48", // text and icons on brandTertiary
 
   // ---------------------------------------------------------------------------
   // Status: semantic only, never decorative. Fill for badges, banners and
   // toasts; the `on` key is text on that fill. The plain key is also safe as
   // text on `surface`.
   // ---------------------------------------------------------------------------
-  success: "#00A859",
+  success: "#34C759",
   onSuccess: "#FFFFFF",
-  warning: "#FFB800",
-  onWarning: "#111111",
-  error: "#E63946",
+  warning: "#FF9500",
+  onWarning: "#FFFFFF",
+  error: "#D70015",
   onError: "#FFFFFF",
-  info: "#111111",
+  info: "#007AFF",
   onInfo: "#FFFFFF",
 
   // ---------------------------------------------------------------------------
   // Lines
   // ---------------------------------------------------------------------------
-  border: "#FFFFFF", // hairline outline, 0.5pt or 1pt max: inputs, cards
-  borderStrong: "#FFFFFF", // focus rings, selected outlines, 1.5pt max
-  divider: "#FFFFFF", // subtle list separators
+  border: "#E5E5EA", // hairline outline, 0.5pt or 1pt max: inputs, cards
+  borderStrong: "#D1D1D6", // focus rings, selected outlines, 1.5pt max
+  divider: "#E5E5EA", // subtle list separators
 
   // Diagram: blueprint stays on a white sheet regardless of app background
   diagram: "#FFFFFF",
@@ -90,7 +90,12 @@ const light = {
   diagramMuted: "#8A8A8A",
   diagramFill: "#F4F4F4",
   diagramStairs: "#E2E2E2",
-  diagramFrame: "#FBD5D8",
+  diagramFrame: "#D5E6DC",
+
+  // Soft tints for inline banners
+  errorSoft: "#FFEDEC",
+  warningSoft: "#FFF4E5",
+  shadow: "#000000",
 };
 
 export type ThemeColors = typeof light;

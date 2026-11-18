@@ -1,0 +1,41 @@
+{
+  "summary": "Visual-restyle regression test (frontend only, 390x844 web preview). All functional flows PASS: login; Planner shows app-title 'Deck Planner', @username, menu-button, every segmented control (shape, attached, spacing, joist-size, footing, board-type, railing, stair-side, stair-pos, stair-width, wing-pos); ft/in units visible inside the input boxes (unit right edge inside cell); area-value updates (16x12=192 -> 20x12=240); options select; inches clamp to 11; input-error 'Width and depth must be at least 4 ft.' for 3 ft with red fields; L-shape wing error shown. Results: back-to-entry-button top-left (44px tall), results-title 'Blueprint', 3 stats, framing/decking toggle changes SVG, warnings, 5 material groups for admin, material-list-locked + no menu for guest. Results menu -> save-build-button -> sheet -> save-toast 'Saved for TEST_Restyle L', kicker shows customer, menu label becomes 'Update build'; export-pdf-button tapped with no error toast. L-shape + wing stairs blueprint renders. Planner menu (Notifications, Saved builds, Log out) all work; saved builds -> EDIT shows editing-banner 'Editing · TEST_Edit Flow' with values prefilled, stop-editing-button removes it; logout -> /login. Signup (guest, TEST user) -> welcome-card + guest-mode-badge + guest-restrictions-note; welcome-dismiss works. No horizontal overflow (scrollWidth 390). Issues found: Size/Area stat values cut off with an ellipsis on web for dimensions with inches or large areas; muted grey text has low contrast; the shared Segmented restyle leaked into signup/notifications; the save sheet and diagram legend are still ALL CAPS/brutalist. No deprecated Expo packages detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Results Stat cards", "issue": "On web, the stat values are cut off with an ellipsis because adjustsFontSizeToFit does nothing on react-native-web. At 390px each card is 90px wide: 99' 11\" x 87' 7\" shows as \"99' 11\" x 8...\" (needs 113px) and 8751.0 sq ft shows as \"8751.0 sq ...\". Any size with inches (e.g. 16' 6\" x 12' 3\") is about 100px, so it will also be cut. Native shrinks the font instead. Fix: give the Size stat more flex (e.g. flex 1.6), use a smaller font on web, or allow 2 lines. Reference: /app/frontend/app/results.tsx:203,219-222", "testID": "stat-size", "priority": "medium"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Global (theme)", "issues": ["muted #8E8E93 is only about 3.3:1 on white, 3.1:1 on #F7F7F6 and 2.8:1 on the #EFEFF0 segment track. This is below WCAG AA 4.5:1 for 12-14px text: section titles, inactive segment labels, ft/in units, stat labels, material specs, disclaimer and the 'Top-down plan' kicker. Use something like #6C6C70 for small text. Reference: /app/frontend/src/theme.ts:51"]},
+      {"screen": "Signup / Notifications (shared Segmented)", "issues": ["Segmented now uses the card 'field' style: white background, hairline top border, 16px padding and a 14px bold dark label. Outside a Card this shows as a full-width white strip. Its 'ACCOUNT TYPE' / 'VIEW' label no longer matches the other small grey letter-spaced labels on those screens. Reference: /app/frontend/src/components/ui.tsx:88-89,144-145"]},
+      {"screen": "Blueprint flow - SaveBuildSheet", "issues": ["The sheet still uses the old style ('SAVE BUILD', 'CUSTOMER NAME', 'CANCEL', 'SAVE', 'ENTER A CUSTOMER NAME.', square top with a 2px border). This clashes with the restyled Blueprint screen and the rounded sentence-case look. Reference: /app/frontend/src/components/SaveBuildSheet.tsx:52-62,73-74"]},
+      {"screen": "Blueprint - diagram legend", "issues": ["Legend labels are ALL CAPS (JOIST 2x10 @ 16\" OC, STAIRS FRONT · 4' W · 8 RISERS), which does not match sentence case. Reference: /app/frontend/src/diagram.ts:110-125"]},
+      {"screen": "Planner / Results touch targets", "issues": ["Segment items are 40px tall and the diagram layer buttons are 36px, both under the 44px minimum. Banner action button is 36px (it has hitSlop 8, so OK). Reference: ui.tsx:154, DeckDiagram.tsx:63"]},
+      {"screen": "Planner copy", "issues": ["'Diamond Pier' is in title case while other options are in sentence case (minor; may be intended as a brand name)."]},
+      {"screen": "Login / Saved / Notifications / Signup", "issues": ["Still use the old ALL-CAPS square-card style (expected per scope; everything works). Visually inconsistent with the new Planner/Blueprint look."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/02_planner_top.png", ".screenshots/05_results_top.png", ".screenshots/17_toast.png", ".screenshots/21_editing.png", ".screenshots/24_welcome.png", ".screenshots/26_big.png"],
+  "action_items": [
+    "Fix stat value truncation on web for Size/Area (results.tsx Stat): more flex for Size, smaller font, or 2 lines; adjustsFontSizeToFit is ignored on web",
+    "Darken the muted color for small text to reach 4.5:1 contrast (theme.ts muted)",
+    "Make Segmented's white field style apply only inside Card (e.g. a 'plain' prop or move the field styling into Card), so signup/notifications don't get a white strip and mismatched label",
+    "Restyle SaveBuildSheet to sentence case + rounded top corners, matching the Blueprint screen",
+    "Sentence-case the diagram legend labels in src/diagram.ts",
+    "Optional: raise segment items to 44px minHeight and layer toggle buttons to 44px"
+  ],
+  "critical_code_review_comments": [
+    "results.tsx: statBorder is now an empty style object and the border prop is unused. Remove them. Same for layerBtnBorder in DeckDiagram.tsx",
+    "HeaderMenu dropdown is anchored at a fixed marginTop insets.top+64, not measured from the button. On the Results header (shorter) it sits a bit lower than on the Planner. Works, but it is not truly anchored",
+    "Planner stays mounted under Results, so two menu-button elements exist in the DOM (only one visible). Tests must use :visible"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% functional flows passed; 1 medium UI bug + design issues"},
+  "seed_data_creation": "Created guest user test_rs4918 (email delivered@resend.dev) and deleted it via DELETE /api/admin/users/test_rs4918 (200). Saved builds are device-local (browser storage, fresh context) and were not persisted server-side. Admin not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Builds are stored in local storage (src/builds.ts), not on the backend. The Planner remains mounted under Results/Saved, so use [data-testid=menu-button]:visible. SaveBuildSheet slides in: wait about 1s after save-build-sheet appears before clicking confirm, or you get 'outside of viewport'. The username is lowercased on signup.",
+  "rca_of_issue": "Stat truncation: Stat uses numberOfLines={1} adjustsFontSizeToFit. react-native-web does not support adjustsFontSizeToFit, so 3 equal cards of about 90px with 16px mono text overflow and get text-overflow: ellipsis. Reproduce: 99'11\" x 87'7\" -> Generate -> stat-size scrollWidth 113 > clientWidth 90."
+}

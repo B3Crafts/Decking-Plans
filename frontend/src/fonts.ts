@@ -1,9 +1,13 @@
 export const fonts = {
-  display: "Archivo",
-  mono: "JetBrainsMono",
+  display: "PlusJakartaSans-Bold", // titles and headings
+  textBold: "PlusJakartaSans-SemiBold", // labels, buttons, emphasis
+  text: "PlusJakartaSans-Medium", // body copy
+  mono: "SpaceGrotesk-SemiBold", // numbers and measurements
 };
 
 export const fontAssets = {
-  Archivo: require("../assets/fonts/Archivo.ttf"),
-  JetBrainsMono: require("../assets/fonts/JetBrainsMono-Bold.ttf"),
+  "PlusJakartaSans-Bold": require("../assets/fonts/PlusJakartaSans-Bold.ttf"),
+  "PlusJakartaSans-SemiBold": require("../assets/fonts/PlusJakartaSans-SemiBold.ttf"),
+  "PlusJakartaSans-Medium": require("../assets/fonts/PlusJakartaSans-Medium.ttf"),
+  "SpaceGrotesk-SemiBold": require("../assets/fonts/SpaceGrotesk-SemiBold.ttf"),
 };

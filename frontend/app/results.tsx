@@ -1,7 +1,7 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { saveBuild } from "@/src/builds";
@@ -74,7 +74,7 @@ export default function ResultsScreen() {
     try {
       await exportBlueprintPdf(plan, colors, customer || undefined);
     } catch {
-      flash("COULD NOT CREATE PDF. TRY AGAIN.");
+      flash("Could not create PDF. Try again.");
     } finally {
       setExporting(false);
     }
@@ -98,9 +98,9 @@ export default function ResultsScreen() {
       setBuildId(saved.id);
       setCustomer(saved.customer);
       setSheetOpen(false);
-      flash(`${updated ? "UPDATED" : "SAVED"} FOR ${saved.customer.toUpperCase()}`);
+      flash(`${updated ? "Updated" : "Saved"} for ${saved.customer}`);
     } catch {
-      flash("COULD NOT SAVE. TRY AGAIN.");
+      flash("Could not save. Try again.");
     } finally {
       savingRef.current = false;
     }
@@ -111,35 +111,35 @@ export default function ResultsScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <View style={s.headerRow}>
           <Pressable testID="back-to-entry-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
-            <MaterialDesignIcons name="arrow-left" size={20} color={colors.onSurface} />
-            <Text style={s.backText}>BACK</Text>
+            <MaterialDesignIcons name="chevron-left" size={26} color={colors.brand} />
+            <Text style={s.backText}>Back</Text>
           </Pressable>
           {plan && !guest && (
             <HeaderMenu
               items={[
-                { key: "save", label: buildId ? "UPDATE BUILD" : "SAVE BUILD", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true },
-                { key: "pdf", label: exporting ? "CREATING PDF..." : "EXPORT PDF", icon: "file-pdf-box", testID: "export-pdf-button", onPress: onExport },
+                { key: "save", label: buildId ? "Update build" : "Save build", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true },
+                { key: "pdf", label: exporting ? "Creating PDF..." : "Export PDF", icon: "file-pdf-box", testID: "export-pdf-button", onPress: onExport },
               ]}
             />
           )}
         </View>
-        <Text style={s.kicker}>{customer ? `CUSTOMER · ${customer.toUpperCase()}` : "SHEET A-1 · TOP-DOWN PLAN"}</Text>
-        <Text style={s.title} testID="results-title">BLUEPRINT</Text>
+        <Text style={s.title} testID="results-title">Blueprint</Text>
+        <Text style={s.kicker}>{customer ? `Customer · ${customer}` : "Top-down plan"}</Text>
       </View>
 
       {!plan ? (
         <View style={s.empty} testID="results-empty">
-          <Text style={s.emptyText}>ENTER STATS FIRST.</Text>
+          <Text style={s.emptyText}>Enter your deck measurements first.</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={s.scroll}>
           <View style={s.summary} testID="results-summary">
-            <Stat label="SIZE" value={`${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)}`} testID="stat-size" />
-            <Stat label="AREA" value={`${plan.areaSqFt.toFixed(1)} SF`} testID="stat-area" border />
-            <Stat label="JOIST SPAN" value={ftIn(plan.joistSpanIn)} testID="stat-span" border />
+            <Stat label="Size" value={`${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)}`} testID="stat-size" />
+            <Stat label="Area" value={`${plan.areaSqFt.toFixed(1)} sq ft`} testID="stat-area" />
+            <Stat label="Joist span" value={ftIn(plan.joistSpanIn)} testID="stat-span" />
           </View>
 
           <DeckDiagram plan={plan} />
@@ -147,25 +147,25 @@ export default function ResultsScreen() {
           {plan.warnings.length > 0 && (
             <View style={s.warnBox} testID="results-warnings">
               {plan.warnings.map((w) => (
-                <Text key={w} style={s.warnText}>! {w}</Text>
+                <Text key={w} style={s.warnText}>{w}</Text>
               ))}
             </View>
           )}
 
           {guest ? (
             <View style={s.locked} testID="material-list-locked">
-              <Text style={s.lockedTitle}>MATERIAL LIST LOCKED</Text>
+              <Text style={s.lockedTitle}>Material list locked</Text>
               <Text style={s.lockedText}>Full access unlocks the material list, saving builds and PDF export.</Text>
             </View>
           ) : (
             plan.groups.map((g) => (
             <View key={g.title} style={s.group} testID={`material-group-${g.title.toLowerCase()}`}>
               <View style={s.groupHead}>
-                <Text style={s.groupTitle}>{g.title}</Text>
-                <Text style={s.groupCount}>QTY</Text>
+                <Text style={s.groupTitle}>{g.title.charAt(0) + g.title.slice(1).toLowerCase()}</Text>
+                <Text style={s.groupCount}>Qty</Text>
               </View>
-              {g.items.map((it) => (
-                <View key={it.key} style={s.row} testID={`material-${it.key}`}>
+              {g.items.map((it, idx) => (
+                <View key={it.key} style={[s.row, idx > 0 && s.rowDivider]} testID={`material-${it.key}`}>
                   <View style={s.rowLeft}>
                     <Text style={s.rowName}>{it.name}</Text>
                     <Text style={s.rowSpec}>{it.spec}</Text>
@@ -195,51 +195,51 @@ export default function ResultsScreen() {
   );
 }
 
-function Stat({ label, value, testID, border }: { label: string; value: string; testID: string; border?: boolean }) {
+function Stat({ label, value, testID }: { label: string; value: string; testID: string }) {
   const s = useStyles();
   return (
-    <View style={[s.stat, border && s.statBorder]}>
+    <View style={s.stat}>
       <Text style={s.statLabel}>{label}</Text>
-      <Text style={s.statValue} testID={testID} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={s.statValue} testID={testID} numberOfLines={2}>{value}</Text>
     </View>
   );
 }
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
-  kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
-  title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
-  scroll: { paddingBottom: 24 },
-  summary: { flexDirection: "row", borderBottomWidth: 2, borderColor: c.border, marginBottom: 16, backgroundColor: c.surfaceInverse },
-  stat: { flex: 1, padding: 12 },
-  statBorder: { borderLeftWidth: 2, borderColor: c.surface },
-  statLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, letterSpacing: 1 },
-  statValue: { fontFamily: fonts.mono, fontSize: 16, fontWeight: "700", color: c.brand, marginTop: 4 },
-  warnBox: { margin: 16, marginBottom: 0, padding: 12, backgroundColor: c.warning, borderWidth: 2, borderColor: c.border, gap: 4 },
-  warnText: { fontFamily: fonts.mono, fontSize: 12, color: c.onWarning },
-  group: { marginTop: 24, borderTopWidth: 2, borderColor: c.border },
-  groupHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 8, backgroundColor: c.surfaceInverse },
-  groupTitle: { fontFamily: fonts.display, fontSize: 16, fontWeight: "900", letterSpacing: 2, color: c.brand },
-  groupCount: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse },
-  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, gap: 12 },
+  header: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: c.surface },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
+  backBtn: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingRight: 8, marginLeft: -6 },
+  backPressed: { opacity: 0.6 },
+  backText: { fontFamily: fonts.textBold, fontSize: 16, color: c.brand },
+  title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
+  kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
+  scroll: { paddingBottom: 32 },
+  summary: { flexDirection: "row", gap: 8, marginHorizontal: 16, marginBottom: 12 },
+  stat: { flex: 1, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 16, backgroundColor: c.surfaceSecondary, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  statLabel: { fontFamily: fonts.text, fontSize: 12, color: c.muted },
+  statValue: { fontFamily: fonts.mono, fontSize: 15, lineHeight: 20, color: c.onSurface, marginTop: 4 },
+  warnBox: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: c.warningSoft, gap: 6 },
+  warnText: { fontFamily: fonts.text, fontSize: 13, color: c.onSurface, lineHeight: 19 },
+  group: { marginTop: 16, marginHorizontal: 16, borderRadius: 20, overflow: "hidden", backgroundColor: c.surfaceSecondary, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  groupHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
+  groupTitle: { fontFamily: fonts.display, fontSize: 17, color: c.onSurface },
+  groupCount: { fontFamily: fonts.text, fontSize: 12, color: c.muted },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
   rowLeft: { flex: 1 },
-  rowName: { fontFamily: fonts.display, fontSize: 16, fontWeight: "700", color: c.onSurface },
-  rowSpec: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 2 },
-  rowQty: { fontFamily: fonts.mono, fontSize: 24, fontWeight: "700", color: c.onSurface },
-  rowUnit: { fontSize: 12, color: c.muted },
-  disclaimer: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, padding: 16 },
+  rowName: { fontFamily: fonts.textBold, fontSize: 15, color: c.onSurface },
+  rowSpec: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 2 },
+  rowQty: { fontFamily: fonts.mono, fontSize: 20, color: c.brand },
+  rowUnit: { fontFamily: fonts.text, fontSize: 12, color: c.muted },
+  disclaimer: { fontFamily: fonts.text, fontSize: 12, color: c.muted, padding: 20, lineHeight: 18 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  emptyText: { fontFamily: fonts.mono, fontSize: 16, color: c.onSurface },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
-  backBtn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44 },
-  backPressed: { backgroundColor: c.surfaceTertiary },
-  backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
-  locked: { marginTop: 24, marginHorizontal: 16, padding: 16, borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, gap: 6 },
-  lockedTitle: { fontFamily: fonts.display, fontSize: 18, fontWeight: "900", letterSpacing: 1.5, color: c.brand },
-  lockedText: { fontFamily: fonts.mono, fontSize: 13, color: c.onSurface },
+  emptyText: { fontFamily: fonts.text, fontSize: 16, color: c.muted },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
+  locked: { marginTop: 16, marginHorizontal: 16, padding: 16, borderRadius: 20, backgroundColor: c.brandTertiary, gap: 6 },
+  lockedTitle: { fontFamily: fonts.display, fontSize: 17, color: c.onBrandTertiary },
+  lockedText: { fontFamily: fonts.text, fontSize: 13, color: c.onSurface, lineHeight: 19 },
   flex1: { flex: 1 },
-  toast: { backgroundColor: c.surfaceInverse, padding: 12, marginBottom: 12, borderLeftWidth: 8, borderColor: c.brand },
-  toastText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse },
+  toast: { alignSelf: "center", backgroundColor: c.surfaceInverse, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 999 },
+  toastText: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurfaceInverse },
 }));

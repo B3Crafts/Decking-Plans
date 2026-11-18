@@ -32,8 +32,9 @@ export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSav
       <KeyboardAvoidingView behavior="padding" style={s.flex}>
         <Pressable style={s.backdrop} onPress={onClose} testID="save-sheet-backdrop" />
         <View style={[s.sheet, { paddingBottom: insets.bottom + 16 }]} testID="save-build-sheet">
-          <Text style={s.title}>{canUpdate ? "UPDATE BUILD" : "SAVE BUILD"}</Text>
-          <Text style={s.label}>CUSTOMER NAME</Text>
+          <View style={s.handle} />
+          <Text style={s.title}>{canUpdate ? "Update build" : "Save build"}</Text>
+          <Text style={s.label}>Customer name</Text>
           <TextInput
             testID="customer-name-input"
             value={name}
@@ -49,17 +50,17 @@ export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSav
             onSubmitEditing={() => submit(!canUpdate)}
             maxLength={60}
           />
-          {error && <Text style={s.error} testID="customer-name-error">ENTER A CUSTOMER NAME.</Text>}
+          {error && <Text style={s.error} testID="customer-name-error">Enter a customer name.</Text>}
           <View style={s.actions}>
             <View style={s.row}>
               <View style={s.flex1}>
-                <BigButton testID="save-build-cancel-button" label="CANCEL" variant="dark" onPress={onClose} />
+                <BigButton testID="save-build-cancel-button" label="Cancel" variant="dark" onPress={onClose} />
               </View>
               <View style={s.flex1}>
-                <BigButton testID="save-build-confirm-button" label={canUpdate ? "UPDATE" : "SAVE"} onPress={() => submit(false)} />
+                <BigButton testID="save-build-confirm-button" label={canUpdate ? "Update" : "Save"} onPress={() => submit(false)} />
               </View>
             </View>
-            {canUpdate && <BigButton testID="save-build-as-new-button" label="SAVE AS NEW" variant="dark" onPress={() => submit(true)} />}
+            {canUpdate && <BigButton testID="save-build-as-new-button" label="Save as new" variant="dark" onPress={() => submit(true)} />}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -69,13 +70,14 @@ export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSav
 
 const useStyles = makeStyles((c) => ({
   flex: { flex: 1, justifyContent: "flex-end" },
-  backdrop: { ...({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const), backgroundColor: "rgba(0,0,0,0.6)" },
-  sheet: { backgroundColor: c.surface, borderTopWidth: 2, borderColor: c.border, padding: 16 },
-  title: { fontFamily: fonts.display, fontSize: 24, fontWeight: "900", color: c.onSurface, letterSpacing: 1 },
-  label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
-  input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 52 },
-  inputError: { borderColor: c.error },
-  error: { fontFamily: fonts.mono, fontSize: 12, color: c.error, marginTop: 8 },
+  backdrop: { ...({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const), backgroundColor: "rgba(0,0,0,0.3)" },
+  sheet: { backgroundColor: c.surfaceSecondary, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingTop: 12 },
+  handle: { alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: c.borderStrong, marginBottom: 12 },
+  title: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface },
+  label: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface, marginTop: 16, marginBottom: 8 },
+  input: { borderRadius: 12, backgroundColor: c.surfaceTertiary, color: c.onSurface, fontFamily: fonts.text, fontSize: 16, paddingHorizontal: 14, minHeight: 48 },
+  inputError: { backgroundColor: c.errorSoft },
+  error: { fontFamily: fonts.textBold, fontSize: 13, color: c.error, marginTop: 8 },
   actions: { gap: 8, marginTop: 16 },
   row: { flexDirection: "row", gap: 8 },
   flex1: { flex: 1 },

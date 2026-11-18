@@ -1,11 +1,11 @@
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderMenu } from "@/src/components/HeaderMenu";
-import { BigButton, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
+import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
 import { deckShape } from "@/src/deck";
 import type { JoistSize, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
@@ -119,17 +119,17 @@ export default function InputScreen() {
 
   const wingError = (): string | null => {
     if (!isL) return null;
-    if (ww < 48 || wd < 48) return "WING WIDTH AND DEPTH MUST BE AT LEAST 4 FT.";
-    if (frontWing && ww >= w) return "FRONT WING MUST BE NARROWER THAN THE MAIN WIDTH.";
-    if (!frontWing && wd >= d) return "SIDE WING MUST BE SHALLOWER THAN THE MAIN DEPTH.";
-    if (ww > 1200 || wd > 1200) return "MAX SIZE IS 100 FT PER SIDE.";
+    if (ww < 48 || wd < 48) return "Wing width and depth must be at least 4 ft.";
+    if (frontWing && ww >= w) return "Front wing must be narrower than the main width.";
+    if (!frontWing && wd >= d) return "Side wing must be shallower than the main depth.";
+    if (ww > 1200 || wd > 1200) return "Max size is 100 ft per side.";
     return null;
   };
 
   const validate = (): string | null => {
-    if (w < 48 || d < 48) return "WIDTH AND DEPTH MUST BE AT LEAST 4 FT.";
-    if (w > 1200 || d > 1200) return "MAX SIZE IS 100 FT PER SIDE.";
-    if (h < 6) return "HEIGHT MUST BE AT LEAST 6 IN.";
+    if (w < 48 || d < 48) return "Width and depth must be at least 4 ft.";
+    if (w > 1200 || d > 1200) return "Max size is 100 ft per side.";
+    if (h < 6) return "Height must be at least 6 in.";
     return wingError();
   };
   const currentError = validate();
@@ -154,149 +154,143 @@ export default function InputScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <View style={s.headerRow}>
-          {guest ? (
-            <View style={s.guestBadge} testID="guest-mode-badge">
-              <Text style={s.guestBadgeText}>{user?.access_request === "pending" ? "APPROVAL PENDING" : "GUEST MODE"}</Text>
-            </View>
-          ) : (
-            <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}</Text>
-          )}
+          <View style={s.flex1}>
+            <Text style={s.title} testID="app-title">Deck Planner</Text>
+            {guest ? (
+              <View style={s.guestBadge} testID="guest-mode-badge">
+                <Text style={s.guestBadgeText}>{user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
+              </View>
+            ) : (
+              <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}</Text>
+            )}
+          </View>
           <HeaderMenu
             badge={isAdmin ? pending : 0}
             items={[
-              ...(isAdmin ? [{ key: "alerts", label: `NOTIFICATIONS${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
-              ...(!guest ? [{ key: "saved", label: "SAVED BUILDS", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
+              ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
+              ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
               user
-                ? { key: "auth", label: "LOG OUT", icon: "logout", testID: "login-button", onPress: signOut, accent: true }
-                : { key: "auth", label: "LOGIN", icon: "login", testID: "login-button", onPress: () => router.push("/login"), accent: true },
+                ? { key: "auth", label: "Log out", icon: "logout", testID: "login-button", onPress: signOut, accent: true }
+                : { key: "auth", label: "Log in", icon: "login", testID: "login-button", onPress: () => router.push("/login"), accent: true },
             ]}
           />
         </View>
-        <Text style={s.title} testID="app-title">DECK PLANNER</Text>
       </View>
-      {user?.notice === "granted" && !guest && !welcome && (
-        <View style={s.welcome} testID="access-granted-banner">
-          <View style={s.flex1}>
-            <Text style={s.welcomeTitle}>YOU NOW HAVE FULL ACCESS</Text>
-            <Text style={s.welcomeText}>L-shaped decks, material lists, saving builds and PDF export are unlocked.</Text>
-          </View>
-          <Pressable testID="access-granted-dismiss-button" onPress={ackNotice} style={({ pressed }) => [s.editStop, pressed && s.savedBtnPressed]} hitSlop={8}>
-            <Text style={s.editStopText}>GOT IT</Text>
-          </Pressable>
-        </View>
-      )}
-      {welcome && user && (
-        <View style={s.welcome} testID="welcome-card">
-          <View style={s.flex1}>
-            <Text style={s.welcomeTitle} testID="welcome-title">WELCOME, @{user.username}</Text>
-            <Text style={s.welcomeText} testID="welcome-text">
-              {user.access_request === "pending"
+
+      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
+        {user?.notice === "granted" && !guest && !welcome && (
+          <Banner testID="access-granted-banner" title="You now have full access" text="L-shaped decks, material lists, saving builds and PDF export are unlocked." action="Got it" actionTestID="access-granted-dismiss-button" onAction={ackNotice} />
+        )}
+        {welcome && user && (
+          <Banner
+            testID="welcome-card"
+            titleTestID="welcome-title"
+            textTestID="welcome-text"
+            title={`Welcome, @${user.username}`}
+            text={
+              user.access_request === "pending"
                 ? "Your account is ready. Your full access request is waiting for admin approval. You can design rectangle decks now; L-shapes, material lists, saving and PDF export unlock once you're approved."
                 : !guest
                   ? "Your account is ready with full access. Start designing."
-                  : "Your account is ready. You can design rectangle decks and view the blueprint."}
-            </Text>
+                  : "Your account is ready. You can design rectangle decks and view the blueprint."
+            }
+            action="Got it"
+            actionTestID="welcome-dismiss-button"
+            onAction={() => setWelcome(false)}
+          />
+        )}
+        {editing && !guest && (
+          <Banner testID="editing-banner" title={`Editing · ${editing.customer}`} action="New build" actionTestID="stop-editing-button" onAction={() => setEditing(null)} />
+        )}
+
+        <SectionLabel title="Dimensions" />
+        <Card>
+          {guest ? (
+            <View style={s.guestNote} testID="guest-restrictions-note">
+              <Text style={s.guestNoteText}>
+                {user?.access_request === "pending"
+                  ? "Full access request pending approval. Until then: rectangle decks only, no material lists, saving or PDF export."
+                  : user?.access_request === "denied"
+                    ? "Full access request was denied. Rectangle decks only, no material lists, saving or PDF export."
+                    : user?.access_request === "revoked"
+                      ? "Full access was removed by the admin. Rectangle decks only, no material lists, saving or PDF export."
+                      : "Guest account: rectangle decks only, no material lists, saving or PDF export."}
+              </Text>
+            </View>
+          ) : (
+            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={setShape} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }]} />
+          )}
+          <DimInput testID="input-width" label={isL ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
+          <DimInput testID="input-depth" label={isL ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
+          {isL && (
+            <>
+              <Segmented
+                testID="seg-wing-pos"
+                label="Wing location"
+                value={wingPos}
+                onChange={setWingPos}
+                columns={2}
+                options={[
+                  { label: "Front · left", value: "front-left" },
+                  { label: "Front · right", value: "front-right" },
+                  { label: "Side · left", value: "side-left" },
+                  { label: "Side · right", value: "side-right" },
+                ]}
+              />
+              <DimInput testID="input-wing-width" label={frontWing ? "Wing width · left to right" : "Wing width · out from main"} feet={wingW.ft} inches={wingW.in} onFeet={(v) => setWingW({ ...wingW, ft: v })} onInches={(v) => setWingW({ ...wingW, in: v })} error={!!error && !!wingError()} />
+              <DimInput testID="input-wing-depth" label={frontWing ? "Wing depth · beyond main front" : "Wing depth · from house"} feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
+            </>
+          )}
+          <DimInput testID="input-height" label="Height · above grade" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
+          <View style={s.area}>
+            <Text style={s.areaLabel}>Area</Text>
+            <Text style={s.areaValue} testID="area-value">{((w * d + (isL ? ww * wd : 0)) / 144).toFixed(1)} sq ft</Text>
           </View>
-          <Pressable testID="welcome-dismiss-button" onPress={() => setWelcome(false)} style={({ pressed }) => [s.editStop, pressed && s.savedBtnPressed]} hitSlop={8}>
-            <Text style={s.editStopText}>GOT IT</Text>
-          </Pressable>
-        </View>
-      )}
-      {editing && !guest && (
-        <View style={s.editBar} testID="editing-banner">
-          <Text style={s.editText} numberOfLines={1}>EDITING · {editing.customer.toUpperCase()}</Text>
-          <Pressable testID="stop-editing-button" onPress={() => setEditing(null)} style={({ pressed }) => [s.editStop, pressed && s.savedBtnPressed]} hitSlop={8}>
-            <Text style={s.editStopText}>NEW BUILD</Text>
-          </Pressable>
-        </View>
-      )}
+        </Card>
 
-      <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
-        <SectionLabel index="01" title="DIMENSIONS" />
-        {guest ? (
-          <View style={s.guestNote} testID="guest-restrictions-note">
-            <Text style={s.guestNoteText}>
-              {user?.access_request === "pending"
-                ? "FULL ACCESS REQUEST PENDING APPROVAL. UNTIL THEN: RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
-                : user?.access_request === "denied"
-                  ? "FULL ACCESS REQUEST WAS DENIED. RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
-                  : user?.access_request === "revoked"
-                    ? "FULL ACCESS WAS REMOVED BY THE ADMIN. RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
-                    : user
-                    ? "GUEST ACCOUNT: RECTANGLE DECKS ONLY, NO MATERIAL LISTS, SAVING OR PDF EXPORT."
-                    : "GUEST: RECTANGLE DECKS ONLY. LOG IN FOR L-SHAPES, MATERIAL LISTS, SAVING AND PDF EXPORT."}
-            </Text>
-          </View>
-        ) : (
-          <Segmented testID="seg-shape" label="DECK SHAPE" value={shape} onChange={setShape} options={[{ label: "RECTANGLE", value: "rect" }, { label: "L-SHAPE", value: "l" }]} />
-        )}
-        <DimInput testID="input-width" label={isL ? "MAIN WIDTH · ALONG HOUSE" : "WIDTH · ALONG HOUSE"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
-        <DimInput testID="input-depth" label={isL ? "MAIN DEPTH · PROJECTION" : "DEPTH · PROJECTION"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
-        {isL && (
-          <>
-            <Segmented
-              testID="seg-wing-pos"
-              label="WING LOCATION"
-              value={wingPos}
-              onChange={setWingPos}
-              columns={2}
-              options={[
-                { label: "FRONT · LEFT", value: "front-left" },
-                { label: "FRONT · RIGHT", value: "front-right" },
-                { label: "SIDE · LEFT", value: "side-left" },
-                { label: "SIDE · RIGHT", value: "side-right" },
-              ]}
-            />
-            <DimInput testID="input-wing-width" label={frontWing ? "WING WIDTH · LEFT TO RIGHT" : "WING WIDTH · OUT FROM MAIN"} feet={wingW.ft} inches={wingW.in} onFeet={(v) => setWingW({ ...wingW, ft: v })} onInches={(v) => setWingW({ ...wingW, in: v })} error={!!error && !!wingError()} />
-            <DimInput testID="input-wing-depth" label={frontWing ? "WING DEPTH · BEYOND MAIN FRONT" : "WING DEPTH · FROM HOUSE"} feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
-          </>
-        )}
-        <DimInput testID="input-height" label="HEIGHT · ABOVE GRADE" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
-        <View style={s.area}>
-          <Text style={s.areaLabel}>AREA</Text>
-          <Text style={s.areaValue} testID="area-value">{((w * d + (isL ? ww * wd : 0)) / 144).toFixed(1)} SQ FT</Text>
-        </View>
+        <SectionLabel title="Structure" />
+        <Card>
+          <Segmented testID="seg-attached" label="Support" value={attached} onChange={setAttached} options={[{ label: "Ledger", value: true }, { label: "Freestanding", value: false }]} />
+          <Segmented testID="seg-spacing" label="Joist spacing (on center)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
+          <Segmented testID="seg-joist-size" label="Joist & framing lumber" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
+          <Segmented testID="seg-footing" label="Footings" value={footing} onChange={setFooting} options={[{ label: "Concrete", value: "concrete" }, { label: "Diamond pier", value: "diamond" }]} />
+        </Card>
 
-        <SectionLabel index="02" title="STRUCTURE" />
-        <Segmented testID="seg-attached" label="SUPPORT" value={attached} onChange={setAttached} options={[{ label: "LEDGER", value: true }, { label: "FREESTANDING", value: false }]} />
-        <Segmented testID="seg-spacing" label="JOIST SPACING (ON CENTER)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
-        <Segmented testID="seg-joist-size" label="BOARD WIDTH · JOISTS & FRAMING" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
-        <Segmented testID="seg-footing" label="FOOTINGS" value={footing} onChange={setFooting} options={[{ label: "CONCRETE", value: "concrete" }, { label: "DIAMOND PIER", value: "diamond" }]} />
+        <SectionLabel title="Decking & railing" />
+        <Card>
+          <Segmented testID="seg-board-type" label="Deck board type" value={boardType} onChange={setBoardType} options={[{ label: "5/4 wood", value: "wood" }, { label: "Composite", value: "composite" }]} />
+          <Segmented testID="seg-railing" label={h > 30 ? 'Railing · required over 30"' : "Railing · exposed sides"} value={railing} onChange={setRailing} options={[{ label: "None", value: "none" }, { label: "Wood", value: "wood" }, { label: "Aluminum", value: "aluminum" }]} />
+        </Card>
 
-        <SectionLabel index="03" title="DECKING" />
-        <Segmented testID="seg-board-type" label="DECK BOARD TYPE" value={boardType} onChange={setBoardType} options={[{ label: "5/4 WOOD", value: "wood" }, { label: "COMPOSITE", value: "composite" }]} />
-
-        <SectionLabel index="04" title="RAILING" />
-        <Segmented testID="seg-railing" label={h > 30 ? 'RAILING · REQUIRED OVER 30"' : "RAILING · EXPOSED SIDES"} value={railing} onChange={setRailing} options={[{ label: "NONE", value: "none" }, { label: "WOOD", value: "wood" }, { label: "ALUMINUM", value: "aluminum" }]} />
-
-        <SectionLabel index="05" title="STAIRS" />
-        <Segmented
-          testID="seg-stair-side"
-          label="LOCATION"
-          value={stairValue}
-          onChange={setStairSide}
-          columns={3}
-          options={[{ label: "NONE", value: "none" as StairSide }, ...stairEdges.map((e) => ({ label: e.label, value: e.key as StairSide }))]}
-        />
-        {activeStair && (
-          <>
-            <Segmented
-              testID="seg-stair-pos"
-              label="POSITION ON SIDE"
-              value={stairPos}
-              onChange={setStairPos}
-              options={
-                !activeStair.vertical
-                  ? [{ label: "LEFT", value: "start" }, { label: "CENTER", value: "center" }, { label: "RIGHT", value: "end" }]
-                  : [{ label: attached ? "HOUSE END" : "BACK", value: "start" }, { label: "CENTER", value: "center" }, { label: "FRONT", value: "end" }]
-              }
-            />
-            <Segmented testID="seg-stair-width" label="STAIR WIDTH" value={stairWidth} onChange={setStairWidth} options={[{ label: "3'", value: 36 }, { label: "4'", value: 48 }, { label: "5'", value: 60 }]} />
-          </>
-        )}
-        <View style={s.endRule} />
+        <SectionLabel title="Stairs" />
+        <Card>
+          <Segmented
+            testID="seg-stair-side"
+            label="Location"
+            value={stairValue}
+            onChange={setStairSide}
+            columns={3}
+            options={[{ label: "None", value: "none" as StairSide }, ...stairEdges.map((e) => ({ label: sentence(e.label), value: e.key as StairSide }))]}
+          />
+          {activeStair && (
+            <>
+              <Segmented
+                testID="seg-stair-pos"
+                label="Position on side"
+                value={stairPos}
+                onChange={setStairPos}
+                options={
+                  !activeStair.vertical
+                    ? [{ label: "Left", value: "start" }, { label: "Center", value: "center" }, { label: "Right", value: "end" }]
+                    : [{ label: attached ? "House end" : "Back", value: "start" }, { label: "Center", value: "center" }, { label: "Front", value: "end" }]
+                }
+              />
+              <Segmented testID="seg-stair-width" label="Stair width" value={stairWidth} onChange={setStairWidth} options={[{ label: "3'", value: 36 }, { label: "4'", value: 48 }, { label: "5'", value: 60 }]} />
+            </>
+          )}
+        </Card>
       </KeyboardAwareScrollView>
 
       <KeyboardStickyView>
@@ -306,39 +300,52 @@ export default function InputScreen() {
               <Text style={s.errorText}>{error}</Text>
             </View>
           )}
-          <BigButton testID="generate-blueprint-button" label="GENERATE BLUEPRINT" onPress={generate} />
+          <BigButton testID="generate-blueprint-button" label="Generate blueprint" onPress={generate} />
         </View>
       </KeyboardStickyView>
     </View>
   );
 }
 
+const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+
+function Banner(props: { testID: string; titleTestID?: string; textTestID?: string; title: string; text?: string; action: string; actionTestID: string; onAction: () => void }) {
+  const s = useStyles();
+  return (
+    <View style={s.banner} testID={props.testID}>
+      <View style={s.flex1}>
+        <Text style={s.bannerTitle} testID={props.titleTestID} numberOfLines={props.text ? undefined : 1}>{props.title}</Text>
+        {!!props.text && <Text style={s.bannerText} testID={props.textTestID}>{props.text}</Text>}
+      </View>
+      <Pressable testID={props.actionTestID} onPress={props.onAction} style={({ pressed }) => [s.bannerBtn, pressed && s.pressed]} hitSlop={8}>
+        <Text style={s.bannerBtnText}>{props.action}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border, backgroundColor: c.surface },
-  kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  userTag: { flex: 1, marginRight: 12, fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1 },
-  savedBtnPressed: { backgroundColor: c.surfaceTertiary },
-  guestBadge: { backgroundColor: c.brandPrimary, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
-  guestBadgeText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onBrandPrimary, letterSpacing: 1 },
-  guestNote: { borderTopWidth: 2, borderColor: c.border, backgroundColor: c.brandTertiary, padding: 12 },
-  guestNoteText: { fontFamily: fonts.mono, fontSize: 12, color: c.onBrandTertiary, lineHeight: 18 },
-  title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
-  scroll: { paddingBottom: 24 },
-  area: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, backgroundColor: c.surfaceInverse },
-  areaLabel: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, letterSpacing: 1 },
-  areaValue: { fontFamily: fonts.mono, fontSize: 20, fontWeight: "700", color: c.brand },
-  endRule: { borderTopWidth: 2, borderColor: c.border },
+  header: { paddingHorizontal: 20, paddingBottom: 8, backgroundColor: c.surface },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5 },
+  userTag: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2 },
+  guestBadge: { alignSelf: "flex-start", backgroundColor: c.brandTertiary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 4 },
+  guestBadgeText: { fontFamily: fonts.textBold, fontSize: 12, color: c.onBrandTertiary },
+  guestNote: { padding: 16, backgroundColor: c.brandTertiary },
+  guestNoteText: { fontFamily: fonts.text, fontSize: 13, color: c.onBrandTertiary, lineHeight: 19 },
+  scroll: { paddingBottom: 32 },
+  area: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  areaLabel: { fontFamily: fonts.textBold, fontSize: 14, color: c.muted },
+  areaValue: { fontFamily: fonts.mono, fontSize: 18, color: c.brand },
   flex1: { flex: 1 },
-  welcome: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, paddingRight: 8, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },
-  welcomeTitle: { fontFamily: fonts.display, fontSize: 18, fontWeight: "900", color: c.brand, letterSpacing: 0.5 },
-  welcomeText: { fontFamily: fonts.mono, fontSize: 12, color: c.onSurfaceInverse, lineHeight: 18, marginTop: 4 },
-  editBar: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 16, paddingRight: 8, paddingVertical: 6, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },
-  editText: { flex: 1, fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse, letterSpacing: 1 },
-  editStop: { borderWidth: 2, borderColor: c.onSurfaceInverse, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
-  editStopText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurfaceInverse, letterSpacing: 1 },
-  errorBox: { marginBottom: 12, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
-  errorText: { fontFamily: fonts.mono, fontSize: 14, color: c.error },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
+  pressed: { opacity: 0.7 },
+  banner: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: c.brandTertiary },
+  bannerTitle: { fontFamily: fonts.textBold, fontSize: 15, color: c.onBrandTertiary },
+  bannerText: { fontFamily: fonts.text, fontSize: 13, color: c.onSurface, lineHeight: 19, marginTop: 4 },
+  bannerBtn: { backgroundColor: c.brandPrimary, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: "center" },
+  bannerBtnText: { fontFamily: fonts.textBold, fontSize: 13, color: c.onBrandPrimary },
+  errorBox: { marginBottom: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: c.errorSoft },
+  errorText: { fontFamily: fonts.textBold, fontSize: 13, color: c.error },
+  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
 }));
