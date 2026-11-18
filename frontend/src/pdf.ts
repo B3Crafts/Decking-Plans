@@ -57,7 +57,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     .disclaimer { font-size: 9px; color: #777; margin-top: 8px; }
   </style></head><body>
   <header>
-    <div class="kicker">DECK PLANNER · SHEET A-1</div>
+    <div class="kicker">DECK-IT · SHEET A-1</div>
     <h1>DECK BLUEPRINT</h1>
     ${customer ? `<div class="customer">Customer: ${esc(customer)}</div>` : ""}
     <div class="meta">Prepared ${date}</div>
@@ -91,7 +91,7 @@ export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, custome
     doc.open();
     doc.write(html);
     doc.close();
-    if (customer) doc.title = `Deck Blueprint - ${customer}`;
+    if (customer) doc.title = `Deck-It Blueprint - ${customer}`;
     setTimeout(() => {
       frame.contentWindow!.focus();
       frame.contentWindow!.print();
@@ -101,7 +101,7 @@ export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, custome
   }
   const { uri } = await Print.printToFileAsync({ html, width: 612, height: 792 });
   if (await Sharing.isAvailableAsync()) {
-    const name = customer ? `Deck Blueprint - ${customer}` : "Deck Blueprint";
+    const name = customer ? `Deck-It Blueprint - ${customer}` : "Deck-It Blueprint";
     await Sharing.shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: name });
   }
 }

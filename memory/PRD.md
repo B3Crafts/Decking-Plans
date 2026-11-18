@@ -70,3 +70,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
   - Landing decking (June 2026): landing boards moved from LANDINGS to DECKING group (per landing; composite = grooved field + square-edge picture frame). Diagram: decking layer draws landing board rows across the stairs (+ composite frame); framing layer draws landing joists along depth. Landing labels drawn last.
     + landing fasteners (wood screws / composite clips + frame screws) per landing in DECKING; white label backing on landings.
 - Login page title changed to DECK-IT.
+- App renamed Deck-It: app.json name, planner header, PDF kicker.

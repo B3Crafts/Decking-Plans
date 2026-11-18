@@ -165,7 +165,7 @@ export default function InputScreen() {
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <View style={s.headerRow}>
           <View style={s.flex1}>
-            <Text style={s.title} testID="app-title">Deck Planner</Text>
+            <Text style={s.title} testID="app-title">Deck-It</Text>
             {guest ? (
               <View style={s.guestBadge} testID="guest-mode-badge">
                 <Text style={s.guestBadgeText}>{user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
