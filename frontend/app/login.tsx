@@ -94,6 +94,9 @@ export default function LoginScreen() {
         <View style={s.actions}>
           <BigButton testID="login-submit-button" label={busy ? "LOGGING IN..." : "LOGIN"} onPress={submit} />
           <BigButton testID="create-account-button" label="CREATE ACCOUNT" variant="dark" onPress={() => router.push("/signup")} />
+          <Pressable testID="forgot-password-link" onPress={() => router.push("/forgot")} style={({ pressed }) => [s.forgot, pressed && s.backPressed]} hitSlop={8}>
+            <Text style={s.forgotText}>FORGOT PASSWORD?</Text>
+          </Pressable>
         </View>
       </KeyboardAwareScrollView>
     </View>
@@ -113,4 +116,6 @@ const useStyles = makeStyles((c) => ({
   actions: { gap: 12, marginTop: 32 },
   errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
+  forgot: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
+  forgotText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.brand, letterSpacing: 1, textDecorationLine: "underline" },
 }));

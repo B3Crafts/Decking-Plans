@@ -19,12 +19,22 @@ type Session = {
   login: (username: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
+  requestReset: (username: string) => Promise<string>;
+  resetPassword: (username: string, code: string, password: string) => Promise<void>;
   refresh: () => Promise<void>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
   ackNotice: () => Promise<void>;
 };
 
 const SessionContext = createContext<Session | null>(null);
+
+const postJson = async (path: string, body: object) => {
+  try {
+    return await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error("CAN'T REACH THE SERVER. CHECK YOUR CONNECTION.");
+  }
+};
 
 const errorText = async (res: Response, fallback: string) => {
   try {
@@ -110,6 +120,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [startSession],
   );
 
+  const requestReset = useCallback(async (username: string) => {
+    const res = await postJson("/api/auth/forgot", { username: username.trim().toLowerCase() });
+    if (!res.ok) throw new Error(res.status === 503 ? "EMAIL IS TEMPORARILY UNAVAILABLE. TRY AGAIN LATER." : "COULD NOT SEND THE CODE. TRY AGAIN.");
+    return "IF THAT ACCOUNT HAS AN EMAIL ON FILE, A CODE IS ON ITS WAY. CHECK YOUR INBOX AND SPAM FOLDER.";
+  }, []);
+
+  const resetPassword = useCallback(
+    async (username: string, code: string, password: string) => {
+      const res = await postJson("/api/auth/reset", { username: username.trim().toLowerCase(), code, password });
+      if (!res.ok) throw new Error(res.status === 400 ? "THAT CODE IS WRONG OR HAS EXPIRED." : "COULD NOT RESET PASSWORD. TRY AGAIN.");
+      await startSession(await res.json());
+    },
+    [startSession],
+  );
+
   const logout = useCallback(async () => {
     await storage.secureRemove(TOKEN_KEY);
     await storage.removeItem(GUEST_KEY);
@@ -146,8 +171,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => {
     const full = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
-    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, refresh, authFetch, ackNotice };
-  }, [status, user, login, register, logout, refresh, authFetch, ackNotice]);
+    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice };
+  }, [status, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

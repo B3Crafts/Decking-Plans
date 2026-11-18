@@ -56,3 +56,5 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - One-time 'YOU NOW HAVE FULL ACCESS' banner: approve/grant sets user.notice='granted'; /auth/me returns notice; POST /api/auth/notice/ack clears it (server-side, shows once across devices). Revoke clears it.
 - Login page: CONTINUE AS GUEST removed (guest access now only via a guest account from sign-up).
 - Blueprint page: BACK moved to top-left; SAVE/UPDATE BUILD + EXPORT PDF in top-right MENU dropdown (full users only).
+- Password reset via Emergent managed email (Resend): /forgot screen (username -> 6-digit code emailed -> new password -> auto sign-in). API POST /api/auth/forgot (generic reply, 60s rate limit, 15-min hashed code) & /api/auth/reset (max 5 attempts). backend/email_service.py; EMAIL_FROM_NAME=Deck Planner.
+- Reset hardening: atomic attempt claim, failed send rolls back record (generic reply), deleting a user drops pending reset, password reset rotates token_key (old sessions signed out).

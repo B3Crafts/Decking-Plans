@@ -23,6 +23,9 @@ from datetime import datetime, timezone, timedelta
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
+import secrets  # noqa: E402
+from email_service import reset_code_email, send_email  # noqa: E402  (needs env loaded first)
+
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -35,6 +38,9 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
     ],
     "users": [
+        IndexModel([("username", ASCENDING)], name="username", unique=True),
+    ],
+    "password_resets": [
         IndexModel([("username", ASCENDING)], name="username", unique=True),
     ],
 }
@@ -104,6 +110,11 @@ def create_access_token(username: str, role: str, created_at: str) -> str:
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
+def token_key(u: dict) -> str:
+    # Rotated on password reset so older sessions stop working.
+    return u.get("token_key") or u.get("created_at", "")
+
+
 async def seed_admin() -> None:
     # Idempotent: only inserts when the admin does not exist yet.
     if await db.users.find_one({"username": ADMIN_USERNAME}) is None:
@@ -129,7 +140,7 @@ async def current_user(token: str = Depends(oauth2_scheme)) -> PublicUser:
     except InvalidTokenError:
         raise err
     user = await db.users.find_one({"username": username}, {"_id": 0, "password_hash": 0})
-    if not user or user.get("disabled", False) or user.get("created_at") != cid:
+    if not user or user.get("disabled", False) or token_key(user) != cid:
         raise err
     return to_public(user)
 
@@ -195,7 +206,7 @@ async def login(form: OAuth2PasswordRequestForm = Depends()):
     if not user or not valid or user.get("disabled", False):
         raise HTTPException(status_code=401, detail="Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
     pub = to_public(user)
-    return Token(access_token=create_access_token(pub.username, pub.role, user.get("created_at", "")), **pub.model_dump())
+    return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
 
 
 @api_router.post("/auth/register", response_model=Token)
@@ -225,7 +236,7 @@ async def register(body: RegisterIn):
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="Username already taken")
     pub = to_public(doc)
-    return Token(access_token=create_access_token(pub.username, pub.role, doc["created_at"]), **pub.model_dump())
+    return Token(access_token=create_access_token(pub.username, pub.role, token_key(doc)), **pub.model_dump())
 
 
 @api_router.get("/admin/requests", response_model=List[AccessRequest])
@@ -288,6 +299,7 @@ async def delete_user(username: str, _: PublicUser = Depends(admin_user)):
     )
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
+    await db.password_resets.delete_one({"username": username})
     return {"username": username, "deleted": True}
 
 
@@ -295,6 +307,70 @@ async def delete_user(username: str, _: PublicUser = Depends(admin_user)):
 async def ack_notice(user: PublicUser = Depends(current_user)):
     await db.users.update_one({"username": user.username}, {"$set": {"notice": ""}})
     return user.model_copy(update={"notice": ""})
+
+
+class ForgotIn(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+
+
+class ResetIn(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+    code: str = Field(min_length=6, max_length=6)
+    password: str = Field(min_length=6, max_length=128)
+
+
+RESET_TTL = timedelta(minutes=15)
+RESET_RESEND_AFTER = timedelta(seconds=60)
+RESET_MAX_ATTEMPTS = 5
+
+
+@api_router.post("/auth/forgot")
+async def forgot_password(body: ForgotIn):
+    # Same reply whether or not the account exists, so usernames can't be probed.
+    reply = {"ok": True, "message": "If that account has an email on file, a reset code is on its way."}
+    username = body.username.strip().lower()
+    user = await db.users.find_one({"username": username, "deleted": {"$ne": True}, "disabled": {"$ne": True}}, {"_id": 0, "email": 1, "name": 1})
+    if not user or not user.get("email"):
+        return reply
+    now = datetime.now(timezone.utc)
+    prev = await db.password_resets.find_one({"username": username}, {"_id": 0, "sent_at": 1})
+    if prev and datetime.fromisoformat(prev["sent_at"]) > now - RESET_RESEND_AFTER:
+        return reply  # rate limit: one code per minute
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    await db.password_resets.update_one(
+        {"username": username},
+        {"$set": {"code_hash": password_hash.hash(code), "sent_at": now.isoformat(), "expires_at": (now + RESET_TTL).isoformat(), "attempts": 0}},
+        upsert=True,
+    )
+    subject, html = reset_code_email(user.get("name", ""), code)
+    try:
+        await send_email(to=user["email"], subject=subject, html=html)
+    except HTTPException:
+        # Don't reveal the account exists or block a retry when the email didn't go out.
+        await db.password_resets.delete_one({"username": username})
+    return reply
+
+
+@api_router.post("/auth/reset", response_model=Token)
+async def reset_password(body: ResetIn):
+    bad = HTTPException(status_code=400, detail="Invalid or expired code")
+    username = body.username.strip().lower()
+    # Claim an attempt atomically before the (slow) hash check so parallel guesses can't exceed the limit.
+    rec = await db.password_resets.find_one_and_update(
+        {"username": username, "attempts": {"$lt": RESET_MAX_ATTEMPTS}, "expires_at": {"$gt": datetime.now(timezone.utc).isoformat()}},
+        {"$inc": {"attempts": 1}},
+        projection={"_id": 0},
+    )
+    if not rec or not password_hash.verify(body.code.strip(), rec["code_hash"]):
+        raise bad
+    user = await db.users.find_one({"username": username, "deleted": {"$ne": True}, "disabled": {"$ne": True}})
+    if not user:
+        raise bad
+    user["token_key"] = uuid.uuid4().hex
+    await db.users.update_one({"username": username}, {"$set": {"password_hash": password_hash.hash(body.password), "token_key": user["token_key"]}})
+    await db.password_resets.delete_one({"username": username})
+    pub = to_public(user)
+    return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
 
 
 @api_router.get("/auth/me", response_model=PublicUser)

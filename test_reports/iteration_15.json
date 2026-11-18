@@ -1,0 +1,46 @@
+{
+  "summary": "Password reset feature tested end-to-end. Backend: 13/13 new reset tests pass (forgot generic reply for unknown/admin-no-email/deleted users, case-insensitive, record shape + 15min TTL, 60s rate limit keeps sent_at/code_hash, wrong code -> 400 + attempts+1, 5 wrong -> correct code rejected, expired -> 400, short password 422, correct code -> 200 Token, /auth/me works, old pw 401 / new 200, record deleted, single-use). Regression 57/57 pass (login, signup, admin requests/users/delete, access notice). Real email send hit proxy with 202 (1 send). UI (390x844): forgot link -> /forgot, empty username error, back -> /login, step 2 renders info/code/password/reset/resend, username locked, digits-only code, bad code shows 'THAT CODE IS WRONG OR HAS EXPIRED.', client validation for short code/password, correct code signs in and lands on planner; DB confirmed password changed + record removed. One security issue found: attempts limit can be bypassed with concurrent requests.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/reset", "issue": "Attempt limit is check-then-increment (find_one, verify, then $inc) and not atomic. 30 concurrent wrong guesses resulted in 12 verified guesses (attempts=12) instead of max 5. Reproduce: /app/backend/tests/race_reset_attempts.py. Fix: atomically reserve an attempt first, e.g. find_one_and_update({username, attempts: {$lt: 5}, expires_at > now}, {$inc: {attempts: 1}}), verify, and delete on success."},
+      {"endpoint": "POST /api/auth/forgot", "issue": "The record is upserted (sent_at set) before send_email. If the send fails, the API returns 502/503 for real users but 200 for unknown users (shows which accounts exist), and the user is rate-limited for 60s even though no email arrived. Suggest: on send failure, delete or roll back the record and/or return the generic 200 while logging the error."},
+      {"endpoint": "DELETE /api/admin/users/{username}", "issue": "Soft delete does not remove the password_resets record for that username. If someone re-registers the freed username within 15 minutes, the deleted user's pending code could reset the new account's password. Delete password_resets {username} on soft delete (or store created_at/cid on the reset record and check it matches)."},
+      {"endpoint": "POST /api/auth/reset", "issue": "Existing JWTs stay valid after a password reset (the token cid is created_at, which does not change). A stolen session survives the reset. Consider a password_changed_at/token version claim."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "forgot code input", "issue": "maxLength=6 applies to the raw text before the digit filter, so a pasted '123 456' or '12ab345678' is cut to 6 characters first and becomes '12345' or '1234'. Fix: remove maxLength and rely on .replace(/\\D/g,'').slice(0,6), or keep maxLength at 6 only for typing.", "testID": "forgot-code-input", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/forgot", "issues": ["forgot-error uses red text (c.error) on the light surfaceInverse box. At 13px the contrast looks below 4.5:1; consider dark text with the red left border."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_password_reset.py",
+    "/app/backend/tests/race_reset_attempts.py",
+    "/app/backend/tests/seed_ui_reset.py",
+    "/app/test_reports/pytest/pytest_iter15_reset.xml",
+    "/app/test_reports/pytest/pytest_iter15_regression.xml"
+  ],
+  "action_items": [
+    "Make the /api/auth/reset attempt counting atomic (find_one_and_update with attempts < 5 before verifying) to stop parallel brute force",
+    "In /api/auth/forgot, handle send_email failure without revealing which accounts exist and without locking the user out for 60s",
+    "Delete password_resets records when an admin soft-deletes a user",
+    "Optional: invalidate existing tokens on password reset; fix the code-input paste truncation; improve forgot-error contrast"
+  ],
+  "critical_code_review_comments": [
+    "Code review: the flow is implemented correctly with a generic reply, hashed code, TTL, rate limit, attempts and single use. The weak spot is the concurrency of the attempt counter.",
+    "Login lookup uses form.username.strip() without lower(), while register/forgot/reset lowercase. Pre-existing and not caused by this feature."
+  ],
+  "updated_files": ["/app/backend/tests/test_password_reset.py", "/app/backend/tests/race_reset_attempts.py", "/app/backend/tests/seed_ui_reset.py"],
+  "success_rate": {"backend": "100% (70/70 functional tests); 1 concurrency security issue found", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Only temporary test_* users (email delivered@resend.dev) and their password_resets records. All were deleted by exact username afterwards. Admin untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To test the UI without sending email: run `python /app/backend/tests/seed_ui_reset.py <username>`. It registers the user and pre-seeds code 123456 with sent_at=now, so the UI forgot request is rate-limited and the code stays known. pytest.ini uses xdist (-n). Only 1 real email was sent this iteration.",
+  "rca_of_issue": "Attempt bypass: reset_password reads rec.attempts, runs the slow argon2 verify, then $inc. Concurrent requests all read attempts < 5 before any increment lands."
+}
