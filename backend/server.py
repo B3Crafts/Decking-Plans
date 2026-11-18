@@ -289,8 +289,9 @@ async def register(body: RegisterIn):
         "username": username,
         "password_hash": password_hash.hash(body.password),
         "role": "user",
-        "tier": "full" if promo else "guest",  # full access after admin approval, or right away with a promo code
-        "access_request": "approved" if promo else ("none" if body.access == "guest" else "pending"),
+        # Leaders/Members are approved right away; the app unlocks full features once they pay (or with a promo code).
+        "tier": "guest" if body.access == "guest" else "full",
+        "access_request": "none" if body.access == "guest" else "approved",
         "level": "" if body.access == "guest" else ("member" if body.access == "member" else "leader"),
         **({"promo": body.promo.strip(), "promo_lc": body.promo.strip().lower(), "notice": ""} if promo else {}),
         "name": body.name.strip(),
@@ -470,7 +471,9 @@ async def request_upgrade(body: UpgradeIn, user: PublicUser = Depends(current_us
     code = body.promo.strip()
     promo = await promo_ok(code)
     update = {"level": body.level, "upgrade_requested_at": datetime.now(timezone.utc).isoformat()}
-    update.update({"tier": "full", "access_request": "approved", "notice": "granted", "promo": code, "promo_lc": code.lower()} if promo else {"access_request": "pending"})
+    update.update({"tier": "full", "access_request": "approved", "notice": "granted" if promo else ""})
+    if promo:
+        update.update({"promo": code, "promo_lc": code.lower()})
     res = await db.users.update_one({"username": user.username, "tier": {"$ne": "full"}, "access_request": {"$in": ["none", "denied"]}, **ACTIVE}, {"$set": update})
     if res.matched_count == 0:
         raise HTTPException(status_code=409, detail="Could not update your account")
@@ -622,7 +625,7 @@ async def invite_member(body: InviteIn, user: PublicUser = Depends(leader_user))
     if not target or target.get("level") != "member":
         raise HTTPException(status_code=404, detail="No Member account with that username")
     if target.get("tier") != "full":
-        raise HTTPException(status_code=409, detail="That Member hasn't been approved yet")
+        raise HTTPException(status_code=409, detail="That Member doesn't have full access yet")
     if target.get("team") == user.username:
         raise HTTPException(status_code=409, detail="Already on your team")
     if target.get("team"):
@@ -760,6 +763,8 @@ async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
     await seed_admin()
     await seed_promos()
+    # No more admin approval: requests still waiting become approved (the app then asks them to pay).
+    await db.users.update_many({"access_request": "pending", **ACTIVE}, {"$set": {"tier": "full", "access_request": "approved"}})
     async for u in db.users.find({"uid": {"$exists": False}}, {"_id": 1}):  # backfill stable ids
         await db.users.update_one({"_id": u["_id"], "uid": {"$exists": False}}, {"$set": {"uid": uuid.uuid4().hex}})
 

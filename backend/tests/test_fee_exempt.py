@@ -68,22 +68,22 @@ class TestAdmin:
 
 
 class TestLeaderNoPromo:
-    def test_register_pending_not_exempt_then_approved(self, admin_tok):
+    # Sign-up as Leader/Member -> approved/full immediately (no admin step), still owes the fee
+    def test_register_approved_not_exempt(self, admin_tok):
         r = _register("leader", "ld")
         assert r.status_code == 200
         d = r.json()
-        assert d["fee_exempt"] is False and d["access_request"] == "pending" and d["tier"] == "guest"
-        tok = d["access_token"]
-        a = requests.post(f"{BASE_URL}/api/admin/requests/{d['username']}/approve", headers=_h(admin_tok), timeout=20)
-        assert a.status_code == 200
-        me = _me(tok).json()
+        assert d["fee_exempt"] is False and d["access_request"] == "approved" and d["tier"] == "full" and d["level"] == "leader"
+        me = _me(d["access_token"]).json()
         assert me["tier"] == "full" and me["access_request"] == "approved" and me["fee_exempt"] is False
+        reqs = requests.get(f"{BASE_URL}/api/admin/requests", headers=_h(admin_tok), timeout=20).json()
+        assert all(x["username"] != d["username"] for x in reqs)
         lg = _login(d["username"], "secret123").json()
         assert lg["fee_exempt"] is False and lg["tier"] == "full"
 
     def test_member_approved_not_exempt(self, admin_tok):
         d = _register("member", "mb").json()
-        requests.post(f"{BASE_URL}/api/admin/requests/{d['username']}/approve", headers=_h(admin_tok), timeout=20)
+        assert d["access_request"] == "approved"
         me = _me(d["access_token"]).json()
         assert me["tier"] == "full" and me["level"] == "member" and me["fee_exempt"] is False
 
@@ -120,7 +120,7 @@ class TestPromo:
         d = _register("guest", "un").json()
         u = requests.post(f"{BASE_URL}/api/auth/upgrade", json={"level": "member", "promo": ""}, headers=_h(d["access_token"]), timeout=20)
         assert u.status_code == 200
-        assert u.json()["fee_exempt"] is False and u.json()["access_request"] == "pending"
+        assert u.json()["fee_exempt"] is False and u.json()["access_request"] == "approved" and u.json()["tier"] == "full"
 
 
 class TestGuest:

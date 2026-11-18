@@ -58,7 +58,7 @@ def c(admin):
     c = {}
     for key, access in (("L", "leader"), ("M1", "member"), ("M2", "member"), ("L2", "leader"), ("M3", "member"), ("M4", "member")):
         c[key], c[key + "t"] = register(access, key.lower())
-        assert requests.post(f"{API}/admin/requests/{c[key]}/approve", headers=H(admin)).status_code == 200
+        assert requests.get(f"{API}/auth/me", headers=H(c[key + "t"])).json()["tier"] == "full"  # no approval step
     c["G"], c["Gt"] = register("guest", "g")
     for lead, mem in (("L", "M1"), ("L", "M2"), ("L2", "M3")):
         assert requests.post(f"{API}/team/invite", json={"username": c[mem]}, headers=H(c[lead + "t"])).status_code == 200
@@ -172,7 +172,7 @@ def test_deleted_member_no_leak(c, admin):
         assert c["bM2"] not in ids(c[who + "t"])
     u, tok = register("member", "m2")
     assert u == c["M2"]
-    assert requests.post(f"{API}/admin/requests/{u}/approve", headers=H(admin)).status_code == 200
+    assert requests.get(f"{API}/auth/me", headers=H(tok)).json()["tier"] == "full"
     assert requests.post(f"{API}/team/invite", json={"username": u}, headers=H(c["Lt"])).status_code == 200
     assert requests.post(f"{API}/team/accept", headers=H(tok)).status_code == 200
     got = ids(tok)

@@ -1,4 +1,4 @@
-# Admin "Manage approved users" API tests + mixed-case approve regression
+# Admin "Manage users" API tests + mixed-case username regression
 import os
 import uuid
 import pytest
@@ -65,25 +65,25 @@ def admin_token():
     return r.json()["access_token"]
 
 
-# Bug fix: approve with mixed-case username
+# Mixed-case usernames on admin endpoints (approve queue is gone; grant/revoke normalise case)
 class TestMixedCaseApprove:
-    def test_mixed_case_approve(self, admin_token):
+    def test_mixed_case_approve_no_pending_404(self, admin_token):
         u = _uname("mix")
         r = _register(u)
         tok = r.json()["access_token"]
-        mixed = u.upper()
-        r = requests.post(f"{BASE_URL}/api/admin/requests/{mixed}/approve", headers=_h(admin_token), timeout=20)
-        assert r.status_code == 200, r.text
-        assert r.json()["username"] == u
+        r = requests.post(f"{BASE_URL}/api/admin/requests/{u.upper()}/approve", headers=_h(admin_token), timeout=20)
+        assert r.status_code == 404
         me = _me(tok)
         assert me["tier"] == "full" and me["access_request"] == "approved"
 
-    def test_mixed_case_deny(self, admin_token):
+    def test_mixed_case_revoke_grant(self, admin_token):
         u = _uname("mixd")
-        _register(u)
-        r = requests.post(f"{BASE_URL}/api/admin/requests/{u.title()}/deny", headers=_h(admin_token), timeout=20)
-        assert r.status_code == 200
-        assert r.json()["access_request"] == "denied"
+        tok = _register(u).json()["access_token"]
+        r = requests.post(f"{BASE_URL}/api/admin/users/{u.title()}/revoke", headers=_h(admin_token), timeout=20)
+        assert r.status_code == 200 and r.json()["username"] == u and r.json()["access_request"] == "revoked"
+        assert _me(tok)["tier"] == "guest"
+        r = requests.post(f"{BASE_URL}/api/admin/users/{u.upper()}/grant", headers=_h(admin_token), timeout=20)
+        assert r.status_code == 200 and _me(tok)["tier"] == "full"
 
 
 # GET /api/admin/users
@@ -109,7 +109,7 @@ class TestListUsers:
             assert "_id" not in x and "password_hash" not in x
             assert set(x.keys()) == {"username", "name", "email", "business", "tier", "access_request", "created_at", "level", "team"}
         me = next(x for x in data if x["username"] == u)
-        assert me["tier"] == "guest" and me["access_request"] == "pending"
+        assert me["tier"] == "full" and me["access_request"] == "approved" and me["level"] == "leader"
         assert me["email"] == f"{u}@example.com" and me["business"] == "TEST_Biz"
 
 

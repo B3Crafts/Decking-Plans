@@ -28,8 +28,9 @@ export default function UpgradeScreen() {
     setBusy(true);
     setError(null);
     try {
-      await upgrade(level, promo.trim());
-      back();
+      const me = await upgrade(level, promo.trim());
+      if (me.fee_exempt) back();
+      else router.replace("/subscribe");
     } catch (e) {
       setError(e instanceof Error ? e.message : "COULD NOT SEND YOUR REQUEST. TRY AGAIN.");
     } finally {
@@ -66,7 +67,7 @@ export default function UpgradeScreen() {
         <Text style={s.label}>PROMO CODE (OPTIONAL)</Text>
         <TextInput testID="upgrade-promo-input" value={promo} onChangeText={setPromo} placeholder="Enter promo code" placeholderTextColor={colors.muted} style={s.input} autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={submit} />
         <Text style={s.hint} testID="upgrade-promo-hint">
-          {promo.trim() ? "A valid promo code gives full access right away, free of the monthly fee." : "Without a code your request goes to the admin for approval, then full access is $5/month. You can keep using the guest planner until then."}
+          {promo.trim() ? "A valid promo code gives full access right away, free of the monthly fee." : "Without a code you'll subscribe monthly to unlock full access. You can keep using the guest planner until then."}
         </Text>
         {error && (
           <View style={s.errorBox} testID="upgrade-error">
@@ -74,7 +75,7 @@ export default function UpgradeScreen() {
           </View>
         )}
         <View style={s.actions}>
-          <BigButton testID="upgrade-submit-button" label={busy ? "SENDING..." : promo.trim() ? "UNLOCK FULL ACCESS" : "REQUEST FULL ACCESS"} onPress={submit} />
+          <BigButton testID="upgrade-submit-button" label={busy ? "SENDING..." : promo.trim() ? "UNLOCK FULL ACCESS" : "CONTINUE"} onPress={submit} />
         </View>
       </KeyboardAwareScrollView>
     </View>

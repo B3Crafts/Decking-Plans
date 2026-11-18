@@ -57,7 +57,10 @@ class TestUid:
         r = _reg(u)
         CREATED.append(u)
         uid = r.json()["uid"]
-        a = requests.post(f"{BASE_URL}/api/admin/requests/{u}/approve", headers=_h(admin_tok), timeout=20)
+        assert r.json()["tier"] == "full" and r.json()["access_request"] == "approved"  # no approval step
+        a = requests.post(f"{BASE_URL}/api/admin/users/{u}/revoke", headers=_h(admin_tok), timeout=20)
+        assert a.status_code == 200
+        a = requests.post(f"{BASE_URL}/api/admin/users/{u}/grant", headers=_h(admin_tok), timeout=20)
         assert a.status_code == 200
         me = requests.get(f"{BASE_URL}/api/auth/me", headers=_h(r.json()["access_token"]), timeout=20).json()
         assert me["uid"] == uid and me["tier"] == "full" and me["fee_exempt"] is False

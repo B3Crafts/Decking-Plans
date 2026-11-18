@@ -1,4 +1,4 @@
-# Guest upgrade: POST /api/auth/upgrade {level, promo} -> pending request or instant full access via promo
+# Guest upgrade: POST /api/auth/upgrade {level, promo} -> instant full/approved (pays via app) or fee-exempt via promo
 import os
 import uuid
 import pytest
@@ -84,34 +84,29 @@ class TestUpgradeAuth:
 
 
 class TestUpgradeNoPromo:
-    def test_pending_then_admin_approve(self, admin_tok):
+    # No admin approval anymore: upgrade without promo -> full/approved right away (app then asks them to pay)
+    def test_no_promo_instant_approved_not_exempt(self, admin_tok):
         u, tok = _guest("pend")
         r = _upgrade(tok, "member")
         assert r.status_code == 200, r.text
         d = r.json()
-        assert d["tier"] == "guest" and d["access_request"] == "pending" and d["level"] == "member"
+        assert d["tier"] == "full" and d["access_request"] == "approved" and d["level"] == "member"
+        assert d["fee_exempt"] is False and d["notice"] == ""
         me = _me(tok)
-        assert me["access_request"] == "pending" and me["tier"] == "guest"
+        assert me["access_request"] == "approved" and me["tier"] == "full" and me["fee_exempt"] is False
         reqs = requests.get(f"{BASE_URL}/api/admin/requests", headers=_h(admin_tok), timeout=20).json()
-        row = next((x for x in reqs if x["username"] == u), None)
-        assert row is not None and row["level"] == "member"
-        # pending -> 409
-        r2 = _upgrade(tok, "leader")
-        assert r2.status_code == 409
-        assert _me(tok)["level"] == "member"
-        a = requests.post(f"{BASE_URL}/api/admin/requests/{u}/approve", headers=_h(admin_tok), timeout=20)
-        assert a.status_code == 200
-        me = _me(tok)
-        assert me["tier"] == "full" and me["access_request"] == "approved" and me["notice"] == "granted"
-        # full -> 409
+        assert all(x["username"] != u for x in reqs)
+        # already full -> 409, level unchanged
         assert _upgrade(tok, "leader").status_code == 409
+        assert _upgrade(tok, "leader", "KrummBoys").status_code == 409
+        assert _me(tok)["level"] == "member"
 
-    def test_leader_level_in_queue(self, admin_tok):
+    def test_leader_level_not_in_queue(self, admin_tok):
         u, tok = _guest("ldr")
         r = _upgrade(tok, "leader")
-        assert r.status_code == 200 and r.json()["level"] == "leader"
+        assert r.status_code == 200 and r.json()["level"] == "leader" and r.json()["tier"] == "full"
         reqs = requests.get(f"{BASE_URL}/api/admin/requests", headers=_h(admin_tok), timeout=20).json()
-        assert next(x for x in reqs if x["username"] == u)["level"] == "leader"
+        assert all(x["username"] != u for x in reqs)
 
 
 class TestUpgradePromo:
@@ -174,19 +169,29 @@ class TestUpgradeStates:
         assert _upgrade(tok, "leader", "KrummBoys").status_code == 403
         assert _me(tok)["access_request"] == "revoked"
 
-    def test_denied_can_request_again(self, admin_tok):
+    def test_approve_deny_endpoints_no_pending_404(self, admin_tok):
+        # Upgraded users never sit in the queue, so approve/deny find nothing
         u, tok = _guest("deny")
         assert _upgrade(tok, "leader").status_code == 200
-        dn = requests.post(f"{BASE_URL}/api/admin/requests/{u}/deny", headers=_h(admin_tok), timeout=20)
-        assert dn.status_code == 200
-        assert _me(tok)["access_request"] == "denied"
-        r = _upgrade(tok, "member")
-        assert r.status_code == 200 and r.json()["access_request"] == "pending" and r.json()["level"] == "member"
+        for d in ("approve", "deny"):
+            assert requests.post(f"{BASE_URL}/api/admin/requests/{u}/{d}", headers=_h(admin_tok), timeout=20).status_code == 404
+        me = _me(tok)
+        assert me["access_request"] == "approved" and me["tier"] == "full"
 
-    def test_pending_signup_leader_409(self, admin_tok):
+    def test_signup_leader_already_full_409(self, admin_tok):
         r = _register("leader", "sl")
-        assert r.status_code == 200 and r.json()["access_request"] == "pending"
+        assert r.status_code == 200 and r.json()["access_request"] == "approved" and r.json()["tier"] == "full"
+        assert r.json()["fee_exempt"] is False
         assert _upgrade(r.json()["access_token"], "leader", "KrummBoys").status_code == 409
+
+    def test_upgraded_then_revoked_drops_access(self, admin_tok):
+        u, tok = _guest("uprv")
+        assert _upgrade(tok, "leader").status_code == 200
+        rv = requests.post(f"{BASE_URL}/api/admin/users/{u}/revoke", headers=_h(admin_tok), timeout=20)
+        assert rv.status_code == 200
+        me = _me(tok)
+        assert me["tier"] == "guest" and me["access_request"] == "revoked"
+        assert _upgrade(tok, "leader").status_code == 403
 
 
 class TestSignupRegression:

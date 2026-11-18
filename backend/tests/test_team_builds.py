@@ -38,15 +38,17 @@ def admin():
 def ctx(admin):
     c = {}
     c["leader"], t = register("leader", "ld")
-    assert t["level"] == "leader" and t["access_request"] == "pending" and t["tier"] == "guest"
+    assert t["level"] == "leader" and t["access_request"] == "approved" and t["tier"] == "full"
     c["leader_tok"] = t["access_token"]
     c["leader2"], t = register("leader", "ld2")
     c["leader2_tok"] = t["access_token"]
     c["member"], t = register("member", "mb")
-    assert t["level"] == "member" and t["access_request"] == "pending"
+    assert t["level"] == "member" and t["access_request"] == "approved"
     c["member_tok"] = t["access_token"]
+    # No approval queue anymore: a Member whose access the admin removed stands in for "not full"
     c["pending_member"], t = register("member", "pm")
     c["pending_tok"] = t["access_token"]
+    assert requests.post(f"{API}/admin/users/{c['pending_member']}/revoke", headers=H(admin)).status_code == 200
     c["guest"], t = register("guest", "gs")
     assert t["level"] == "" and t["access_request"] == "none"
     c["guest_tok"] = t["access_token"]
@@ -61,15 +63,12 @@ def ctx(admin):
     m.users.delete_many({"deleted_username": {"$in": CREATED}})
 
 
-# Admin requests show level; approve -> full
+# Sign-ups skip the admin queue and are full right away (approve finds nothing)
 def test_admin_requests_and_approve(admin, ctx):
-    reqs = {r["username"]: r for r in requests.get(f"{API}/admin/requests", headers=H(admin)).json()}
-    assert reqs[ctx["leader"]]["level"] == "leader"
-    assert reqs[ctx["member"]]["level"] == "member"
-    assert reqs[ctx["legacy"]]["level"] == "leader"
+    reqs = {r["username"] for r in requests.get(f"{API}/admin/requests", headers=H(admin)).json()}
     for u in (ctx["leader"], ctx["leader2"], ctx["member"], ctx["legacy"]):
-        r = requests.post(f"{API}/admin/requests/{u}/approve", headers=H(admin))
-        assert r.status_code == 200 and r.json()["tier"] == "full"
+        assert u not in reqs
+        assert requests.post(f"{API}/admin/requests/{u}/approve", headers=H(admin)).status_code == 404
     me = requests.get(f"{API}/auth/me", headers=H(ctx["member_tok"])).json()
     assert me["tier"] == "full" and me["level"] == "member" and me["team"] == "" and me["invite"] == ""
     users = {u["username"]: u for u in requests.get(f"{API}/admin/users", headers=H(admin)).json()}

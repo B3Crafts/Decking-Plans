@@ -1,4 +1,4 @@
-# Self sign-up + admin full-access request (approve/deny) API tests
+# Self sign-up (Leaders/Members approved immediately, no admin queue) + admin requests endpoint auth tests
 import os
 import uuid
 import pytest
@@ -64,14 +64,15 @@ def admin_token():
 
 # Register
 class TestRegister:
-    def test_register_full_pending(self):
+    # Legacy "full" alias = Leader, approved right away (no admin approval)
+    def test_register_full_approved(self):
         u = _uname("full")
         r = _register(u, "full")
         assert r.status_code == 200, r.text
         d = r.json()
-        assert d["tier"] == "guest" and d["access_request"] == "pending" and d["role"] == "user"
+        assert d["tier"] == "full" and d["access_request"] == "approved" and d["role"] == "user" and d["level"] == "leader"
         me = requests.get(f"{BASE_URL}/api/auth/me", headers=_h(d["access_token"]), timeout=20).json()
-        assert me["username"] == u and me["access_request"] == "pending" and me["tier"] == "guest"
+        assert me["username"] == u and me["access_request"] == "approved" and me["tier"] == "full" and me["fee_exempt"] is False
 
     def test_register_guest_none(self):
         u = _uname("guest")
@@ -120,36 +121,33 @@ class TestAdminRequests:
         r = requests.post(f"{BASE_URL}/api/admin/requests/bbengtson/approve", headers=_h(tok), timeout=20)
         assert r.status_code == 403
 
-    def test_lists_pending_only(self, admin_token):
+    # New sign-ups never enter the queue
+    def test_new_signups_not_listed(self, admin_token):
         pu, gu = _uname("lp"), _uname("lg")
         _register(pu, "full"); _register(gu, "guest")
         r = requests.get(f"{BASE_URL}/api/admin/requests", headers=_h(admin_token), timeout=20)
         assert r.status_code == 200
-        names = {x["username"]: x for x in r.json()}
-        assert pu in names and gu not in names
-        assert names[pu]["email"] == f"{pu}@example.com" and names[pu]["business"] == "TEST_Biz"
-        assert "_id" not in names[pu] and "password_hash" not in names[pu]
+        names = [x["username"] for x in r.json()]
+        assert pu not in names and gu not in names
+        for x in r.json():
+            assert "_id" not in x and "password_hash" not in x
 
-    def test_approve(self, admin_token):
+    def test_approve_deny_no_pending_404(self, admin_token):
         u = _uname("ap")
         tok = _register(u).json()["access_token"]
-        r = requests.post(f"{BASE_URL}/api/admin/requests/{u}/approve", headers=_h(admin_token), timeout=20)
-        assert r.status_code == 200 and r.json()["tier"] == "full"
+        for d in ("approve", "deny"):
+            r = requests.post(f"{BASE_URL}/api/admin/requests/{u}/{d}", headers=_h(admin_token), timeout=20)
+            assert r.status_code == 404
         me = requests.get(f"{BASE_URL}/api/auth/me", headers=_h(tok), timeout=20).json()
         assert me["tier"] == "full" and me["access_request"] == "approved"
-        lst = requests.get(f"{BASE_URL}/api/admin/requests", headers=_h(admin_token), timeout=20).json()
-        assert u not in [x["username"] for x in lst]
-        # second decision → 404
-        r2 = requests.post(f"{BASE_URL}/api/admin/requests/{u}/deny", headers=_h(admin_token), timeout=20)
-        assert r2.status_code == 404
 
-    def test_deny(self, admin_token):
-        u = _uname("dn")
+    def test_revoke_drops_access(self, admin_token):
+        u = _uname("rv")
         tok = _register(u).json()["access_token"]
-        r = requests.post(f"{BASE_URL}/api/admin/requests/{u}/deny", headers=_h(admin_token), timeout=20)
-        assert r.status_code == 200 and r.json()["access_request"] == "denied"
+        r = requests.post(f"{BASE_URL}/api/admin/users/{u}/revoke", headers=_h(admin_token), timeout=20)
+        assert r.status_code == 200 and r.json()["tier"] == "guest" and r.json()["access_request"] == "revoked"
         me = requests.get(f"{BASE_URL}/api/auth/me", headers=_h(tok), timeout=20).json()
-        assert me["tier"] == "guest" and me["access_request"] == "denied"
+        assert me["tier"] == "guest" and me["access_request"] == "revoked"
 
     def test_unknown_user_404(self, admin_token):
         r = requests.post(f"{BASE_URL}/api/admin/requests/nouser_{uuid.uuid4().hex[:6]}/approve", headers=_h(admin_token), timeout=20)

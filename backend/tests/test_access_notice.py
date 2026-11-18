@@ -1,4 +1,4 @@
-# One-time "You now have full access" notice: approve/grant set it, ack clears it, revoke clears, deny doesn't set
+# One-time "You now have full access" notice: grant/promo-upgrade set it, ack clears it, revoke clears
 import os
 import uuid
 import pytest
@@ -79,10 +79,10 @@ class TestNotice:
         assert d.get("notice") == ""
         assert _me(d["access_token"])["notice"] == ""
 
-    def test_approve_sets_notice_and_ack_clears(self, admin_token):
+    def test_grant_sets_notice_and_ack_clears(self, admin_token):
         u = _uname("napp")
-        tok = _register(u)["access_token"]
-        r = requests.post(f"{BASE_URL}/api/admin/requests/{u}/approve", headers=_h(admin_token), timeout=20)
+        tok = _register(u, access="guest")["access_token"]
+        r = requests.post(f"{BASE_URL}/api/admin/users/{u}/grant", headers=_h(admin_token), timeout=20)
         assert r.status_code == 200
         assert r.json()["notice"] == "granted"
         me = _me(tok)
@@ -96,13 +96,14 @@ class TestNotice:
         # idempotent
         assert requests.post(f"{BASE_URL}/api/auth/notice/ack", headers=_h(tok), timeout=20).status_code == 200
 
-    def test_deny_does_not_set_notice(self, admin_token):
+    # Leader sign-up without promo: approved right away, no "granted" notice, deny finds nothing
+    def test_leader_signup_no_notice_deny_404(self, admin_token):
         u = _uname("nden")
         tok = _register(u)["access_token"]
         r = requests.post(f"{BASE_URL}/api/admin/requests/{u}/deny", headers=_h(admin_token), timeout=20)
-        assert r.status_code == 200
+        assert r.status_code == 404
         me = _me(tok)
-        assert me["notice"] == "" and me["access_request"] == "denied"
+        assert me["notice"] == "" and me["access_request"] == "approved" and me["tier"] == "full"
 
     def test_grant_sets_revoke_clears(self, admin_token):
         u = _uname("ngr")
@@ -129,8 +130,8 @@ class TestNotice:
     # Re-grant after revoke shows the notice once more; ack then persists across fresh logins
     def test_revoke_then_grant_again_sets_notice(self, admin_token):
         u = _uname("nregr")
-        tok = _register(u)["access_token"]
-        assert requests.post(f"{BASE_URL}/api/admin/requests/{u}/approve", headers=_h(admin_token), timeout=20).status_code == 200
+        tok = _register(u, access="guest")["access_token"]
+        assert requests.post(f"{BASE_URL}/api/admin/users/{u}/grant", headers=_h(admin_token), timeout=20).status_code == 200
         assert requests.post(f"{BASE_URL}/api/auth/notice/ack", headers=_h(tok), timeout=20).json()["notice"] == ""
         assert requests.post(f"{BASE_URL}/api/admin/users/{u}/revoke", headers=_h(admin_token), timeout=20).status_code == 200
         assert _me(tok)["notice"] == ""
@@ -141,12 +142,11 @@ class TestNotice:
         requests.post(f"{BASE_URL}/api/auth/notice/ack", headers=_h(tok2), timeout=20)
         assert _me(tok)["notice"] == "" and _login(u)["notice"] == ""
 
-    # Guest-tier pending user has no notice; approving twice is 404 (no duplicate notice)
-    def test_pending_no_notice_and_double_approve_404(self, admin_token):
+    # Leader sign-up is approved with no notice; approve endpoint has nothing pending (404)
+    def test_signup_approved_no_notice_approve_404(self, admin_token):
         u = _uname("npend")
         d = _register(u)
-        assert d["notice"] == "" and d["access_request"] == "pending" and d["tier"] == "guest"
-        assert requests.post(f"{BASE_URL}/api/admin/requests/{u}/approve", headers=_h(admin_token), timeout=20).status_code == 200
+        assert d["notice"] == "" and d["access_request"] == "approved" and d["tier"] == "full"
         assert requests.post(f"{BASE_URL}/api/admin/requests/{u}/approve", headers=_h(admin_token), timeout=20).status_code == 404
 
     # Admin cannot be granted (no notice on admin); non-admin can't approve

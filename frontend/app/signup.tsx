@@ -9,7 +9,7 @@ import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-// Create-account form: guest accounts are active right away; full access waits for admin approval.
+// Create-account form: Leaders/Members get full access once they subscribe (free with a promo code).
 export default function SignupScreen() {
   const s = useStyles();
   const { colors } = useTheme();
@@ -87,14 +87,14 @@ export default function SignupScreen() {
           {access === "guest"
             ? "Guest: rectangle decks only. No material list, saving or PDF export."
             : access === "leader"
-              ? `Leader: full access, and you can invite Members to your team to view and edit your saved designs.${promo.trim() ? "" : " Needs approval; you can use the guest planner until then."}`
-              : `Member: full access, and a Leader can invite you to their team to see and edit their designs.${promo.trim() ? "" : " Needs approval; you can use the guest planner until then."}`}
+              ? `Leader: full access, and you can invite Members to your team to view and edit your saved designs.${promo.trim() ? "" : " Subscribe after sign-up to unlock it."}`
+              : `Member: full access, and a Leader can invite you to their team to see and edit their designs.${promo.trim() ? "" : " Subscribe after sign-up to unlock it."}`}
         </Text>
         {access !== "guest" && (
           <>
             {field("PROMO CODE (OPTIONAL)", promo, setPromo, "signup-promo-input", { placeholder: "Enter promo code", autoCapitalize: "none", autoCorrect: false, returnKeyType: "done" })}
             <Text style={s.hint} testID="signup-promo-hint">
-              {promo.trim() ? "A valid promo code gives full access right away, free of the monthly fee." : "Full access is $5/month after approval. Have a promo code? Enter it to get full access right away, free."}
+              {promo.trim() ? "A valid promo code gives full access right away, free of the monthly fee." : "Full access is a monthly subscription. Have a promo code? Enter it to get full access right away, free."}
             </Text>
           </>
         )}
@@ -105,7 +105,7 @@ export default function SignupScreen() {
         )}
 
         <View style={s.actions}>
-          <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : access === "guest" || promo.trim() ? "CREATE ACCOUNT" : "REQUEST FULL ACCESS"} onPress={submit} />
+          <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : "CREATE ACCOUNT"} onPress={submit} />
         </View>
       </KeyboardAwareScrollView>
     </View>

@@ -139,7 +139,7 @@ function TeamView() {
             <Text style={s.section}>Invite a Member</Text>
             <Card>
               <View style={s.field}>
-                <Text style={s.hint}>Members sign up with a Member account and get approved first. Then add them here by username.</Text>
+                <Text style={s.hint}>Members sign up with a Member account, then you add them here by username.</Text>
                 <TextInput
                   testID="team-invite-input"
                   value={username}

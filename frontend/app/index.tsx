@@ -183,7 +183,7 @@ export default function InputScreen() {
             items={[
               ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
               ...(needsPayment || (!guest && !isAdmin && !user?.fee_exempt) ? [{ key: "subscribe", label: needsPayment ? "Subscribe" : "Subscription", icon: "credit-card-outline", testID: "menu-subscribe-button", onPress: () => router.push("/subscribe") }] : []),
-              ...(canUpgrade ? [{ key: "upgrade", label: "Request full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", onPress: () => router.push("/upgrade") }] : []),
+              ...(canUpgrade ? [{ key: "upgrade", label: "Get full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", onPress: () => router.push("/upgrade") }] : []),
               ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", onPress: () => router.push("/team") }] : []),
               ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
               user
@@ -205,15 +205,20 @@ export default function InputScreen() {
             textTestID="welcome-text"
             title={`Welcome, @${user.username}`}
             text={
-              user.access_request === "pending"
+              needsPayment
+                ? `Your account is ready. Subscribe for ${fee} to unlock L-shapes, material lists, saving, team builds and PDF export. You can design rectangle decks now.`
+                : user.access_request === "pending"
                 ? "Your account is ready. Your full access request is waiting for admin approval. You can design rectangle decks now; L-shapes, material lists, saving and PDF export unlock once you're approved."
                 : !guest
                   ? "Your account is ready with full access. Start designing."
                   : "Your account is ready. You can design rectangle decks and view the blueprint."
             }
-            action="Got it"
+            action={needsPayment ? "Subscribe" : "Got it"}
             actionTestID="welcome-dismiss-button"
-            onAction={() => setWelcome(false)}
+            onAction={() => {
+              setWelcome(false);
+              if (needsPayment) router.push("/subscribe");
+            }}
           />
         )}
         {!guest && !!user?.invite && !welcome && (
@@ -245,7 +250,7 @@ export default function InputScreen() {
               )}
               {canUpgrade && (
                 <Pressable testID="guest-upgrade-button" onPress={() => router.push("/upgrade")} style={({ pressed }) => [s.bannerBtn, s.upgradeBtn, pressed && s.pressed]} hitSlop={8}>
-                  <Text style={s.bannerBtnText}>Request full access</Text>
+                  <Text style={s.bannerBtnText}>Get full access</Text>
                 </Pressable>
               )}
             </View>

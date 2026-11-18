@@ -1,0 +1,65 @@
+{
+  "summary": "Tested the 'no admin approval for paid accounts' change on the backend and the frontend. Backend: full suite 157/157 pass after I rewrote the 11 old test files that expected the pending/approval flow, plus a new startup-migration test (1/1). One test failed under xdist and passed when rerun on its own (KrummBoys use-count race). POST /auth/register leader/member/full (no promo) gives tier full + approved + fee_exempt false, and the user is not in /admin/requests. Guest stays guest/none. Promo gives fee_exempt true. POST /auth/upgrade with no promo gives full/approved/not exempt; with promo it gives exempt + notice granted; revoked -> 403; already full -> 409. The startup migration converts active pending users and leaves deleted ones alone. Revoke drops access. Frontend (390x844): the signup button reads CREATE ACCOUNT. A Leader with no promo sees the welcome card with a Subscribe action that opens /subscribe, and the badge reads 'Subscription needed'. Guest -> Request full access -> CONTINUE lands on /subscribe, then shows 'Subscription needed' plus the Subscribe button. A promo Member signup gets full access with no badge and the L-shape option. Admin revoke shows the 'removed by admin' note and hides Subscribe. BLOCKED: the Test Store purchase could not be done. The RevenueCat 'default' offering now has packages: [] (the SDK logs 'Empty offerings'), so /subscribe shows 'Subscription options are unavailable' with no buy button. In iteration_30 it showed $9.99.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/team/invite", "issue": "Out-of-date 409 text 'That Member hasn't been approved yet' (server.py:628). This now only happens for revoked or guest members."},
+      {"endpoint": "POST /api/auth/register (promo)", "issue": "Signup with a promo sets notice '' (server.py:296). Only upgrade-with-promo sets notice 'granted'. This matches the earlier behavior and test_promo_signup, and the welcome card covers it. The review request said 'notice granted' for register+promo, so please confirm which is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Subscribe screen", "issue": "No buy button. The RevenueCat offering 'default' returns packages: [], so the screen shows 'Subscription options are unavailable right now'. Unpaid Leaders/Members cannot subscribe. The welcome/guest text falls back to 'the monthly fee' because no price loads.", "testID": "subscribe-unavailable", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Leader signup -> Subscribe -> Test Store purchase -> full access", "issue": "Blocked at purchase: the RC offering has no packages (checked with curl to api.revenuecat.com/v1/subscribers/x/offerings using the test key). This is a RevenueCat dashboard/Test Store config problem, not app code. The product/package was probably removed or detached while trying to change the $9.99 test price.", "affected_testIDs": ["subscribe-buy-button", "subscribe-price"]}
+    ],
+    "design_issues": [
+      {"screen": "Team / Planner copy", "issues": ["team.tsx:142 still says Members 'get approved first'", "Menu item and guest button still say 'Request full access' although upgrade is now instant (only the next step is paying)", "index.tsx still has 'pending'/'denied' copy branches; these are unreachable now but harmless", "notifications.tsx still has the pending-requests approve/deny section, which will always be empty"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_pending_migration.py",
+    "/app/backend/tests/test_guest_upgrade.py",
+    "/app/backend/tests/test_fee_exempt.py",
+    "/app/backend/tests/test_register_requests.py",
+    "/app/backend/tests/test_access_notice.py",
+    "/app/backend/tests/test_promo_signup.py",
+    "/app/backend/tests/test_team_builds.py",
+    "/app/backend/tests/test_team_wide_sharing.py",
+    "/app/backend/tests/test_uid_identity.py",
+    "/app/backend/tests/test_admin_users.py",
+    "/app/backend/tests/test_admin_delete_user.py",
+    "/app/test_reports/pytest/pytest_iter31.xml"
+  ],
+  "action_items": [
+    "HIGH: Fix the RevenueCat config. The 'default' offering (current) has an empty packages list, so add the monthly package with the 'pro' entitlement product back. Until then nobody can subscribe and paid accounts stay on guest features.",
+    "Update the stale copy: team.tsx:142 ('get approved first'), server.py:628 invite 409 detail, and the 'Request full access' label (maybe 'Get full access').",
+    "Optional: remove the now-dead pending/denied UI branches and the Notifications approve/deny section."
+  ],
+  "critical_code_review_comments": [
+    "Payment gating is client-side only (by design). Any self-registered Leader/Member now has tier 'full' on the backend right away, so they can call /api/builds and /api/team* directly without paying. This was accepted per the context note, but the risk is now larger because there is no admin gate at all.",
+    "While RevenueCat is still loading (paymentChecking), the welcome card shows the generic guest text with 'Got it' instead of 'Subscribe'. A fast tap dismisses it without sending the user to /subscribe. This is minor; the guest-subscribe-button stays available."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_guest_upgrade.py",
+    "/app/backend/tests/test_fee_exempt.py",
+    "/app/backend/tests/test_register_requests.py",
+    "/app/backend/tests/test_access_notice.py",
+    "/app/backend/tests/test_promo_signup.py",
+    "/app/backend/tests/test_team_builds.py",
+    "/app/backend/tests/test_team_wide_sharing.py",
+    "/app/backend/tests/test_uid_identity.py",
+    "/app/backend/tests/test_admin_users.py",
+    "/app/backend/tests/test_admin_delete_user.py",
+    "/app/backend/tests/test_pending_migration.py (new)"
+  ],
+  "success_rate": {"backend": "100% (157/157 + 1 migration test)", "frontend": "~85% (all flows pass except Test Store purchase, blocked by the empty RC offering)"},
+  "flaky_tests": ["test_guest_upgrade.py::TestUpgradePromo::test_valid_promo_instant_full and test_admin_promos.py::test_krummboys_signup_increments_uses: the KrummBoys use count races when run in parallel with other promo signups (failed about 1 in 2 full xdist runs, passes with -n 0)"],
+  "seed_data_creation": "Test users test_* were created through the API. Old fixtures clean up as before. The UI users test_noappr_* were soft-deleted through the admin DELETE. The migration test inserted 2 TEST_Mig users directly and deleted them by username. The migration test also restarts the backend through supervisor.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the migration test on its own: pytest tests/test_pending_migration.py -n 0 (it restarts the backend). pytest.ini uses xdist (-n). Check the RC offering with: curl -H 'Authorization: Bearer <EXPO_PUBLIC_REVENUECAT_TEST_API_KEY>' https://api.revenuecat.com/v1/subscribers/x/offerings. packages must be non-empty for the purchase flow. The Test Store dialog button is 'Test valid purchase'.",
+  "rca_of_issue": "Subscribe unavailable: purchases-js logs 'Empty offerings'. The RevenueCat API returns current_offering_id 'default' with packages []. The app code (revenuecat.tsx, subscribe.tsx) is unchanged since iteration_30, when the $9.99 package loaded, so the cause is in RevenueCat project config."
+}

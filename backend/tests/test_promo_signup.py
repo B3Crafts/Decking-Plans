@@ -132,21 +132,22 @@ class TestPromoInvalid:
     def test_whitespace_promo_is_empty(self, admin_token):
         u = _uname("ws")
         d = _register(u, "leader", promo="   ").json()
-        assert d["tier"] == "guest" and d["access_request"] == "pending"
+        assert d["tier"] == "full" and d["access_request"] == "approved" and d["fee_exempt"] is False
 
 
+# No promo: Leaders/Members approved immediately (pay in-app), never in the admin queue
 class TestNoPromoUnchanged:
-    def test_leader_pending(self, admin_token):
+    def test_leader_approved(self, admin_token):
         u = _uname("nlead")
         d = _register(u, "leader").json()
-        assert d["tier"] == "guest" and d["access_request"] == "pending" and d["level"] == "leader"
-        assert u in _pending(admin_token)
+        assert d["tier"] == "full" and d["access_request"] == "approved" and d["level"] == "leader" and d["fee_exempt"] is False
+        assert u not in _pending(admin_token)
 
-    def test_member_pending(self, admin_token):
+    def test_member_approved(self, admin_token):
         u = _uname("nmem")
         d = _register(u, "member", promo="").json()
-        assert d["tier"] == "guest" and d["access_request"] == "pending" and d["level"] == "member"
-        assert u in _pending(admin_token)
+        assert d["tier"] == "full" and d["access_request"] == "approved" and d["level"] == "member" and d["fee_exempt"] is False
+        assert u not in _pending(admin_token)
 
     def test_guest_stays_guest(self, admin_token):
         u = _uname("ngst")

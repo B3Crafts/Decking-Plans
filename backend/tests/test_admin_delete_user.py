@@ -89,8 +89,8 @@ class TestSoftDelete:
         reg = _register(u, access="full")
         assert reg.status_code == 200
         tok = reg.json()["access_token"]
-        reqs = [x["username"] for x in requests.get(f"{BASE_URL}/api/admin/requests", headers=_h(admin_token), timeout=20).json()]
-        assert u in reqs
+        users = [x["username"] for x in requests.get(f"{BASE_URL}/api/admin/users", headers=_h(admin_token), timeout=20).json()]
+        assert u in users  # no approval queue anymore; the account is listed in all users
         # case-insensitive delete
         r = _delete(u.upper(), admin_token)
         assert r.status_code == 200, r.text
