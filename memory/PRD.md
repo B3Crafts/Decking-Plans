@@ -55,3 +55,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Security: JWT carries cid (account created_at); tokens rejected if it doesn't match the current record (prevents old token reuse after username re-registration).
 - One-time 'YOU NOW HAVE FULL ACCESS' banner: approve/grant sets user.notice='granted'; /auth/me returns notice; POST /api/auth/notice/ack clears it (server-side, shows once across devices). Revoke clears it.
 - Login page: CONTINUE AS GUEST removed (guest access now only via a guest account from sign-up).
+- Blueprint page: BACK moved to top-left; SAVE/UPDATE BUILD + EXPORT PDF in top-right MENU dropdown (full users only).

@@ -1,12 +1,13 @@
+import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
+import { HeaderMenu } from "@/src/components/HeaderMenu";
 import { SaveBuildSheet } from "@/src/components/SaveBuildSheet";
-import { BigButton } from "@/src/components/ui";
 import { calculateDeck, DeckInput, ftIn, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { exportBlueprintPdf } from "@/src/pdf";
@@ -91,19 +92,15 @@ export default function ResultsScreen() {
     const params = { w: p.w, d: p.d, h: p.h, sp: p.sp, js: p.js, bt: p.bt, rl: p.rl, ft: p.ft, ss: p.ss, spos: p.spos, sw: p.sw, at: p.at, sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0" };
     if (savingRef.current) return;
     savingRef.current = true;
-    const show = (msg: string) => {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-      setToast(msg);
-      toastTimer.current = setTimeout(() => setToast(null), 2500);
-    };
     try {
       const saved = await saveBuild({ customer, summary, params }, asNew ? undefined : buildId);
+      const updated = !asNew && !!buildId;
       setBuildId(saved.id);
       setCustomer(saved.customer);
       setSheetOpen(false);
-      show(`SAVED FOR ${saved.customer.toUpperCase()}`);
+      flash(`${updated ? "UPDATED" : "SAVED"} FOR ${saved.customer.toUpperCase()}`);
     } catch {
-      show("COULD NOT SAVE. TRY AGAIN.");
+      flash("COULD NOT SAVE. TRY AGAIN.");
     } finally {
       savingRef.current = false;
     }
@@ -115,6 +112,20 @@ export default function ResultsScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+        <View style={s.headerRow}>
+          <Pressable testID="back-to-entry-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
+            <MaterialDesignIcons name="arrow-left" size={20} color={colors.onSurface} />
+            <Text style={s.backText}>BACK</Text>
+          </Pressable>
+          {plan && !guest && (
+            <HeaderMenu
+              items={[
+                { key: "save", label: buildId ? "UPDATE BUILD" : "SAVE BUILD", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true },
+                { key: "pdf", label: exporting ? "CREATING PDF..." : "EXPORT PDF", icon: "file-pdf-box", testID: "export-pdf-button", onPress: onExport },
+              ]}
+            />
+          )}
+        </View>
         <Text style={s.kicker}>{customer ? `CUSTOMER · ${customer.toUpperCase()}` : "SHEET A-1 · TOP-DOWN PLAN"}</Text>
         <Text style={s.title} testID="results-title">BLUEPRINT</Text>
       </View>
@@ -144,7 +155,7 @@ export default function ResultsScreen() {
           {guest ? (
             <View style={s.locked} testID="material-list-locked">
               <Text style={s.lockedTitle}>MATERIAL LIST LOCKED</Text>
-              <Text style={s.lockedText}>Log in to see the full material list, save builds and export PDFs.</Text>
+              <Text style={s.lockedText}>Full access unlocks the material list, saving builds and PDF export.</Text>
             </View>
           ) : (
             plan.groups.map((g) => (
@@ -172,28 +183,13 @@ export default function ResultsScreen() {
         </ScrollView>
       )}
 
-      <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-        {toast && (
+      {toast && (
+        <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
           <View style={s.toast} testID="save-toast">
             <Text style={s.toastText}>{toast}</Text>
           </View>
-        )}
-        <View style={s.footerRow}>
-          <View style={s.flex1}>
-            <BigButton testID="back-to-entry-button" label="BACK" variant="dark" onPress={back} />
-          </View>
-          {plan && !guest && (
-            <View style={s.flex1}>
-              <BigButton testID="export-pdf-button" label={exporting ? "..." : "PDF"} variant="dark" onPress={onExport} />
-            </View>
-          )}
-          {plan && !guest && (
-            <View style={s.flex1}>
-              <BigButton testID="save-build-button" label={buildId ? "UPDATE" : "SAVE"} onPress={() => setSheetOpen(true)} />
-            </View>
-          )}
         </View>
-      </View>
+      )}
       <SaveBuildSheet key={`${sheetOpen}-${customer}`} visible={sheetOpen} initialName={customer} canUpdate={!!buildId} onClose={() => setSheetOpen(false)} onSave={onSave} />
     </View>
   );
@@ -236,7 +232,10 @@ const useStyles = makeStyles((c) => ({
   empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   emptyText: { fontFamily: fonts.mono, fontSize: 16, color: c.onSurface },
   footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
-  footerRow: { flexDirection: "row", gap: 8 },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  backBtn: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44 },
+  backPressed: { backgroundColor: c.surfaceTertiary },
+  backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   locked: { marginTop: 24, marginHorizontal: 16, padding: 16, borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, gap: 6 },
   lockedTitle: { fontFamily: fonts.display, fontSize: 18, fontWeight: "900", letterSpacing: 1.5, color: c.brand },
   lockedText: { fontFamily: fonts.mono, fontSize: 13, color: c.onSurface },

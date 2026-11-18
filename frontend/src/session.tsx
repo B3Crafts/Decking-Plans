@@ -19,7 +19,6 @@ type Session = {
   login: (username: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<User>;
   logout: () => Promise<void>;
-  continueAsGuest: () => void;
   refresh: () => Promise<void>;
   authFetch: (path: string, init?: RequestInit) => Promise<Response>;
   ackNotice: () => Promise<void>;
@@ -118,12 +117,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus("signedOut");
   }, []);
 
-  const continueAsGuest = useCallback(() => {
-    storage.setItem(GUEST_KEY, true);
-    setUser(null);
-    setStatus("guest");
-  }, []);
-
   // Re-check the account (e.g. after an admin approves full access).
   const refresh = useCallback(async () => {
     try {
@@ -153,8 +146,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => {
     const full = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
-    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, continueAsGuest, refresh, authFetch, ackNotice };
-  }, [status, user, login, register, logout, continueAsGuest, refresh, authFetch, ackNotice]);
+    return { status, full, guest: (status === "guest" || status === "user") && !full, user, login, register, logout, refresh, authFetch, ackNotice };
+  }, [status, user, login, register, logout, refresh, authFetch, ackNotice]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

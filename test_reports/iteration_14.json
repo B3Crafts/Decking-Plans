@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend tested at 390x844 on the public URL. All requested flows pass. Blueprint as admin: back-to-entry-button (arrow + BACK) sits top-left at x=16,y=12 (44px high); menu-button (MENU) sits top-right on the same row; there is no bottom button bar and save/export are not rendered outside the dropdown. The menu-dropdown opens under MENU with SAVE BUILD and EXPORT PDF. SAVE BUILD opens save-build-sheet; saving shows save-toast at the bottom ('SAVED FOR TEST_MENU CUSTOMER'), the kicker shows the customer, the toast auto-hides, and the label changes to UPDATE BUILD. EXPORT PDF closes the dropdown, creates the print iframe, and shows no error toast or page errors. Tapping menu-backdrop closes the dropdown. BACK returns to the planner. Guest account (signup-access-type-guest): BACK is top-left, there is no visible menu-button, material-list-locked is shown and no material groups are shown. Login page has only login-submit-button and create-account-button, with no guest-login-button and no 'GUEST' text. Regression: opening a saved build shows UPDATE BUILD with UPDATE / SAVE AS NEW in the sheet, and updating does not create a duplicate. The edit-build flow (editing-banner -> generate) shows UPDATE BUILD. The planner MENU dropdown (notifications, saved builds, log out) opens and closes via the backdrop. No deprecated Expo packages detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "results (guest account)", "issues": ["material-list-locked copy still says 'Log in to see the full material list, save builds and export PDFs.' The guest tier is now only reachable by a logged-in guest account, so the copy should say something like 'Request full access...'. Reference: /app/frontend/app/results.tsx:162"]},
+      {"screen": "results (update)", "issues": ["After UPDATE BUILD the toast still says 'SAVED FOR ...'. Optional: say 'UPDATED ...' for clarity."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/results_menu.png", ".screenshots/toast.png", ".screenshots/update_sheet.png", ".screenshots/guest_results.png", ".screenshots/edit_update.png", ".screenshots/login.png"],
+  "action_items": [
+    "Update the material-list-locked copy for guest accounts (results.tsx:162): replace 'Log in to see...' with 'Request full access...'.",
+    "Remove the dead code: session.continueAsGuest (src/session.tsx:121) and the status==='guest' BACK button on login.tsx:48, which are now unreachable since the guest login was removed.",
+    "Update /app/memory/test_credentials.md: the 'Guest' section still describes CONTINUE AS GUEST on /login, which no longer exists. The guest tier is now a signup with access 'guest'."
+  ],
+  "critical_code_review_comments": [
+    "results.tsx: onSave defines a local show() that duplicates flash(). Reuse flash.",
+    "results.tsx: the onSave parameter 'customer' shadows the 'customer' state variable. Rename it for clarity.",
+    "The previous planner screen stays mounted behind /results, so the DOM has 2 menu-button elements (the planner one is aria-hidden). Tests should use .last."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created guest user test_g63194 (soft-deleted afterwards via DELETE /api/admin/users). The local saved builds (TEST_Menu Customer, TEST_Edit Cust) live in browser localStorage and were removed. The admin was not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin bbengtson/Krummdeck. Viewport 390x844. Saved builds are in device localStorage key 'saved_builds' (double JSON-encoded string). Use page.locator('[data-testid=menu-button]').last on /results because the planner menu-button stays in the DOM. Wait ~600ms after opening the dropdown and ~1s after opening save-build-sheet (slide animation), or the click fails with 'outside of viewport'. Sheet testIDs: customer-name-input, save-build-confirm-button, save-build-cancel-button, save-build-as-new-button.",
+  "rca_of_issue": ""
+}
