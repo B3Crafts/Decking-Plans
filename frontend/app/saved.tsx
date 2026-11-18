@@ -1,11 +1,10 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { FlatList, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { deleteBuild, listBuilds, SavedBuild, saveBuild } from "@/src/builds";
-import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -23,14 +22,27 @@ function SavedList() {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { authFetch, user } = useSession();
   const [builds, setBuilds] = useState<SavedBuild[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
+  const load = useCallback(async () => {
+    try {
+      setBuilds(await listBuilds(authFetch));
+      setError(null);
+    } catch {
+      setError("Couldn't load saved builds. Pull down to try again.");
+      setBuilds((b) => b ?? []);
+    }
+  }, [authFetch]);
+
   useFocusEffect(
     useCallback(() => {
-      listBuilds().then(setBuilds);
-    }, []),
+      load();
+    }, [load]),
   );
 
   const filtered = useMemo(() => {
@@ -40,121 +52,148 @@ function SavedList() {
 
   const edit = (b: SavedBuild) => router.dismissTo({ pathname: "/", params: { ...b.params, bid: b.id, cn: b.customer } });
 
-  const duplicate = async (b: SavedBuild) => {
-    await saveBuild({ customer: `${b.customer} (copy)`, summary: b.summary, params: b.params });
-    setBuilds(await listBuilds());
+  const run = async (fn: () => Promise<unknown>, msg: string) => {
+    try {
+      await fn();
+      await load();
+    } catch {
+      setError(msg);
+    }
   };
 
-  const remove = async (id: string) => {
-    await deleteBuild(id);
+  const duplicate = (b: SavedBuild) => run(() => saveBuild(authFetch, { customer: `${b.customer} (copy)`, summary: b.summary, params: b.params }), "Couldn't duplicate. Try again.");
+
+  const remove = (id: string) => {
     setConfirmId(null);
-    setBuilds(await listBuilds());
+    return run(() => deleteBuild(authFetch, id), "Couldn't delete. Try again.");
   };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const isMember = user?.level === "member";
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Text style={s.kicker}>STORED ON THIS DEVICE</Text>
-        <Text style={s.title} testID="saved-title">SAVED BUILDS</Text>
-        <TextInput
-          testID="saved-search-input"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="SEARCH CUSTOMER"
-          placeholderTextColor={colors.muted}
-          style={s.search}
-        />
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <Pressable testID="saved-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.pressed]} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
+          <MaterialDesignIcons name="chevron-left" size={26} color={colors.brand} />
+          <Text style={s.backText}>Back</Text>
+        </Pressable>
+        <Text style={s.title} testID="saved-title">Saved builds</Text>
+        <Text style={s.kicker}>{isMember && user?.team ? `Yours and @${user.team}'s team builds` : "Shared with your team"}</Text>
+        <View style={s.search}>
+          <MaterialDesignIcons name="magnify" size={20} color={colors.muted} />
+          <TextInput testID="saved-search-input" value={query} onChangeText={setQuery} placeholder="Search customer" placeholderTextColor={colors.muted} style={s.searchInput} />
+        </View>
       </View>
 
-      <FlatList
-        data={filtered}
-        keyExtractor={(b) => b.id}
-        contentContainerStyle={s.list}
-        keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={
-          builds ? (
+      {error && (
+        <View style={s.errorBox} testID="saved-error">
+          <Text style={s.errorText}>{error}</Text>
+        </View>
+      )}
+
+      {builds === null ? (
+        <ActivityIndicator style={s.loader} color={colors.brand} testID="saved-loading" />
+      ) : (
+        <FlatList
+          data={filtered}
+          keyExtractor={(b) => b.id}
+          contentContainerStyle={[s.list, { paddingBottom: insets.bottom + 24 }]}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              tintColor={colors.brand}
+              onRefresh={async () => {
+                setRefreshing(true);
+                await load();
+                setRefreshing(false);
+              }}
+            />
+          }
+          ListEmptyComponent={
             <View style={s.empty} testID="saved-empty">
-              <Text style={s.emptyTitle}>{builds.length ? "NO MATCHES." : "NO SAVED BUILDS YET."}</Text>
-              <Text style={s.emptyText}>Generate a blueprint and tap SAVE to store it under a customer name.</Text>
+              <Text style={s.emptyTitle}>{builds.length ? "No matches" : "No saved builds yet"}</Text>
+              <Text style={s.emptyText}>Generate a blueprint and choose Save build from the menu to store it under a customer name.</Text>
             </View>
-          ) : undefined
-        }
-        renderItem={({ item }) => (
-          <View style={s.card} testID={`saved-build-${item.id}`}>
-          <View style={s.row}>
-            <Pressable
-              style={({ pressed }) => [s.rowMain, pressed && s.rowPressed]}
-              testID={`open-build-${item.id}`}
-              onPress={() => router.push({ pathname: "/results", params: { ...item.params, bid: item.id, cn: item.customer } })}
-            >
-              <Text style={s.customer} numberOfLines={1}>{item.customer}</Text>
-              <Text style={s.summary} numberOfLines={2}>{item.summary}</Text>
-              <Text style={s.date}>{new Date(item.savedAt).toLocaleDateString()}</Text>
-            </Pressable>
-            {confirmId === item.id ? (
-              <View style={s.confirm}>
-                <Pressable testID={`confirm-delete-${item.id}`} style={s.delBtn} onPress={() => remove(item.id)}>
-                  <Text style={s.delText}>DELETE</Text>
-                </Pressable>
-                <Pressable testID={`cancel-delete-${item.id}`} style={s.cancelBtn} onPress={() => setConfirmId(null)}>
-                  <Text style={s.cancelText}>KEEP</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable testID={`delete-build-${item.id}`} style={s.trash} onPress={() => setConfirmId(item.id)}>
-                <MaterialDesignIcons name="trash-can-outline" size={22} color={colors.onSurface} />
+          }
+          renderItem={({ item }) => (
+            <View style={s.card} testID={`saved-build-${item.id}`}>
+              <Pressable style={({ pressed }) => [s.rowMain, pressed && s.rowPressed]} testID={`open-build-${item.id}`} onPress={() => router.push({ pathname: "/results", params: { ...item.params, bid: item.id, cn: item.customer } })}>
+                <View style={s.rowHead}>
+                  <Text style={s.customer} numberOfLines={1}>{item.customer}</Text>
+                  {item.shared && (
+                    <View style={s.sharedTag} testID={`shared-tag-${item.id}`}>
+                      <Text style={s.sharedText}>@{item.owner}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={s.summary} numberOfLines={2}>{item.summary}</Text>
+                <Text style={s.date}>{new Date(item.savedAt).toLocaleDateString()}</Text>
               </Pressable>
-            )}
-          </View>
-          <View style={s.actions}>
-            <Pressable testID={`edit-build-${item.id}`} style={({ pressed }) => [s.action, pressed && s.rowPressed]} onPress={() => edit(item)}>
-              <MaterialDesignIcons name="pencil-outline" size={18} color={colors.onSurface} />
-              <Text style={s.actionText}>EDIT</Text>
-            </Pressable>
-            <Pressable testID={`duplicate-build-${item.id}`} style={({ pressed }) => [s.action, s.actionBorder, pressed && s.rowPressed]} onPress={() => duplicate(item)}>
-              <MaterialDesignIcons name="content-copy" size={18} color={colors.onSurface} />
-              <Text style={s.actionText}>DUPLICATE</Text>
-            </Pressable>
-          </View>
-          </View>
-        )}
-      />
-
-      <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-        <BigButton testID="saved-back-button" label="BACK TO ENTRY" variant="dark" onPress={back} />
-      </View>
+              {confirmId === item.id ? (
+                <View style={s.actions}>
+                  <Pressable testID={`cancel-delete-${item.id}`} style={({ pressed }) => [s.action, pressed && s.rowPressed]} onPress={() => setConfirmId(null)}>
+                    <Text style={s.actionText}>Keep</Text>
+                  </Pressable>
+                  <Pressable testID={`confirm-delete-${item.id}`} style={({ pressed }) => [s.action, s.actionBorder, pressed && s.rowPressed]} onPress={() => remove(item.id)}>
+                    <Text style={[s.actionText, s.danger]}>Delete for everyone</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={s.actions}>
+                  <Pressable testID={`edit-build-${item.id}`} style={({ pressed }) => [s.action, pressed && s.rowPressed]} onPress={() => edit(item)}>
+                    <MaterialDesignIcons name="pencil-outline" size={18} color={colors.brand} />
+                    <Text style={s.actionText}>Edit</Text>
+                  </Pressable>
+                  <Pressable testID={`duplicate-build-${item.id}`} style={({ pressed }) => [s.action, s.actionBorder, pressed && s.rowPressed]} onPress={() => duplicate(item)}>
+                    <MaterialDesignIcons name="content-copy" size={18} color={colors.brand} />
+                    <Text style={s.actionText}>Duplicate</Text>
+                  </Pressable>
+                  {!item.shared && (
+                    <Pressable testID={`delete-build-${item.id}`} style={({ pressed }) => [s.action, s.actionBorder, pressed && s.rowPressed]} onPress={() => setConfirmId(item.id)} accessibilityLabel="Delete">
+                      <MaterialDesignIcons name="trash-can-outline" size={18} color={colors.error} />
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </View>
+          )}
+        />
+      )}
     </View>
   );
 }
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
-  kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
-  title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
-  search: { marginTop: 12, borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 14, paddingHorizontal: 12, minHeight: 48 },
-  list: { paddingVertical: 16, paddingHorizontal: 16, gap: 12, flexGrow: 1 },
-  card: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
-  row: { flexDirection: "row" },
-  actions: { flexDirection: "row", borderTopWidth: 2, borderColor: c.border },
-  action: { flex: 1, flexDirection: "row", gap: 6, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  actionBorder: { borderLeftWidth: 2, borderColor: c.border },
-  actionText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
-  rowMain: { flex: 1, padding: 12 },
+  header: { paddingHorizontal: 16, paddingBottom: 12 },
+  backBtn: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", minHeight: 44, paddingRight: 8, marginLeft: -6 },
+  backText: { fontFamily: fonts.textBold, fontSize: 16, color: c.brand },
+  pressed: { opacity: 0.6 },
+  title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
+  kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, borderRadius: 12, backgroundColor: c.surfaceTertiary, paddingHorizontal: 12 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: c.onSurface, fontFamily: fonts.text, fontSize: 15 },
+  errorBox: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: c.errorSoft },
+  errorText: { fontFamily: fonts.textBold, fontSize: 13, color: c.error },
+  loader: { marginTop: 48 },
+  list: { paddingHorizontal: 16, paddingTop: 4, gap: 12, flexGrow: 1 },
+  card: { borderRadius: 20, overflow: "hidden", backgroundColor: c.surfaceSecondary, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  rowMain: { padding: 16 },
   rowPressed: { backgroundColor: c.surfaceTertiary },
-  customer: { fontFamily: fonts.display, fontSize: 20, fontWeight: "900", color: c.onSurface },
-  summary: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 4 },
-  date: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, marginTop: 6 },
-  trash: { width: 52, alignItems: "center", justifyContent: "center", borderLeftWidth: 2, borderColor: c.border },
-  confirm: { borderLeftWidth: 2, borderColor: c.border },
-  delBtn: { flex: 1, paddingHorizontal: 12, justifyContent: "center", backgroundColor: c.brandPrimary },
-  delText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onBrandPrimary },
-  cancelBtn: { flex: 1, paddingHorizontal: 12, justifyContent: "center", borderTopWidth: 2, borderColor: c.border },
-  cancelText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface },
-  empty: { flex: 1, alignItems: "flex-start", justifyContent: "center", gap: 8 },
-  emptyTitle: { fontFamily: fonts.display, fontSize: 22, fontWeight: "900", color: c.onSurface },
-  emptyText: { fontFamily: fonts.mono, fontSize: 13, color: c.muted },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
+  rowHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  customer: { flexShrink: 1, fontFamily: fonts.display, fontSize: 17, color: c.onSurface },
+  sharedTag: { borderRadius: 999, backgroundColor: c.brandTertiary, paddingHorizontal: 8, paddingVertical: 2 },
+  sharedText: { fontFamily: fonts.textBold, fontSize: 12, color: c.onBrandTertiary },
+  summary: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 4, lineHeight: 18 },
+  date: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 6 },
+  actions: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  action: { flex: 1, flexDirection: "row", gap: 6, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  actionBorder: { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  actionText: { fontFamily: fonts.textBold, fontSize: 14, color: c.brand },
+  danger: { color: c.error },
+  empty: { flex: 1, justifyContent: "center", gap: 8, paddingHorizontal: 8 },
+  emptyTitle: { fontFamily: fonts.display, fontSize: 20, color: c.onSurface },
+  emptyText: { fontFamily: fonts.text, fontSize: 14, color: c.muted, lineHeight: 20 },
 }));

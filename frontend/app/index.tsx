@@ -163,13 +163,14 @@ export default function InputScreen() {
                 <Text style={s.guestBadgeText}>{user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
               </View>
             ) : (
-              <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}</Text>
+              <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}{user?.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}</Text>
             )}
           </View>
           <HeaderMenu
             badge={isAdmin ? pending : 0}
             items={[
               ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
+              ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", onPress: () => router.push("/team") }] : []),
               ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
               user
                 ? { key: "auth", label: "Log out", icon: "logout", testID: "login-button", onPress: signOut, accent: true }
@@ -200,6 +201,9 @@ export default function InputScreen() {
             actionTestID="welcome-dismiss-button"
             onAction={() => setWelcome(false)}
           />
+        )}
+        {!guest && !!user?.invite && !welcome && (
+          <Banner testID="team-invite-banner" title={`@${user.invite} invited you to their team`} text="Join to see, edit and export the builds they save." action="View" actionTestID="team-invite-view-button" onAction={() => router.push("/team")} />
         )}
         {editing && !guest && (
           <Banner testID="editing-banner" title={`Editing · ${editing.customer}`} action="New build" actionTestID="stop-editing-button" onAction={() => setEditing(null)} />

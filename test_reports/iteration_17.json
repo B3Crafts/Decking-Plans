@@ -1,0 +1,42 @@
+{
+  "summary": "Leader/Member teams + cloud saved builds tested end-to-end. Backend: new suite test_team_builds.py 8/8 passed (signup levels, admin approve, team invite/cancel/decline/accept/leave/remove, 403/404/409 rules, case-insensitive invite, build sharing/edit/no-delete, leave hides shared builds, legacy 'full' = leader, admin = leader). Regression suites test_auth/test_register_requests/test_admin_users/test_access_notice 49/49 after updating one stale key-set assertion. Frontend (390x844): signup Guest/Leader/Member options + hints, admin LEADER/MEMBER REQUEST cards + approve + USERS tab level, leader Team screen (empty/admin/dup errors, invite, cancel, Enter-to-submit, remove), save/Update build from blueprint menu, member invite banner -> View -> Accept/Decline, team-leader + Leave, team-none, shared-tag '@leader' with no delete, member EDIT -> generate -> Update build reflected for leader (verified via API), duplicate/open shared build, member own builds hidden from leader, leader delete w/ cancel+confirm, one-time local build migration, guest has no Team menu and /team redirects, logout. All passed. One real backend bug found: soft-deleted user's builds are inherited by a new account that re-registers the same username.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "DELETE /api/admin/users/{username} + GET /api/builds", "issue": "Soft delete frees the username but builds stay with owner=<username>. A new account registering the same username (then approved) sees and can edit/delete the deleted user's builds (and its Members would see them too). Reproduced in tests/probe_edge_team.py: 'NEW ACCOUNT SEES OLD BUILD: True'. Data leak.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/team/invite", "issue": "Invites a Member who already has a pending invite from another Leader and silently replaces it (the first Leader's 'Waiting to accept' entry vanishes). Consider returning 409 'already has a pending invite', or keep it as intended last-wins behavior."},
+      {"endpoint": "GET /api/team (leader)", "issue": "A Member whose full access was revoked (tier guest) still shows in the Leader's members list, but they get 403 on /api/builds. Consider filtering by tier=full or marking them 'access removed'."},
+      {"endpoint": "POST /api/team/accept", "issue": "Accept only checks the Leader is active. It doesn't check they are still level leader with tier full. A revoked Leader's invite can still be accepted, which leaves the member on a team whose builds are hidden."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Team", "issues": ["Row action buttons (team-remove-*, team-cancel-*, team-leave-button) are 36px tall, which is under 44pt. hitSlop=6 brings the hit area to about 48, so this is visual only."]},
+      {"screen": "Notifications (admin)", "issues": ["Still uses the older UPPERCASE / square-button style while the Team and Saved screens use the new restyle. Inconsistent look."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_team_builds.py", "/app/backend/tests/probe_edge_team.py", "/app/test_reports/pytest/pytest_team_builds.xml"],
+  "action_items": [
+    "HIGH: when an admin deletes a user, also handle that user's builds (delete them, or re-own them to the renamed 'username#deleted-xxxx'), so a re-registered username can't inherit them. Optionally pin builds to a stable owner id (created_at/token_key) rather than the username.",
+    "Minor: decide behavior for inviting a Member who already has a pending invite from another Leader (409 vs overwrite).",
+    "Minor: hide or flag revoked Members in the Leader's team list; on accept, verify the inviting Leader still has level leader and tier full.",
+    "Minor: migrateLocal re-posts all local builds if one POST fails mid-loop, which can create duplicates on retry. Consider removing each item from local storage after it posts successfully."
+  ],
+  "critical_code_review_comments": [
+    "server.py delete_user clears team/team_invite links but not db.builds, which leads to the HIGH issue above.",
+    "builds.ts migrateLocal: device-level key; the first full user to open Saved builds on the device claims the local builds. This is acceptable for a one-time migration, but note it.",
+    "If a Leader deletes a build while a Member is editing it, the Member's Update returns 404 and only a generic save error is shown. Could fall back to 'Save as new'.",
+    "No index on db.builds.owner/id in the code I reviewed. Worth adding to INDEXES for list/update performance."
+  ],
+  "updated_files": ["/app/backend/tests/test_admin_users.py (stale exact-key assertion now includes level, team)", "/app/backend/tests/test_team_builds.py (new)", "/app/backend/tests/probe_edge_team.py (new probe)"],
+  "success_rate": {"backend": "100% of specified flows (57/57 tests); 1 HIGH edge-case bug found", "frontend": "100% (all requested UI flows passed)"},
+  "seed_data_creation": "Created test_* users and TEST_ builds only. All were removed by exact username list (users and builds with owner in list). Admin bbengtson untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use tests/test_team_builds.py for team/builds regression (self-cleaning via Mongo by exact usernames). Pending (unapproved) users have no header-username; wait for welcome-card. Two menu-button elements exist when screens are stacked; use the ':visible' selector. Local build migration works by setting localStorage 'saved_builds' to a JSON-stringified JSON array, then opening /saved.",
+  "rca_of_issue": "Re-registered username inherits builds: delete_user renames the user doc's username to 'u#deleted-xxx' but db.builds rows keep owner='u'. list_builds queries owner $in [user.username], so a new 'u' matches them. Repro: register leader u, approve, POST build, admin DELETE user u, register u again, approve, GET /builds shows the old build. Fix: on delete, db.builds.update_many({owner:u},{$set:{owner:new_name}}) or delete_many."
+}

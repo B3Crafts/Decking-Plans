@@ -107,7 +107,7 @@ class TestListUsers:
         assert ADMIN["username"] not in names
         for x in data:
             assert "_id" not in x and "password_hash" not in x
-            assert set(x.keys()) == {"username", "name", "email", "business", "tier", "access_request", "created_at"}
+            assert set(x.keys()) == {"username", "name", "email", "business", "tier", "access_request", "created_at", "level", "team"}
         me = next(x for x in data if x["username"] == u)
         assert me["tier"] == "guest" and me["access_request"] == "pending"
         assert me["email"] == f"{u}@example.com" and me["business"] == "TEST_Biz"

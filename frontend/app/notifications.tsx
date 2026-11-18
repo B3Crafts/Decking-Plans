@@ -9,8 +9,8 @@ import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-type Req = { username: string; name: string; email: string; business: string; created_at: string };
-type ManagedUser = Req & { tier: string; access_request: string };
+type Req = { username: string; name: string; email: string; business: string; created_at: string; level?: string };
+type ManagedUser = Req & { tier: string; access_request: string; team?: string };
 type Tab = "requests" | "users";
 
 // Admin page: pending full-access requests (approve / deny) and all accounts (grant / remove full access).
@@ -95,7 +95,7 @@ function AdminScreen() {
       <Text style={s.meta}>@{item.username}</Text>
       <Text style={s.meta}>{item.email}</Text>
       {!!item.business && <Text style={s.meta}>{item.business}</Text>}
-      <Text style={s.date}>REQUESTED {new Date(item.created_at).toLocaleDateString()}</Text>
+      <Text style={s.date}>{item.level === "member" ? "MEMBER" : "LEADER"} REQUEST · {new Date(item.created_at).toLocaleDateString()}</Text>
       <View style={s.actions}>
         <Pressable testID={`deny-${item.username}`} disabled={!!busy} onPress={() => decide(item.username, "deny")} style={({ pressed }) => [s.btn, s.denyBtn, pressed && s.pressed]}>
           <Text style={s.denyText}>DENY</Text>
@@ -117,7 +117,7 @@ function AdminScreen() {
             <Text style={[s.badgeText, full && s.badgeTextFull]} testID={`user-status-${item.username}`}>{statusLabel(item)}</Text>
           </View>
         </View>
-        <Text style={s.meta}>@{item.username}</Text>
+        <Text style={s.meta}>@{item.username}{item.level ? ` · ${item.level === "member" ? "Member" : "Leader"}` : ""}{item.team ? ` · team @${item.team}` : ""}</Text>
         {!!item.email && <Text style={s.meta}>{item.email}</Text>}
         {!!item.business && <Text style={s.meta}>{item.business}</Text>}
         <View style={s.actions}>

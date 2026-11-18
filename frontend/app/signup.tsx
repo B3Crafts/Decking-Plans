@@ -21,7 +21,7 @@ export default function SignupScreen() {
   const [business, setBusiness] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [access, setAccess] = useState<"guest" | "full">("full");
+  const [access, setAccess] = useState<"guest" | "leader" | "member">("leader");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -76,13 +76,18 @@ export default function SignupScreen() {
             value={access}
             onChange={setAccess}
             options={[
-              { label: "GUEST", value: "guest" },
-              { label: "FULL ACCESS", value: "full" },
+              { label: "Guest", value: "guest" },
+              { label: "Leader", value: "leader" },
+              { label: "Member", value: "member" },
             ]}
           />
         </View>
         <Text style={s.hint} testID="signup-access-hint">
-          {access === "guest" ? "Guest: rectangle decks only. No material list, saving or PDF export." : "Full access needs approval. You can use the guest planner until your request is approved."}
+          {access === "guest"
+            ? "Guest: rectangle decks only. No material list, saving or PDF export."
+            : access === "leader"
+              ? "Leader: full access, and you can invite Members to your team to view and edit your saved designs. Needs approval; you can use the guest planner until then."
+              : "Member: full access, and a Leader can invite you to their team to see and edit their designs. Needs approval; you can use the guest planner until then."}
         </Text>
         {error && (
           <View style={s.errorBox} testID="signup-error">
@@ -91,7 +96,7 @@ export default function SignupScreen() {
         )}
 
         <View style={s.actions}>
-          <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : access === "full" ? "REQUEST FULL ACCESS" : "CREATE ACCOUNT"} onPress={submit} />
+          <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : access === "guest" ? "CREATE ACCOUNT" : "REQUEST FULL ACCESS"} onPress={submit} />
         </View>
       </KeyboardAwareScrollView>
     </View>

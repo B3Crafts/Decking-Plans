@@ -19,7 +19,7 @@ export default function ResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; sh?: string; wp?: string; ww?: string; wd?: string; bid?: string; cn?: string }>();
-  const { status, full } = useSession();
+  const { status, full, authFetch } = useSession();
   const guest = !full; // only full-access accounts get every feature
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
   const [customer, setCustomer] = useState(p.cn ?? "");
@@ -93,7 +93,7 @@ export default function ResultsScreen() {
     if (savingRef.current) return;
     savingRef.current = true;
     try {
-      const saved = await saveBuild({ customer, summary, params }, asNew ? undefined : buildId);
+      const saved = await saveBuild(authFetch, { customer, summary, params }, asNew ? undefined : buildId);
       const updated = !asNew && !!buildId;
       setBuildId(saved.id);
       setCustomer(saved.customer);

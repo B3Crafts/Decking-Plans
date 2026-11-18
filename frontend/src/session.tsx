@@ -8,9 +8,9 @@ const TOKEN_KEY = "auth_token";
 const GUEST_KEY = "guest_mode";
 const API = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-export type User = { username: string; role: string; tier: string; access_request: string; notice?: string };
+export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; level?: string; team?: string; invite?: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
-export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "full" };
+export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member" };
 type Session = {
   status: Status;
   full: boolean; // full access to every feature
@@ -82,7 +82,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await storage.secureSet(TOKEN_KEY, data.access_token);
     await storage.removeItem(GUEST_KEY);
     noticeAcked.current = false;
-    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "" };
+    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "", level: data.level ?? "", team: data.team ?? "", invite: data.invite ?? "" };
     setUser(u);
     setStatus("user");
     return u;

@@ -39,6 +39,12 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "users": [
         IndexModel([("username", ASCENDING)], name="username", unique=True),
+        IndexModel([("team", ASCENDING)], name="team"),
+        IndexModel([("team_invite", ASCENDING)], name="team_invite"),
+    ],
+    "builds": [
+        IndexModel([("id", ASCENDING)], name="id", unique=True),
+        IndexModel([("owner", ASCENDING), ("saved_at", DESCENDING)], name="owner_saved"),
     ],
     "password_resets": [
         IndexModel([("username", ASCENDING)], name="username", unique=True),
@@ -65,6 +71,9 @@ class Token(BaseModel):
     tier: str
     access_request: str
     notice: str = ""
+    level: str = ""
+    team: str = ""
+    invite: str = ""
 
 
 class PublicUser(BaseModel):
@@ -73,6 +82,9 @@ class PublicUser(BaseModel):
     tier: str  # "full" or "guest"
     access_request: str  # "none" | "pending" | "approved" | "denied" | "revoked"
     notice: str = ""  # "granted" until the user dismisses the "you now have full access" banner
+    level: str = ""  # "leader" | "member" ("" for guest accounts)
+    team: str = ""  # member: username of the Leader whose team they're on
+    invite: str = ""  # member: Leader who invited them (pending)
 
 
 def to_public(u: dict) -> PublicUser:
@@ -83,7 +95,17 @@ def to_public(u: dict) -> PublicUser:
         tier="full" if admin else u.get("tier", "guest"),
         access_request=u.get("access_request", "none"),
         notice=u.get("notice", ""),
+        level=level_of(u),
+        team=u.get("team", ""),
+        invite=u.get("team_invite", ""),
     )
+
+
+def level_of(u: dict) -> str:
+    # Admin and pre-existing full accounts act as Leaders.
+    if u.get("role") == "admin":
+        return "leader"
+    return u.get("level") or ("leader" if u.get("tier") == "full" else "")
 
 
 class RegisterIn(BaseModel):
@@ -92,7 +114,7 @@ class RegisterIn(BaseModel):
     business: str = Field(default="", max_length=120)
     username: str = Field(min_length=3, max_length=40)
     password: str = Field(min_length=6, max_length=128)
-    access: str = Field(pattern="^(guest|full)$")
+    access: str = Field(pattern="^(guest|full|leader|member)$")  # "full" = legacy alias for leader
 
 
 class AccessRequest(BaseModel):
@@ -101,6 +123,7 @@ class AccessRequest(BaseModel):
     email: str
     business: str
     created_at: str
+    level: str = "leader"
 
 
 def create_access_token(username: str, role: str, created_at: str) -> str:
@@ -224,7 +247,8 @@ async def register(body: RegisterIn):
         "password_hash": password_hash.hash(body.password),
         "role": "user",
         "tier": "guest",  # full access only after admin approval
-        "access_request": "pending" if body.access == "full" else "none",
+        "access_request": "none" if body.access == "guest" else "pending",
+        "level": "" if body.access == "guest" else ("member" if body.access == "member" else "leader"),
         "name": body.name.strip(),
         "email": email,
         "business": body.business.strip(),
@@ -241,8 +265,8 @@ async def register(body: RegisterIn):
 
 @api_router.get("/admin/requests", response_model=List[AccessRequest])
 async def list_requests(_: PublicUser = Depends(admin_user)):
-    docs = await db.users.find({"access_request": "pending"}, {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "created_at": 1}).sort("created_at", 1).to_list(500)
-    return [AccessRequest(**{"business": "", **d}) for d in docs]
+    docs = await db.users.find({"access_request": "pending"}, {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "created_at": 1, "level": 1}).sort("created_at", 1).to_list(500)
+    return [AccessRequest(**{"business": "", **d, "level": d.get("level") or "leader"}) for d in docs]
 
 
 @api_router.post("/admin/requests/{username}/{decision}")
@@ -265,15 +289,17 @@ class ManagedUser(BaseModel):
     tier: str
     access_request: str
     created_at: str
+    level: str = ""
+    team: str = ""
 
 
 @api_router.get("/admin/users", response_model=List[ManagedUser])
 async def list_users(_: PublicUser = Depends(admin_user)):
     docs = await db.users.find(
         {"role": {"$ne": "admin"}, "deleted": {"$ne": True}},
-        {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "tier": 1, "access_request": 1, "created_at": 1},
+        {"_id": 0, "username": 1, "name": 1, "email": 1, "business": 1, "tier": 1, "access_request": 1, "created_at": 1, "level": 1, "team": 1},
     ).sort("created_at", -1).to_list(1000)
-    return [ManagedUser(**{"name": "", "email": "", "business": "", "tier": "guest", "access_request": "none", "created_at": "", **d}) for d in docs]
+    return [ManagedUser(**{"name": "", "email": "", "business": "", "tier": "guest", "access_request": "none", "created_at": "", "team": "", **d, "level": level_of(d)}) for d in docs]
 
 
 @api_router.post("/admin/users/{username}/{action}")
@@ -293,13 +319,19 @@ async def delete_user(username: str, _: PublicUser = Depends(admin_user)):
     # Soft delete: keep the record, block sign-in, and free the username for reuse.
     username = username.strip().lower()
     now = datetime.now(timezone.utc).isoformat()
+    renamed = f"{username}#deleted-{uuid.uuid4().hex[:8]}"
     res = await db.users.update_one(
         {"username": username, "role": {"$ne": "admin"}, "deleted": {"$ne": True}},
-        {"$set": {"username": f"{username}#deleted-{uuid.uuid4().hex[:8]}", "deleted_username": username, "deleted": True, "disabled": True, "access_request": "none", "deleted_at": now}},
+        {"$set": {"username": renamed, "deleted_username": username, "deleted": True, "disabled": True, "access_request": "none", "deleted_at": now}},
     )
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="User not found")
     await db.password_resets.delete_one({"username": username})
+    # Keep their builds with the renamed record so a new account with this username can't inherit them.
+    await db.builds.update_many({"owner": username}, {"$set": {"owner": renamed}})
+    # Drop team links in both directions.
+    await db.users.update_many({"team": username}, {"$set": {"team": ""}})
+    await db.users.update_many({"team_invite": username}, {"$set": {"team_invite": ""}})
     return {"username": username, "deleted": True}
 
 
@@ -378,6 +410,181 @@ async def me(user: PublicUser = Depends(current_user)):
     return user
 
 # Include the router in the main app
+# ---------- Teams: Leaders invite Members by username ----------
+ACTIVE = {"deleted": {"$ne": True}, "disabled": {"$ne": True}}
+
+
+async def full_user(user: PublicUser = Depends(current_user)) -> PublicUser:
+    if user.tier != "full":
+        raise HTTPException(status_code=403, detail="Full access required")
+    return user
+
+
+async def leader_user(user: PublicUser = Depends(full_user)) -> PublicUser:
+    if user.level != "leader":
+        raise HTTPException(status_code=403, detail="Leaders only")
+    return user
+
+
+async def member_user(user: PublicUser = Depends(full_user)) -> PublicUser:
+    if user.level != "member":
+        raise HTTPException(status_code=403, detail="Members only")
+    return user
+
+
+class TeamPerson(BaseModel):
+    username: str
+    name: str = ""
+
+
+class TeamView(BaseModel):
+    level: str
+    members: List[TeamPerson] = []  # leader view
+    invites: List[TeamPerson] = []  # leader view: invited, not yet accepted
+    leader: TeamPerson | None = None  # member view
+    invite: TeamPerson | None = None  # member view: pending invite from a leader
+
+
+class InviteIn(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+
+
+async def person(username: str) -> TeamPerson | None:
+    if not username:
+        return None
+    d = await db.users.find_one({"username": username, **ACTIVE}, {"_id": 0, "username": 1, "name": 1})
+    return TeamPerson(**{"name": "", **d}) if d else None
+
+
+@api_router.get("/team", response_model=TeamView)
+async def get_team(user: PublicUser = Depends(full_user)):
+    if user.level == "leader":
+        proj = {"_id": 0, "username": 1, "name": 1}
+        members = await db.users.find({"team": user.username, "tier": "full", **ACTIVE}, proj).sort("username", 1).to_list(500)
+        invites = await db.users.find({"team_invite": user.username, **ACTIVE}, proj).sort("username", 1).to_list(500)
+        return TeamView(level="leader", members=[TeamPerson(**{"name": "", **m}) for m in members], invites=[TeamPerson(**{"name": "", **m}) for m in invites])
+    me = await db.users.find_one({"username": user.username}, {"_id": 0, "team": 1, "team_invite": 1})
+    return TeamView(level="member", leader=await person(me.get("team", "")), invite=await person(me.get("team_invite", "")))
+
+
+@api_router.post("/team/invite", response_model=TeamPerson)
+async def invite_member(body: InviteIn, user: PublicUser = Depends(leader_user)):
+    username = body.username.strip().lower()
+    target = await db.users.find_one({"username": username, "role": {"$ne": "admin"}, **ACTIVE}, {"_id": 0})
+    if not target or target.get("level") != "member":
+        raise HTTPException(status_code=404, detail="No Member account with that username")
+    if target.get("tier") != "full":
+        raise HTTPException(status_code=409, detail="That Member hasn't been approved yet")
+    if target.get("team") == user.username:
+        raise HTTPException(status_code=409, detail="Already on your team")
+    if target.get("team"):
+        raise HTTPException(status_code=409, detail="That Member is already on another team")
+    if target.get("team_invite") == user.username:
+        raise HTTPException(status_code=409, detail="Already invited")
+    if target.get("team_invite"):
+        raise HTTPException(status_code=409, detail="That Member already has a pending invite from another Leader")
+    res = await db.users.update_one({"username": username, "team": {"$in": ["", None]}, "team_invite": {"$in": ["", None]}}, {"$set": {"team_invite": user.username}})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=409, detail="That Member is already on another team")
+    return TeamPerson(username=username, name=target.get("name", ""))
+
+
+@api_router.delete("/team/invite/{username}")
+async def cancel_invite(username: str, user: PublicUser = Depends(leader_user)):
+    await db.users.update_one({"username": username.strip().lower(), "team_invite": user.username}, {"$set": {"team_invite": ""}})
+    return {"ok": True}
+
+
+@api_router.delete("/team/members/{username}")
+async def remove_member(username: str, user: PublicUser = Depends(leader_user)):
+    res = await db.users.update_one({"username": username.strip().lower(), "team": user.username}, {"$set": {"team": ""}})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Not on your team")
+    return {"ok": True}
+
+
+@api_router.post("/team/{decision}")
+async def answer_invite(decision: str, user: PublicUser = Depends(member_user)):
+    if decision == "leave":
+        await db.users.update_one({"username": user.username}, {"$set": {"team": ""}})
+        return {"ok": True}
+    if decision not in ("accept", "decline"):
+        raise HTTPException(status_code=404, detail="Unknown action")
+    me = await db.users.find_one({"username": user.username}, {"_id": 0, "team_invite": 1})
+    leader = me.get("team_invite", "")
+    if not leader:
+        raise HTTPException(status_code=404, detail="No pending invite")
+    update = {"team_invite": ""}
+    if decision == "accept":
+        if not await db.users.find_one({"username": leader, "tier": "full", **ACTIVE}):
+            await db.users.update_one({"username": user.username}, {"$set": update})
+            raise HTTPException(status_code=404, detail="That Leader no longer has full access")
+        update["team"] = leader
+    await db.users.update_one({"username": user.username}, {"$set": update})
+    return {"ok": True, "team": update.get("team", "")}
+
+
+# ---------- Saved builds (cloud): a Leader's builds are shared with their team ----------
+class BuildIn(BaseModel):
+    customer: str = Field(min_length=1, max_length=60)
+    summary: str = Field(default="", max_length=300)
+    params: dict[str, str]
+
+
+class BuildOut(BuildIn):
+    id: str
+    owner: str
+    saved_at: str
+    shared: bool = False  # true when the build belongs to the viewer's Leader
+
+
+async def team_owner_ok(user: PublicUser, owner: str) -> bool:
+    # A Member may view/edit their Leader's builds while that Leader still has full access.
+    if owner == user.username:
+        return True
+    if user.level != "member" or not user.team or user.team != owner:
+        return False
+    return await db.users.find_one({"username": owner, "tier": "full", **ACTIVE}) is not None
+
+
+def build_out(d: dict, me: str) -> BuildOut:
+    return BuildOut(**{k: d[k] for k in ("id", "owner", "customer", "summary", "params", "saved_at")}, shared=d["owner"] != me)
+
+
+@api_router.get("/builds", response_model=List[BuildOut])
+async def list_builds(user: PublicUser = Depends(full_user)):
+    owners = [user.username]
+    if user.team and await team_owner_ok(user, user.team):
+        owners.append(user.team)
+    docs = await db.builds.find({"owner": {"$in": owners}}, {"_id": 0}).sort("saved_at", -1).to_list(2000)
+    return [build_out(d, user.username) for d in docs]
+
+
+@api_router.post("/builds", response_model=BuildOut)
+async def create_build(body: BuildIn, user: PublicUser = Depends(full_user)):
+    doc = {"id": uuid.uuid4().hex, "owner": user.username, **body.model_dump(), "customer": body.customer.strip(), "saved_at": datetime.now(timezone.utc).isoformat()}
+    await db.builds.insert_one(dict(doc))
+    return build_out(doc, user.username)
+
+
+@api_router.put("/builds/{build_id}", response_model=BuildOut)
+async def update_build(build_id: str, body: BuildIn, user: PublicUser = Depends(full_user)):
+    d = await db.builds.find_one({"id": build_id}, {"_id": 0})
+    if not d or not await team_owner_ok(user, d["owner"]):
+        raise HTTPException(status_code=404, detail="Build not found")
+    update = {**body.model_dump(), "customer": body.customer.strip(), "saved_at": datetime.now(timezone.utc).isoformat(), "updated_by": user.username}
+    await db.builds.update_one({"id": build_id}, {"$set": update})
+    return build_out({**d, **update}, user.username)
+
+
+@api_router.delete("/builds/{build_id}")
+async def delete_build(build_id: str, user: PublicUser = Depends(full_user)):
+    res = await db.builds.delete_one({"id": build_id, "owner": user.username})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Build not found")
+    return {"ok": True}
+
+
 app.include_router(api_router)
 
 app.add_middleware(
