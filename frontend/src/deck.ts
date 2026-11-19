@@ -154,7 +154,7 @@ export const BOARD_FACE_IN = 5.5; // 5/4x6 wood and standard composite boards
 const BOARD_LENGTH_FT = 16;
 const GAP = 0.125;
 const LUMBER = [8, 10, 12, 14, 16, 20];
-const MAX_POST_SPACING_IN = 96;
+export const MAX_POST_SPACING_IN = 96;
 const STOCK_RIM_FT = 16;
 const COMPOSITE_LENGTHS = [12, 16, 20];
 const SQUARE_EDGE_LENGTHS = [16, 20];
@@ -486,7 +486,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   const frames = sections.map((s) => frameSection(s, joistSpacing, maxSpanIn, s.name === "main" && frontWing ? 0 : BEAM_INSET_IN));
   const beamSize = Math.max(...frames.map((f) => f.postBayIn)) / 12 > 6 ? "(2) 2x10" : "(2) 2x8";
   const postSize = heightIn > 72 ? "6x6" : "4x4";
-  const postCount = sum(frames.map((f) => f.posts.length));
+  const postCount = new Set(frames.flatMap((f) => f.posts.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`))).size; // shared corner posts count once
   const postStockFt = lumberLen(Math.max(heightIn / 12 + 1, 8));
   const maxSpanCount = Math.max(...frames.map((f) => f.spanCount));
   const joistSpanIn = Math.max(...frames.map((f) => f.span));

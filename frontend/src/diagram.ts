@@ -1,8 +1,8 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { DeckPlan, ftIn, Landing, LANDING_FRAME_IN, landingDeckRows, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { DeckPlan, ftIn, Landing, LANDING_FRAME_IN, landingDeckRows, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
-export type Layer = "framing" | "decking";
+export type Layer = "framing" | "decking" | "footing";
 export type Prim =
   | { t: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; w: number; dash?: string }
   | { t: "rect"; x: number; y: number; w: number; h: number; fill: string; stroke?: string; sw?: number }
@@ -15,6 +15,27 @@ const flightCorners = (f: NonNullable<DeckPlan["stairs"]>["flights"][number]): P
   return [f.a, f.b, { x: f.b.x + o.x, y: f.b.y + o.y }, { x: f.a.x + o.x, y: f.a.y + o.y }];
 };
 const LANDING_LABEL = { top: "LANDING", mid: "LANDING", bottom: "LANDING" };
+
+// Every footing (post center) measured from the deck's back-left corner, numbered back-to-front, left-to-right.
+// Landing posts sit at the landing corners (plus mid-length on long landings), matching the material list count.
+export type Footing = { n: number; x: number; y: number; kind: "deck" | "landing" };
+export function footingPoints(plan: DeckPlan): Footing[] {
+  const seen = new Map<string, Footing>();
+  const add = (p: Pt, kind: Footing["kind"]) => {
+    const k = `${Math.round(p.x)},${Math.round(p.y)}`;
+    if (!seen.has(k)) seen.set(k, { n: 0, x: p.x, y: p.y, kind });
+  };
+  plan.frames.forEach((f) => f.posts.forEach((p) => add(p, "deck")));
+  plan.stairs?.landings.forEach((l) => {
+    const [p0, p1, p2, p3] = l.corners;
+    [p0, p1, p2, p3].forEach((p) => add(p, "landing"));
+    if (l.lenIn > MAX_POST_SPACING_IN) {
+      add({ x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }, "landing");
+      add({ x: (p3.x + p2.x) / 2, y: (p3.y + p2.y) / 2 }, "landing");
+    }
+  });
+  return [...seen.values()].sort((a, b) => a.y - b.y || a.x - b.x).map((f, i) => ({ ...f, n: i + 1 }));
+}
 
 export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
   const { totalW: W, totalD: D, outline, edges } = plan.shape;
@@ -105,8 +126,10 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
       }
       text((fc[0].x + fc[2].x) / 2, (fc[0].y + fc[2].y) / 2 + u * 1.5, "DN", u * 4);
     }
-    st.rail?.lines.forEach(([p1, p2]) => line(p1.x, p1.y, p2.x, p2.y, c.success, u * 0.9, dash));
-    st.rail?.posts.forEach(railPost);
+    if (layer !== "footing") {
+      st.rail?.lines.forEach(([p1, p2]) => line(p1.x, p1.y, p2.x, p2.y, c.success, u * 0.9, dash));
+      st.rail?.posts.forEach(railPost);
+    }
   }
 
   if (layer === "decking") {
@@ -116,6 +139,9 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
     }
     plan.rowLines.forEach((r) => line(r.x0, r.y, r.x1, r.y, c.diagramMuted, u * 0.25));
     st?.landings.forEach((l) => landingBoards(l, !!plan.composite));
+  } else if (layer === "footing") {
+    // Beam lines faint for reference; numbered footings on top.
+    for (const f of plan.frames) f.beamYs.forEach((y) => line(f.s.x, y, f.s.x + f.s.w, y, c.diagramMuted, u * 0.5, dash));
   } else {
     st?.landings.forEach(landingJoists);
     for (const f of plan.frames) {
@@ -129,8 +155,16 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
 
   poly(outline, "none", c.onDiagram, u * 0.8);
 
+  if (layer === "footing") {
+    const m = Math.max(drawPost, u * 3);
+    footingPoints(plan).forEach((f) => {
+      rect(f.x - m / 2, f.y - m / 2, m, m, c.info, c.onDiagram, u * 0.2);
+      text(f.x + m * 0.9, f.y - m * 0.7, String(f.n), u * 3.6);
+    });
+  }
+
   // Landing labels on top of boards / joists
-  st?.landings.forEach((l) => {
+  if (layer !== "footing") st?.landings.forEach((l) => {
     poly(l.corners, "none", c.onDiagram, u * 0.6);
     const cx = (l.corners[0].x + l.corners[2].x) / 2;
     const cy = (l.corners[0].y + l.corners[2].y) / 2;
@@ -143,9 +177,16 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
     text(cx, cy + fs * 1.05, sizeText, fs);
   });
 
-  // Railing on both layers
-  plan.rail?.runs.forEach((r) => line(r.a.x, r.a.y, r.b.x, r.b.y, c.success, u * 0.9, dash));
-  plan.rail?.posts.forEach(railPost);
+  // Railing on framing / decking layers
+  if (layer !== "footing") {
+    plan.rail?.runs.forEach((r) => line(r.a.x, r.a.y, r.b.x, r.b.y, c.success, u * 0.9, dash));
+    plan.rail?.posts.forEach(railPost);
+  } else {
+    // Origin marker at the back-left corner that every measurement is taken from.
+    line(-u * 6, 0, 0, 0, c.error, u * 0.8);
+    line(0, -u * 6, 0, 0, c.error, u * 0.8);
+    text(-u * 4, -u * 2.5, "0,0", u * 3.6);
+  }
 
   // Overall dimensions
   line(0, by + pad * 0.45, W, by + pad * 0.45, c.brand, u * 0.5);
@@ -163,6 +204,14 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
 export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): LegendEntry[] {
   const out: LegendEntry[] = [];
   const breakers = plan.composite?.breakers.length ?? 0;
+  if (layer === "footing") {
+    const fs = footingPoints(plan);
+    const landing = fs.filter((f) => f.kind === "landing").length;
+    out.push({ swatch: c.info, label: `Footing / post center (${fs.length - landing} deck${landing ? `, ${landing} landing` : ""})` });
+    out.push({ swatch: c.diagramMuted, thin: true, label: "Beam line" });
+    out.push({ swatch: c.error, thin: true, label: "0,0 = back-left corner of deck" });
+    return out;
+  }
   if (layer === "framing") {
     out.push(
       { swatch: c.onDiagram, thin: true, label: `Joist ${plan.joistSize} @ ${plan.input.joistSpacing}" OC` },

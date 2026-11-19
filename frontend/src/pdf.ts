@@ -3,7 +3,7 @@ import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 
 import { DeckPlan, ftIn } from "@/src/deck";
-import { buildDrawing, drawingToSvg, esc, Layer, legendEntries } from "@/src/diagram";
+import { buildDrawing, drawingToSvg, esc, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 
 // Print-friendly blueprint: both diagram layers, legend, material list, warnings.
@@ -23,6 +23,12 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
         .map((e) => `<span><i style="background:${e.swatch};height:${e.thin ? 3 : 10}px"></i>${esc(e.label)}</span>`)
         .join("")}</div>
     </section>`;
+  const signed = (v: number) => (Math.abs(v) < 0.5 ? "0\"" : `${v < 0 ? "-" : ""}${ftIn(Math.abs(v))}`);
+  const footings = footingPoints(plan);
+  const origin = i.attached ? "back-left corner of the deck at the house (ledger line)" : "back-left corner of the deck";
+  const footingRows = footings
+    .map((f) => `<tr><td><b>${f.n}</b></td><td>${f.kind === "deck" ? "Deck" : "Landing"}</td><td>${signed(f.x)}</td><td>${signed(f.y)}</td></tr>`)
+    .join("");
   const specs = [
     ["Shape", i.shape === "l" ? `L-shape (wing ${i.wingPos.replace("-", " ")})` : "Rectangle"],
     ["Overall size", `${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)}`],
@@ -61,6 +67,9 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     .specs td:first-child { color: #555; width: 32%; }
     .warn { background: #FFF4CC; border: 1px solid #E0B000; padding: 6px 8px; font-size: 11px; margin-bottom: 10px; }
     .page-break { page-break-before: always; }
+    .note { font-size: 11px; color: #333; margin: 0 0 8px; }
+    .footings th { background: #0A0A0A; color: #fff; font-size: 11px; letter-spacing: 1px; }
+    .footings td:nth-child(3), .footings td:nth-child(4) { font-weight: bold; }
     .disclaimer { font-size: 9px; color: #777; margin-top: 8px; }
   </style></head><body>
   <header>
@@ -74,6 +83,10 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
   <table class="specs">${specs.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
   ${sheet("framing", "FRAMING PLAN")}
   ${sheet("decking", "DECKING PLAN")}
+  <div class="page-break"></div>
+  ${sheet("footing", "FOOTING LAYOUT")}
+  <div class="note">All measurements are to post centers from the ${origin}. X runs left to right along the back edge; Y runs out toward the front. Negative X is left of the corner. Snap a string line on the 0,0 corner and square it (3-4-5) before staking.</div>
+  <table class="footings"><tr><th>#</th><th>Type</th><th>X (from left)</th><th>Y (from back)</th></tr>${footingRows}</table>
   <div class="page-break"></div>
   <h2>MATERIAL LIST</h2>
   ${plan.warnings.map((w) => `<div class="warn">! ${esc(w)}</div>`).join("")}

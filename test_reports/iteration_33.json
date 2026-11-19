@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the PDF Footing Layout sheet in two ways. (1) A new node unit suite (footing_build.cjs transpiles deck/diagram/theme/pdf with expo-print, expo-sharing and react-native stubbed) ran 49/49 PASS, and the existing beam_inset suite still passes 31/31. (2) In the Expo web preview at 375x667, logged in as admin bbengtson, I exported 6 configs with Export PDF and read the hidden pdf-print-frame document. Results: the sheet order is FRAMING PLAN > DECKING PLAN > FOOTING LAYOUT > MATERIAL LIST. The SVG has the deck outline, stairs and landings, dashed beam lines, numbered #007AFF squares, a red (theme error #D70015) 0,0 marker and a 3-entry legend, followed by the note and the #/Type/X/Y table. Measurements are correct. 12x10 attached 2x8@16 gives 0\"/6'/12' at Y 9'. Freestanding adds a row at Y 0\". 20' wide gives 80\" bays. L-shapes dedupe shared posts. Landings get 4 corner posts, or 6 when length > 8'. Numbering runs back-to-front, then left-to-right. Left stairs show X -4'. The on-screen diagram still has only Framing/Decking, and the framing/decking/material HTML is unchanged apart from the guarded footing branches. One real inconsistency: in freestanding L side-left and side-right, the footing table lists 9 posts but the material list and framing legend count 10.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Material list / framing legend vs footing layout (L-shape side-left/side-right, freestanding)", "issue": "postCount = sum(frames.posts) double-counts the post shared by the main and wing back beams at Y 0. Framing legend shows 'Post 4x4 (10)', and posts, footings, tubes, caps, bases and concrete are all based on 10, but the footing sheet correctly lists 9 unique posts. Reference: /app/frontend/src/deck.ts:489. Repro: /results?w=144&d=120&h=36&sp=16&js=2x8&at=0&sh=l&wp=side-left&ww=96&wd=72&ss=none...", "testID": "export-pdf-button", "priority": "MEDIUM"},
+      {"component": "Footing layout – multi-landing geometry (stairs front, top/mid turn left, bottom 10')", "issue": "The mid landing extends 2\" behind the house line, so its footings print as Y '-0' 2\"' (#1-#3, i.e. into the house wall). It also overlaps the deck's right edge by 4\" (X 11' 8\" on a 12' deck), so label 1 sits on the deck outline. This is existing stair-layout geometry, but the footing table now shows it to crews. Repro: at=1&h=120&ss=front&lt=60,48,left&lm=48,48,left&lb=120,48", "testID": "pdf-print-frame", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PDF Footing Layout", "issues": [
+        "Landing footings that sit on the deck's front edge (Y 10') are only 12\" center-to-center from the deck beam posts at Y 9' (e.g. #2 at 6',9' vs #5 at 6',10' for a 10' front landing). With 12\" diameter footings the holes touch. Consider hanging the landing's back edge from the deck rim or merging these footings (business decision).",
+        "The note says 'X runs left to right along the house; Y runs out from the house' even on freestanding decks, where there is no house. Consider wording such as 'along the back edge'.",
+        "Negative inch values print as '-0' 2\"'. A plain '-2\"' would be clearer (minor)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/footing_build.cjs", "/app/tests/unit/footing_layout.test.mjs", "/app/tests/unit/beam_inset.test.mjs"],
+  "action_items": [
+    "Dedupe shared posts in postCount (deck.ts:489), e.g. reuse the same rounded-key dedupe as footingPoints, so the material list, framing legend and footing sheet agree for freestanding L side-left/side-right (currently 10 vs 9).",
+    "Optional: stop mid landings (turn left/right) from crossing the house line or overlapping the deck outline, since footing Y < 0 is unbuildable on an attached deck.",
+    "Optional: change the footing note wording for freestanding decks, and format small negative values as '-2\"'."
+  ],
+  "critical_code_review_comments": [
+    "footingPoints dedupes with Math.round keys, but material list postCount does not, so the two counts drift apart (see ui_bugs).",
+    "Landing footing count in footingPoints matches the landing material qty (4/6) because both use MAX_POST_SPACING_IN. Dedupe against deck posts could in theory merge a landing corner into a deck post, making the landing count lower than the material qty. I did not see this happen in the configs tested.",
+    "The PDF iframe is removed after 60s, and each export appends a new iframe. That is fine."
+  ],
+  "updated_files": ["/app/tests/unit/footing_build.cjs (new)", "/app/tests/unit/footing_layout.test.mjs (new)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested footing checks pass (49/49 unit + 6/6 UI exports); 1 medium consistency issue in material post count"},
+  "seed_data_creation": "None. No builds were saved; only exports run through URL params.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: node /app/tests/unit/footing_build.cjs && node /app/tests/unit/footing_layout.test.mjs (it also rebuilds deck/diagram for beam_inset.test.mjs). UI: login bbengtson/Krummdeck, then goto /results?w=144&d=120&h=36&sp=16&js=2x8&bt=wood&rl=wood&ft=concrete&ss=none&spos=center&sw=48&at=1&sh=rect&wp=front-left&ww=96&wd=96&lt=&lm=&lb= (w/d/h in inches; lt='len,depth,turn'). menu-button and export-pdf-button resolve to 2 elements because of stacked screens, so use ':visible'. Read the last [data-testid=pdf-print-frame] contentDocument. The red marker uses theme error color #D70015.",
+  "rca_of_issue": "Post count mismatch: frameSection builds posts per section, and for side wings on freestanding decks both the main and wing back beams sit at y=0, sharing the junction x. calculateDeck sums frames[].posts.length without deduping (deck.ts:489), while footingPoints dedupes by rounded x,y."
+}
