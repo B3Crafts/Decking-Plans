@@ -3,7 +3,7 @@ import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 
 import { DeckPlan, ftIn } from "@/src/deck";
-import { buildDrawing, drawingToSvg, esc, footingPoints, Layer, legendEntries } from "@/src/diagram";
+import { buildDrawing, drawingToSvg, esc, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 
 // Print-friendly blueprint: both diagram layers, legend, material list, warnings.
@@ -23,11 +23,10 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
         .map((e) => `<span><i style="background:${e.swatch};height:${e.thin ? 3 : 10}px"></i>${esc(e.label)}</span>`)
         .join("")}</div>
     </section>`;
-  const signed = (v: number) => (Math.abs(v) < 0.5 ? "0\"" : `${v < 0 ? "-" : ""}${ftIn(Math.abs(v))}`);
   const footings = footingPoints(plan);
   const origin = i.attached ? "back-left corner of the deck at the house (ledger line)" : "back-left corner of the deck";
   const footingRows = footings
-    .map((f) => `<tr><td><b>${f.n}</b></td><td>${f.kind === "deck" ? "Deck" : "Landing"}</td><td>${signed(f.x)}</td><td>${signed(f.y)}</td></tr>`)
+    .map((f) => `<tr><td><b>${f.n}</b></td><td>${f.kind === "deck" ? "Deck" : "Landing"}</td><td>${footingCoord(f.x)}</td><td>${footingCoord(f.y)}</td></tr>`)
     .join("");
   const specs = [
     ["Shape", i.shape === "l" ? `L-shape (wing ${i.wingPos.replace("-", " ")})` : "Rectangle"],

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-na
 import Svg, { Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 
 import { DeckPlan } from "@/src/deck";
-import { buildDrawing, Layer, legendEntries } from "@/src/diagram";
+import { buildDrawing, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -19,9 +19,9 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
   return (
     <View style={s.wrap} testID="deck-diagram">
       <View style={s.layerRow}>
-        {(["framing", "decking"] as Layer[]).map((l) => (
+        {(["framing", "decking", "footing"] as Layer[]).map((l) => (
           <Pressable key={l} testID={`diagram-layer-${l}`} onPress={() => setLayer(l)} style={[s.layerBtn, layer === l && s.layerActive]}>
-            <Text style={[s.layerText, layer === l && s.layerTextActive]}>{l.charAt(0).toUpperCase() + l.slice(1)}</Text>
+            <Text style={[s.layerText, layer === l && s.layerTextActive]}>{l === "footing" ? "Footings" : l.charAt(0).toUpperCase() + l.slice(1)}</Text>
           </Pressable>
         ))}
       </View>
@@ -53,6 +53,33 @@ export function DeckDiagram({ plan }: { plan: DeckPlan }) {
           </View>
         ))}
       </View>
+      {layer === "footing" && <FootingTable plan={plan} attached={plan.input.attached} />}
+    </View>
+  );
+}
+
+// Post-center measurements from the 0,0 corner, matching the numbers on the drawing.
+function FootingTable({ plan, attached }: { plan: DeckPlan; attached: boolean }) {
+  const s = useStyles();
+  return (
+    <View style={s.table} testID="footing-table">
+      <Text style={s.note}>
+        To post centers from the back-left corner{attached ? " at the house" : ""} (0,0). X runs left to right, Y runs out toward the front. Negative X is left of the corner.
+      </Text>
+      <View style={[s.row, s.headRow]}>
+        <Text style={[s.cell, s.num, s.head]}>#</Text>
+        <Text style={[s.cell, s.head]}>Type</Text>
+        <Text style={[s.cell, s.head, s.right]}>X</Text>
+        <Text style={[s.cell, s.head, s.right]}>Y</Text>
+      </View>
+      {footingPoints(plan).map((f) => (
+        <View key={f.n} style={s.row} testID={`footing-row-${f.n}`}>
+          <Text style={[s.cell, s.num, s.bold]}>{f.n}</Text>
+          <Text style={s.cell}>{f.kind === "deck" ? "Deck" : "Landing"}</Text>
+          <Text style={[s.cell, s.right, s.bold]}>{footingCoord(f.x)}</Text>
+          <Text style={[s.cell, s.right, s.bold]}>{footingCoord(f.y)}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -69,5 +96,14 @@ const useStyles = makeStyles((c) => ({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 8 },
   swatch: { width: 16, height: 10, borderRadius: 2 },
   swatchThin: { height: 3 },
+  table: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 16, paddingTop: 12, backgroundColor: c.diagram },
+  note: { fontFamily: fonts.text, fontSize: 12, color: c.onDiagram, lineHeight: 17, marginBottom: 8 },
+  row: { flexDirection: "row", alignItems: "center", minHeight: 36, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  headRow: { minHeight: 32 },
+  cell: { flex: 1, fontFamily: fonts.text, fontSize: 14, color: c.onDiagram },
+  num: { flexGrow: 0, flexShrink: 0, flexBasis: 40, width: 40 },
+  head: { fontFamily: fonts.textBold, fontSize: 12, color: c.diagramMuted, letterSpacing: 1 },
+  right: { textAlign: "right" },
+  bold: { fontFamily: fonts.textBold },
   legendText: { fontFamily: fonts.text, fontSize: 12, color: c.onDiagram },
 }));

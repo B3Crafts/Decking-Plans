@@ -20,6 +20,9 @@ const LANDING_LABEL = { top: "LANDING", mid: "LANDING", bottom: "LANDING" };
 // Landing posts sit at the landing corners (plus mid-length on long landings), matching the material list count;
 // the top landing hangs off the deck rim, so only its outer corners get posts.
 export type Footing = { n: number; x: number; y: number; kind: "deck" | "landing" };
+// Measurement text for the footing table; negative = left of / behind the 0,0 corner.
+export const footingCoord = (v: number) => (Math.abs(v) < 0.5 ? '0"' : `${v < 0 ? "-" : ""}${ftIn(Math.abs(v))}`);
+
 export function footingPoints(plan: DeckPlan): Footing[] {
   const seen = new Map<string, Footing>();
   const add = (p: Pt, kind: Footing["kind"]) => {
