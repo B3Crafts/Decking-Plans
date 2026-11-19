@@ -217,7 +217,7 @@ export type StairPlan = {
   rail: { lines: [Pt, Pt][]; posts: Pt[] } | null; // stair handrails + landing guards (plan view)
 };
 
-export type FramePlan = { s: Section; spanCount: number; span: number; joistXs: number[]; beamYs: number[]; posts: Pt[]; postBayIn: number };
+export type FramePlan = { s: Section; spanCount: number; span: number; joistXs: number[]; beamYs: number[]; posts: Pt[]; postBayIn: number; inset: number };
 
 export type DeckPlan = {
   input: DeckInput;
@@ -239,9 +239,14 @@ export type DeckPlan = {
 };
 
 // ---------- layout pieces ----------
-function frameSection(s: Section, spacing: number, maxSpanIn: number): FramePlan {
-  const spanCount = Math.max(1, Math.ceil(s.d / maxSpanIn));
-  const span = s.d / spanCount;
+// Front beam (and its posts) sits 1' back from the outer edge; joists overhang it.
+const BEAM_INSET_IN = 12;
+
+function frameSection(s: Section, spacing: number, maxSpanIn: number, insetIn: number): FramePlan {
+  const inset = s.d - insetIn >= 24 ? insetIn : 0;
+  const reach = s.d - inset;
+  const spanCount = Math.max(1, Math.ceil(reach / maxSpanIn));
+  const span = reach / spanCount;
   const beamYs: number[] = [];
   for (let k = s.support === "free" ? 0 : 1; k <= spanCount; k++) beamYs.push(s.y + k * span);
   const joistXs: number[] = [];
@@ -250,7 +255,7 @@ function frameSection(s: Section, spacing: number, maxSpanIn: number): FramePlan
   const bays = Math.max(1, Math.ceil(s.w / MAX_POST_SPACING_IN));
   const postXs = Array.from({ length: bays + 1 }, (_, k) => s.x + (k * s.w) / bays);
   const posts = beamYs.flatMap((y) => postXs.map((x) => ({ x, y })));
-  return { s, spanCount, span, joistXs, beamYs, posts, postBayIn: s.w / bays };
+  return { s, spanCount, span, joistXs, beamYs, posts, postBayIn: s.w / bays, inset };
 }
 
 const add = (p: Pt, v: Pt, k = 1): Pt => ({ x: p.x + v.x * k, y: p.y + v.y * k });
@@ -476,7 +481,9 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   const maxSpanIn = JOIST_SPANS[joistSpacing].find(([size]) => size === joistSize)![1] * 12;
 
   // Framing per section
-  const frames = sections.map((s) => frameSection(s, joistSpacing, maxSpanIn));
+  // A front wing hangs off the main section's front beam, so that beam stays at the edge.
+  const frontWing = sections.some((s) => s.support === "hung");
+  const frames = sections.map((s) => frameSection(s, joistSpacing, maxSpanIn, s.name === "main" && frontWing ? 0 : BEAM_INSET_IN));
   const beamSize = Math.max(...frames.map((f) => f.postBayIn)) / 12 > 6 ? "(2) 2x10" : "(2) 2x8";
   const postSize = heightIn > 72 ? "6x6" : "4x4";
   const postCount = sum(frames.map((f) => f.posts.length));
@@ -495,7 +502,10 @@ export function calculateDeck(input: DeckInput): DeckPlan {
   let blocking = 0;
   for (const f of frames) {
     const ft = lumberLen(f.span / 12);
-    joistByFt[ft] = (joistByFt[ft] ?? 0) + f.joistXs.length * f.spanCount;
+    // Outer joist run continues past the inset beam to the front edge.
+    const lastFt = lumberLen((f.span + f.inset) / 12);
+    if (f.spanCount > 1) joistByFt[ft] = (joistByFt[ft] ?? 0) + f.joistXs.length * (f.spanCount - 1);
+    joistByFt[lastFt] = (joistByFt[lastFt] ?? 0) + f.joistXs.length;
     rimPieces += pieces16(f.s.w) * (f.s.support === "free" ? 2 : 1);
     if (f.s.support === "ledger") {
       ledgerPieces += pieces16(f.s.w);

@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the 1' beam/post inset and the blue post colour. Unit tests ran on calculateDeck/buildDrawing/legendEntries/drawingToSvg (transpiled with the project's typescript): 30/31 pass. UI was checked on the /results web preview at 375x667, logged in as bbengtson. Working: rect attached 12x10 beam/posts at 9' (y=108); free-standing back beam at 0 and front beam at 108; 16' deep 2x8@16 beams at 90/180; side-left and side-right L (main and wing both inset 1'); front-left and front-right L (main beam stays at the edge at 120, hung wing beam at 204 = edge-12); shallow decks under 36in skip the inset with no crash; structural posts are #007AFF with the legend swatch 'Post 4x4 (n)' in blue; railing posts stay #34C759; the decking layer has no blue posts; PDF export works (hidden print iframe has 3 SVGs, blue posts and the Post legend); composite + stairs + top landing has no crash. One regression: when the outer joist piece rounds up to a longer stock length than the interior span and the deck has only one span, the material list shows a joist row with 0 pcs (seen in the UI: 12x8'1\" deck shows 'Joists 2x8 x 8' 0 pcs').",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Material list FRAMING joists (src/deck.ts:506-508)", "issue": "A zero-quantity joist row appears. joistByFt[ft] += joistXs.length * (spanCount - 1) adds a 0 entry when spanCount = 1 and lumberLen(span/12) != lumberLen((span+inset)/12). Example: depth 97in, 2x8@16 attached: span 85in gives 8' while 85+12 gives 10', so the list shows 'Joists 2x8 x 8' 0 pcs' and '2x8 x 10' 10 pcs'. This hits 816 of 12,708 swept combinations (2x8/2x10/2x12, 12/16/24 OC, depths 12-360in, attached and free). The PDF table shows the same row.", "testID": "material-joists-8-qty", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results > Framing (L front-left/right)", "issues": ["The main front beam stays at the edge, but the wing's black hung-header rect covers it from x=0 to the wing width, and the dashed railing covers the rest. The main beam reads as a black header, not a beam (this existed before the change).", "Main-beam blue posts at the outer corners (e.g. x=W, y=D) sit under the green railing post squares, so they are not visible."]},
+      {"screen": "Results summary", "issues": ["'Joist span' now shows the support-to-support span (9' for a 12x10 deck), not the 10' joist length. This is technically correct; only confirm it is intended."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/build.cjs", "/app/tests/unit/beam_inset.test.mjs"],
+  "action_items": [
+    "src/deck.ts ~line 507: only add the interior joist count when it is > 0 (e.g. if (f.spanCount > 1) joistByFt[ft] = ...), so the material list never shows a 0-qty 'Joists' row."
+  ],
+  "critical_code_review_comments": [
+    "frameSection inset guard (s.d - insetIn >= 24) means decks 24-35in deep get no inset. This is fine but undocumented in the UI.",
+    "Free-standing decks: only the front beam is inset and the back beam stays at y=0, as specified.",
+    "Diagram change is minimal (posts use c.info); the PDF reuses buildDrawing, so both outputs stay consistent."
+  ],
+  "updated_files": ["/app/tests/unit/build.cjs (new)", "/app/tests/unit/beam_inset.test.mjs (new)"],
+  "success_rate": {"backend": "N/A", "frontend": "97% (30/31 unit checks; all UI diagram/colour/PDF checks pass)"},
+  "seed_data_creation": "None. No builds were saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Results can be loaded directly via URL params, e.g. /results?w=144&d=120&at=1&sh=rect&h=36&sp=16&js=2x8&bt=wood&rl=wood&ft=concrete&ss=none&spos=center&sw=48 (inches). Add sh=l&wp=front-left&ww=96&wd=96 for L-shapes. Log in as bbengtson first. Unit tests: node /app/tests/unit/build.cjs && node /app/tests/unit/beam_inset.test.mjs (transpiles deck.ts/diagram.ts to /tmp/decktest). In the SVG, posts are rect fill #007AFF and railing posts #34C759; subtract the outline polygon's first-point y to get deck coordinates.",
+  "rca_of_issue": "0-qty joist row: before the inset, the interior and outer pieces always had the same stock length, so the 0 contribution merged into the real entry. With inset, lastFt can differ from ft, and the spanCount-1 = 0 term creates its own key with qty 0. Repro: /results?w=144&d=97&at=1&sh=rect&h=36&sp=16&js=2x8&bt=wood&rl=wood&ft=concrete&ss=none&spos=center&sw=48"
+}

@@ -122,7 +122,7 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
       f.joistXs.forEach((x) => line(x, f.s.y, x, f.s.y + f.s.d, c.onDiagram, u * 0.5));
       if (f.s.support !== "free") rect(f.s.x, f.s.y - u * 0.8, f.s.w, u * 1.6, c.onDiagram);
       f.beamYs.forEach((y) => rect(f.s.x - u, y - u * 1.2, f.s.w + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3));
-      f.posts.forEach((p) => rect(p.x - drawPost / 2, p.y - drawPost / 2, drawPost, drawPost, c.onDiagram));
+      f.posts.forEach((p) => rect(p.x - drawPost / 2, p.y - drawPost / 2, drawPost, drawPost, c.info));
     }
     plan.composite?.breakerJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
   }
@@ -167,7 +167,7 @@ export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): Leg
     out.push(
       { swatch: c.onDiagram, thin: true, label: `Joist ${plan.joistSize} @ ${plan.input.joistSpacing}" OC` },
       { swatch: c.brand, label: `Beam ${plan.beamSize}` },
-      { swatch: c.onDiagram, label: `Post ${plan.postSize} (${plan.postCount})` },
+      { swatch: c.info, label: `Post ${plan.postSize} (${plan.postCount})` },
     );
     if (breakers) out.push({ swatch: c.brandSecondary, label: "Doubled joist at breaker" });
   } else if (plan.composite) {
