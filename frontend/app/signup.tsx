@@ -107,6 +107,12 @@ export default function SignupScreen() {
         <View style={s.actions}>
           <BigButton testID="signup-submit-button" label={busy ? "CREATING..." : "CREATE ACCOUNT"} onPress={submit} />
         </View>
+        <Text style={s.legal}>
+          By creating an account you agree to the{" "}
+          <Text testID="signup-terms-link" style={s.legalLink} onPress={() => router.push({ pathname: "/legal", params: { doc: "terms" } })}>Terms of Use</Text>
+          {" "}and{" "}
+          <Text testID="signup-privacy-link" style={s.legalLink} onPress={() => router.push({ pathname: "/legal", params: { doc: "privacy" } })}>Privacy Policy</Text>.
+        </Text>
       </KeyboardAwareScrollView>
     </View>
   );
@@ -120,6 +126,8 @@ const useStyles = makeStyles((c) => ({
   backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16 },
+  legal: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, lineHeight: 18, marginTop: 16, textAlign: "center" },
+  legalLink: { color: c.brand, fontWeight: "700", textDecorationLine: "underline" },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
   input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
   segWrap: { marginTop: 24, marginHorizontal: -16, borderBottomWidth: 2, borderColor: c.border },

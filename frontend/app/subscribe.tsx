@@ -113,6 +113,17 @@ export default function SubscribeScreen() {
         <Pressable testID="subscribe-restore-button" disabled={isRestoring} onPress={doRestore} style={({ pressed }) => [s.linkBtn, pressed && s.backPressed]} hitSlop={8}>
           <Text style={s.linkText}>{isRestoring ? "RESTORING..." : "RESTORE PURCHASES"}</Text>
         </Pressable>
+        <Text style={s.hint} testID="subscribe-disclosure">
+          {`${price ?? "The monthly price"} per month, billed to your App Store or Google Play account. Renews automatically each month unless cancelled at least 24 hours before the period ends. Manage or cancel anytime in your store account settings.`}
+        </Text>
+        <View style={s.legalRow}>
+          <Pressable testID="subscribe-terms-link" onPress={() => router.push({ pathname: "/legal", params: { doc: "terms" } })} style={({ pressed }) => [s.linkBtn, pressed && s.backPressed]} hitSlop={8}>
+            <Text style={s.linkText}>TERMS OF USE</Text>
+          </Pressable>
+          <Pressable testID="subscribe-privacy-link" onPress={() => router.push({ pathname: "/legal", params: { doc: "privacy" } })} style={({ pressed }) => [s.linkBtn, pressed && s.backPressed]} hitSlop={8}>
+            <Text style={s.linkText}>PRIVACY POLICY</Text>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)}>
@@ -152,6 +163,7 @@ const useStyles = makeStyles((c) => ({
   actions: { marginTop: 8 },
   linkBtn: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
   linkText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.brand, letterSpacing: 1 },
+  legalRow: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap", gap: 8 },
   errorBox: { padding: 12, backgroundColor: c.errorSoft, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
   infoBox: { padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },

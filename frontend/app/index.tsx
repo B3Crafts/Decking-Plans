@@ -186,6 +186,8 @@ export default function InputScreen() {
               ...(canUpgrade ? [{ key: "upgrade", label: "Get full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", onPress: () => router.push("/upgrade") }] : []),
               ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", onPress: () => router.push("/team") }] : []),
               ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
+              { key: "terms", label: "Terms of Use", icon: "file-document-outline", testID: "menu-terms-button", onPress: () => router.push({ pathname: "/legal", params: { doc: "terms" } }) },
+              { key: "privacy", label: "Privacy Policy", icon: "shield-account-outline", testID: "menu-privacy-button", onPress: () => router.push({ pathname: "/legal", params: { doc: "privacy" } }) },
               user
                 ? { key: "auth", label: "Log out", icon: "logout", testID: "login-button", onPress: signOut, accent: true }
                 : { key: "auth", label: "Log in", icon: "login", testID: "login-button", onPress: () => router.push("/login"), accent: true },
