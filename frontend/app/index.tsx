@@ -188,6 +188,7 @@ export default function InputScreen() {
               ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
               { key: "terms", label: "Terms of Use", icon: "file-document-outline", testID: "menu-terms-button", onPress: () => router.push({ pathname: "/legal", params: { doc: "terms" } }) },
               { key: "privacy", label: "Privacy Policy", icon: "shield-account-outline", testID: "menu-privacy-button", onPress: () => router.push({ pathname: "/legal", params: { doc: "privacy" } }) },
+              ...(user && !isAdmin ? [{ key: "delete", label: "Delete account", icon: "account-remove-outline", testID: "menu-delete-account-button", onPress: () => router.push("/delete-account") }] : []),
               user
                 ? { key: "auth", label: "Log out", icon: "logout", testID: "login-button", onPress: signOut, accent: true }
                 : { key: "auth", label: "Log in", icon: "login", testID: "login-button", onPress: () => router.push("/login"), accent: true },

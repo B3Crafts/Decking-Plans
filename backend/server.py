@@ -362,25 +362,52 @@ async def manage_user(username: str, action: str, _: PublicUser = Depends(admin_
     return {"username": username, **update}
 
 
-@api_router.delete("/admin/users/{username}")
-async def delete_user(username: str, _: PublicUser = Depends(admin_user)):
+async def soft_delete_user(username: str, scrub: bool = False) -> bool:
     # Soft delete: keep the record, block sign-in, and free the username for reuse.
-    username = username.strip().lower()
+    # scrub=True (user deleted their own account) also wipes their personal details and password.
     now = datetime.now(timezone.utc).isoformat()
     renamed = f"{username}#deleted-{uuid.uuid4().hex[:8]}"
-    res = await db.users.update_one(
-        {"username": username, "role": {"$ne": "admin"}, "deleted": {"$ne": True}},
-        {"$set": {"username": renamed, "deleted_username": username, "deleted": True, "disabled": True, "access_request": "none", "deleted_at": now}},
-    )
+    update = {"username": renamed, "deleted_username": username, "deleted": True, "disabled": True, "access_request": "none", "deleted_at": now}
+    if scrub:
+        update.update({"name": "", "email": "", "business": "", "password_hash": "", "deleted_username": "", "deleted_by": "self"})
+    res = await db.users.update_one({"username": username, "role": {"$ne": "admin"}, "deleted": {"$ne": True}}, {"$set": update})
     if res.matched_count == 0:
-        raise HTTPException(status_code=404, detail="User not found")
+        return False
     await db.password_resets.delete_one({"username": username})
     # Keep their builds with the renamed record so a new account with this username can't inherit them.
     await db.builds.update_many({"owner": username}, {"$set": {"owner": renamed}})
     # Drop team links in both directions.
     await db.users.update_many({"team": username}, {"$set": {"team": ""}})
     await db.users.update_many({"team_invite": username}, {"$set": {"team_invite": ""}})
+    if scrub:  # customer names in their builds are personal data too
+        await db.builds.update_many({"owner": renamed}, {"$set": {"customer": "", "deleted": True}})
+    return True
+
+
+@api_router.delete("/admin/users/{username}")
+async def delete_user(username: str, _: PublicUser = Depends(admin_user)):
+    username = username.strip().lower()
+    if not await soft_delete_user(username):
+        raise HTTPException(status_code=404, detail="User not found")
     return {"username": username, "deleted": True}
+
+
+class DeleteMeIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+@api_router.post("/auth/delete-account")
+async def delete_my_account(body: DeleteMeIn, user: PublicUser = Depends(current_user)):
+    # Users delete their own account (App Store 5.1.1(v)); password confirms it's really them.
+    if user.role == "admin":
+        raise HTTPException(status_code=403, detail="The admin account can't be deleted from the app")
+    doc = await db.users.find_one({"username": user.username, **ACTIVE}, {"password_hash": 1})
+    stored = (doc or {}).get("password_hash") or ""
+    if not stored or not password_hash.verify(body.password, stored):
+        raise HTTPException(status_code=403, detail="Wrong password")
+    if not await soft_delete_user(user.username, scrub=True):
+        raise HTTPException(status_code=404, detail="Account not found")
+    return {"deleted": True}
 
 
 @api_router.post("/auth/notice/ack", response_model=PublicUser)

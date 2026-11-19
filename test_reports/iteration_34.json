@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the self-service Delete My Account feature on the backend and in the UI. Backend: the new tests in test_delete_account.py passed 10/10. They cover wrong password returning 403 'Wrong password' (not 401), admin getting 403, empty password returning 422, a correct password returning 200 {deleted:true}, old login and old token returning 401, the record being scrubbed (name/email/business/password_hash empty, deleted_by self), builds getting customer '' and deleted True, a reused username not seeing the old builds, a Leader deleting releasing its Members and clearing pending invites, a Member deleting leaving the team so its builds no longer show for the Leader, and admin DELETE still not scrubbing. Full regression suite: 167/168 on the first run. The one failure was a 502 in test_password_reset::test_admin_login_and_requests, and it passed when rerun, so it is flaky (most likely the backend reloader restarted during the run). UI at mobile 375x667: Menu shows 'Delete account' for a guest and hides it for admin. The delete screen shows the explanation, the subscription note and the password field. The confirm button is disabled while the password is empty. A wrong password shows delete-error 'Wrong password' and stays on the screen and signed in. The error clears as you type. The correct password deletes the account, signs out and lands on /login, and logging in again shows 'INCORRECT USERNAME OR PASSWORD.' Admin on /delete-account sees delete-admin-note. No deprecated Expo packages were seen in the files reviewed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/delete-account", "issue": "Wrong passwords are not rate-limited, so a stolen token can be used to guess the password as often as wanted (low risk)."},
+      {"endpoint": "soft_delete_user(scrub=True)", "issue": "The record keeps deleted_username and the renamed username, which still contain the original username. This may count as remaining personal data. Optional: also clear deleted_username when scrub=True."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DeleteAccountScreen", "issue": "There is no status guard. team.tsx and saved.tsx return null while loading and Redirect to /login when signed out; delete-account.tsx does neither. On a cold-start or deep link before the session loads, or when signed out, it shows 'This permanently deletes @.' with an empty username, and submitting gives 'Could not validate credentials'. Reference: /app/frontend/app/delete-account.tsx:17-21", "testID": "delete-title", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/delete-account", "issues": ["The delete-error text (#D70015 on surfaceInverse #1C1C1E) has a contrast of about 3.2:1 for 13px text, below WCAG AA 4.5:1. Use a lighter red or white text with the red left border."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_delete_account.py", "/app/test_reports/pytest/pytest_delete_account.xml", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "(Low) Add the status guard to delete-account.tsx: `if (status === 'loading') return null; if (status === 'signedOut') return <Redirect href='/login' />` (same as team.tsx).",
+    "(Low) Improve contrast of the delete-error text.",
+    "(Optional) Clear deleted_username on self-delete scrub, and rate-limit wrong-password attempts."
+  ],
+  "critical_code_review_comments": [
+    "soft_delete_user renames builds to the renamed owner before scrubbing, so a re-registered username can't see them. Verified.",
+    "The token cid is pinned to created_at/token_key, so old tokens fail after the username is re-registered. Verified.",
+    "The Menu items' onPress closes the fade Modal and then navigates. The dropdown is still visible for a moment during the fade on the next screen. This is cosmetic only."
+  ],
+  "updated_files": ["/app/backend/tests/test_delete_account.py"],
+  "success_rate": {"backend": "100% (10/10 new; 168/168 regression after one flaky 502 was retried)", "frontend": "100% of requested flows"},
+  "flaky_tests": ["tests/test_password_reset.py::TestRegression::test_admin_login_and_requests - 502 once in the full run (1/2 runs), passed on retry"],
+  "seed_data_creation": "Only TEST_ users were created (test_* usernames) and they were removed by the cleanup fixtures and by deleting the UI user via deleted_username. KrummBoys and admin were not changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Self-delete tests: /app/backend/tests/test_delete_account.py. Leaders registered via /auth/register get tier full right away, so builds and team work over the API without RevenueCat. On web, wait about 1.5s after login before page.goto so the token is saved to localStorage."
+}
