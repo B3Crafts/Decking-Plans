@@ -1,0 +1,34 @@
+{
+  "summary": "Patterned landings tested (frontend-only + unit). The feature works. Existing suites pass: board_pattern 66/66, footing_layout 49/49, beam_inset 31/31. New landing_pattern.test.mjs passes 679/679. It covers stairs on the front, left and right sides, top and middle landings turning left/right/straight, wood and composite, diagonal and herringbone, plus a straight regression and a PDF smoke check. Every landing line is at 45° to its own landing. Lines are clipped inside the landing, and inside the 5.5in picture frame on composite. Herringbone gives at least 2 bands with alternating directions and seams that run the full depth. Seam joists qty = 2 x seams. Landing joists are @ 12in OC. Decking is x 16' with +15% or +20% angled-cut waste, and fasteners are recounted. UI checked as admin at 390x844 and 1920 width, both by URL params and through the full entry form (Herringbone -> front stairs -> toggle all 3 landings -> mid Turn right -> Generate). Material rows are correct. The decking layer shows the angled landing boards and the framing layer draws the seam joists. Going Back and switching to Straight restores rows across, (+10%), @16in OC and no seam joists. No console errors. Found 2 design issues and 2 minor ones, listed below.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results diagram (decking + framing layers)", "issues": [
+        "On a 2-band herringbone landing the only seam is at the landing centre. The white LANDING / size label backing rect (diagram.ts:194) sits on that same spot, so it hides the seam line (decking) and the doubled seam joist (framing). On 4'x4' landings the label covers most of the landing and the seam can't be seen at all. Seen on the top and bottom landings in the right-side composite herringbone case and on all three 4'x4' landings in the form flow.",
+        "The diagonal direction on landings does not always match the deck's diagonal, which undercuts 'consistent design'. The board direction depends on how the landing's corners are wound. With stairs on the left, every landing has slope -1 while the deck has +1, so the boards run perpendicular to the deck boards. With front stairs and the middle landing turning right, the middle and bottom landings flip to -1 while the top landing stays +1. With a left/right turn, the herringbone band orientation also changes from landing to landing. That part is acceptable, because seams have to stay parallel to the landing joists."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/landing_pattern.test.mjs", "/app/tests/unit/board_pattern.test.mjs", "/app/tests/unit/footing_layout.test.mjs", "/app/tests/unit/beam_inset.test.mjs"],
+  "action_items": [
+    "Keep landing seams visible: draw the landing seams / seam joists after the label backing, or move the label off the seam (for example into the band on the side of the seam), or drop the backing rect when the pattern is herringbone.",
+    "Make the diagonal direction on landings match the deck. In landingPattern, choose the band slope sign k%2 ? -1 : 1 so that the mapped world slope equals the deck's patternLines slope. Flip it when cross(uA,uD) < 0 and/or based on the landing's rotation.",
+    "Minor: the herringbone warning ('doubled joists under N herringbone seam line(s)') and the legend 'Herringbone seam (N)' count only deck seams. Landing seams are left out, for example legend 3 vs 6 real seams with 3 landings.",
+    "Minor: '<Landing> seam joists' items go in the DECKING group (deck.ts:466 via landingDeckingItems). Deck seam joists are in the framing group, so landing ones should go in the LANDINGS group next to '<Landing> joists' for consistency."
+  ],
+  "critical_code_review_comments": [
+    "The frame/axis setup in landingPattern (deck.ts:420-438) is duplicated in diagram.ts landingBoards (87-96). Extract a shared landingFrame(l) helper.",
+    "landingPattern is called twice per landing when drawing herringbone, once for boards and once for joists. This is cheap, so it's fine.",
+    "Seam joist length uses lumberLen(l.depthIn/12) and the seams run along the depth, parallel to the landing joists. This is correct."
+  ],
+  "updated_files": ["/app/tests/unit/landing_pattern.test.mjs (new)"],
+  "success_rate": {"backend": "N/A (frontend-only)", "frontend": "100% functional; 2 design issues"},
+  "seed_data_creation": "None. No builds saved.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: node /app/tests/unit/footing_build.cjs && node /app/tests/unit/landing_pattern.test.mjs (plus board_pattern and footing_layout); node /app/tests/unit/build.cjs && node beam_inset.test.mjs. Results can be opened directly with /results?w=192&d=144&h=72&sp=16&js=2x8&bt=composite&pat=herringbone&rl=wood&ft=concrete&ss=right&spos=center&sw=48&at=1&sh=rect&wp=front-left&ww=0&wd=0&lt=72,48,right&lm=60,48,left&lb=96,60 after logging in as bbengtson. Material testIDs: material-landing-{top|mid|bottom}-{decking|fasteners|seam-joists|joists}. Height must be >= 3 risers for the middle landing to apply.",
+  "rca_of_issue": "Diagonal direction mismatch: landingPattern builds lines in landing-local (a,d) space with a fixed slope (+1 for band 0) and maps them with uA/uD. For mirrored frames (cross(uA,uD) < 0) or rotated frames, the world slope flips. Hidden seam: the label backing rect is drawn after the boards and seams, centred where the seam of a 2-band landing sits."
+}

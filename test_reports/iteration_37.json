@@ -1,0 +1,30 @@
+{
+  "summary": "Retest of the patterned-landing fixes from iteration 36 (frontend-only, using unit tests plus UI checks as admin bbengtson). All unit suites pass: board_pattern 66/66, footing_layout 49/49, landing_pattern 679/679 and beam_inset 31/31. landing_pattern.test.mjs did not need changes, because landings are axis-aligned and its '45° rel landing' check still holds. New suite landing_world_grid.test.mjs: 492 passed, 43 failed. Fix 2 is VERIFIED: for diagonal, every landing line has world slope +1, the same as the deck. This holds for front, left and right stairs, middle landings turning left, right or straight, and wood and composite. Every landing line (diagonal and herringbone) sits on the deck's global grid (y - s*x = k*5.625*sqrt2). Fix 3 is VERIFIED: the legend shows 'Herringbone seam (N)' with N = deck seams + landing seams (UI showed (6) = 3 + 3), and the warning mentions landing seams. Fix 4 is VERIFIED: '<Landing> seam joists' appear only in the LANDINGS group with qty 2 per seam (UI material-landing-{top|mid|bottom}-seam-joists = 2 pcs). The DECKING group has no seam rows. Fix 1 is VERIFIED for the decking layer only: the seam line is drawn after the label backing on every landing, and it shows on the 4'x4' landings in the UI. Fix 1 is NOT done for the framing layer. The doubled seam joist (brandSecondary, diagram.ts:123) is still drawn before the label backing rect (diagram.ts:194). On side stairs with 4'x4' landings the backing covers 89% (wood) to 100% (composite) of the seam joist, so it can't be seen, which the screenshot confirms. On front stairs it covers 45-58%. All 42 framing failures are this one issue. The remaining failure: the herringbone warning says 'plus doubled joists under landing seams' even when the deck has no stairs or landings. Straight regression is fine: no seam joists, no seam legend, rows across (+10%), @16in OC. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Results diagram, framing layer (diagram.ts:123 vs 186-199)", "issue": "Landing herringbone seam doubled joists are still drawn under the white LANDING label backing. With left/right stairs and 4'x4' landings the seam runs horizontally through the label and is 89% hidden (wood) or 100% hidden (composite). With front stairs it is about 45-58% hidden. Fix 1 was only applied to the decking layer (diagram.ts:196 checks layer === 'decking').", "testID": "diagram-layer-framing / deck-diagram", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results warnings", "issues": ["Herringbone warning (deck.ts:739) always adds 'plus doubled joists under landing seams', even when stairSide='none' or there are no landings. Only add that text when a landing has seams."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/landing_world_grid.test.mjs", "/app/tests/unit/landing_pattern.test.mjs", "/app/tests/unit/board_pattern.test.mjs", "/app/tests/unit/footing_layout.test.mjs", "/app/tests/unit/beam_inset.test.mjs"],
+  "action_items": [
+    "diagram.ts:196: also redraw seams on the framing layer after the backing. Example: if (pat === 'herringbone' && layer !== 'footing') landingPattern(...).seams.forEach(g => line(..., layer === 'decking' ? c.brandPrimary : c.brandSecondary, layer === 'decking' ? u*0.8 : u*2)). Another option is to offset the label away from the seam.",
+    "deck.ts:739: add ' plus doubled joists under landing seams' only when stairs?.landings has at least one landing with herringbone seams."
+  ],
+  "critical_code_review_comments": [
+    "landingPattern (deck.ts:421) now uses a world-coordinate bounding box and the global diagonalLines grid, which is correct. It assumes landings are axis-aligned, which is true for every current stair side and turn. The comment documents this.",
+    "landingPattern is called up to 4 times per landing per render: boards, joists, label redraw and legend. This is cheap, but it could be memoised per plan.",
+    "The landing frame/axis setup is still duplicated between diagram.ts landingBoards (88-92) and the tests. This is minor."
+  ],
+  "updated_files": ["/app/tests/unit/landing_world_grid.test.mjs (new)"],
+  "success_rate": {"backend": "N/A (frontend-only)", "frontend": "Fixes 2, 3 and 4 fully pass. Fix 1 passes on decking but fails on framing. landing_world_grid 492/535, existing suites 100%"},
+  "seed_data_creation": "None. No builds saved.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: node /app/tests/unit/footing_build.cjs && node /app/tests/unit/landing_world_grid.test.mjs (plus landing_pattern, board_pattern, footing_layout); node build.cjs && node beam_inset.test.mjs. The framing 'seam drawn above label backing' checks and the 'no-stairs warning' check are expected to fail until the 2 action items are fixed. UI URL example after login: /results?w=192&d=144&h=72&sp=16&js=2x8&bt=composite&pat=herringbone&rl=wood&ft=concrete&ss=right&spos=center&sw=48&at=1&sh=rect&wp=front-left&ww=0&wd=0&lt=48,48,straight&lm=48,48,straight&lb=48,48 then tap diagram-layer-framing."
+}

@@ -1,5 +1,5 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { DeckPlan, ftIn, PATTERN_LABEL, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { DeckPlan, ftIn, landingPattern, PATTERN_LABEL, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
 export type Layer = "framing" | "decking" | "footing";
@@ -94,6 +94,13 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
       poly([at(0, 0), at(l.lenIn, 0), at(l.lenIn, l.depthIn), at(0, l.depthIn)], c.diagramFrame, c.onDiagram, u * 0.3);
       poly([at(f, f), at(l.lenIn - f, f), at(l.lenIn - f, l.depthIn - f), at(f, l.depthIn - f)], c.diagramFill, c.onDiagram, u * 0.3);
     }
+    const pat = plan.input.pattern ?? "straight";
+    if (pat !== "straight") {
+      const lp = landingPattern(l, composite, pat);
+      lp.lines.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.diagramMuted, u * 0.25));
+      lp.seams.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.brandPrimary, u * 0.8));
+      return;
+    }
     const rows = landingDeckRows(l, composite);
     const pitch = (l.depthIn - 2 * f) / rows;
     for (let i = 1; i < rows; i++) {
@@ -112,6 +119,8 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
       const b = lerp(p3, p2, t);
       line(a.x, a.y, b.x, b.y, c.onDiagram, u * 0.4);
     }
+    const pat = plan.input.pattern ?? "straight";
+    if (pat === "herringbone") landingPattern(l, !!plan.composite, pat).seams.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.brandSecondary, u * 2));
   };
 
   if (st) {
@@ -183,6 +192,9 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
     const fs = Math.max(u * 3, Math.min(u * 4.5, side / (Math.max(LANDING_LABEL[l.kind].length, sizeText.length) * 0.62))); // fit inside the box, never tiny
     const bw = Math.max(LANDING_LABEL[l.kind].length, sizeText.length) * fs * 0.62 + fs * 0.6;
     rect(cx - bw / 2, cy - fs * 1.05, bw, fs * 2.5, c.diagram); // backing so labels stay readable over boards
+    // Herringbone seams stay visible over the label backing.
+    if (layer === "decking" && plan.input.pattern === "herringbone") landingPattern(l, !!plan.composite, "herringbone").seams.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.brandPrimary, u * 0.8));
+    if (layer === "framing" && plan.input.pattern === "herringbone") landingPattern(l, !!plan.composite, "herringbone").seams.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.brandSecondary, u * 2));
     text(cx, cy - fs * 0.15, LANDING_LABEL[l.kind], fs);
     text(cx, cy + fs * 1.05, sizeText, fs);
   });
@@ -236,7 +248,8 @@ export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): Leg
       out.push({ swatch: c.diagramFrame, label: "Square-edge picture frame" });
       if (breakers) out.push({ swatch: c.brandPrimary, label: `Square-edge breaker (${breakers})` });
     }
-    if (plan.seams.length) out.push({ swatch: c.brandPrimary, label: `Herringbone seam (${plan.seams.length})` });
+    const landingSeams = pat === "herringbone" ? (plan.stairs?.landings ?? []).reduce((n, l) => n + landingPattern(l, !!plan.composite, pat).seams.length, 0) : 0;
+    if (plan.seams.length + landingSeams) out.push({ swatch: c.brandPrimary, label: `Herringbone seam (${plan.seams.length + landingSeams})` });
     const kind = plan.composite ? "grooved composite" : "5/4x6 wood decking";
     out.push({ swatch: c.diagramMuted, thin: true, label: pat === "straight" ? `${plan.boardRows} rows ${plan.composite ? "grooved composite" : "of 5/4x6 wood decking"}` : `${pat === "diagonal" ? "Diagonal" : "Herringbone"} ${kind} at 45°` });
   }

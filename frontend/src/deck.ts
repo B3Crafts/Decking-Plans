@@ -415,10 +415,57 @@ export function landingDeckRows(l: Landing, composite: boolean) {
   return Math.max(1, Math.ceil(inner / (BOARD_FACE_IN + GAP)));
 }
 
+// Landing field boards in the deck's diagonal / herringbone pattern, in world coords on the deck's own 45° grid
+// so they line up with the deck boards. Landings are axis-aligned; herringbone bands split the landing length,
+// so seams run parallel to the landing joists (doubled joists below).
+export function landingPattern(l: Landing, composite: boolean, pattern: Pattern) {
+  const f = composite ? LANDING_FRAME_IN : 0;
+  const xs = l.corners.map((p) => p.x);
+  const ys = l.corners.map((p) => p.y);
+  const r: Rect = { x: Math.min(...xs) + f, y: Math.min(...ys) + f, w: Math.max(...xs) - Math.min(...xs) - 2 * f, d: Math.max(...ys) - Math.min(...ys) - 2 * f };
+  const [p0, p1] = l.corners;
+  const lenAlongX = Math.abs(p1.x - p0.x) > Math.abs(p1.y - p0.y);
+  const len = lenAlongX ? r.w : r.d;
+  const bands = pattern === "herringbone" ? Math.max(2, Math.round(len / HERRINGBONE_BAND_IN)) : 1;
+  const bw = len / bands;
+  const step = (BOARD_FACE_IN + GAP) * Math.SQRT2;
+  const lines: Seg[] = [];
+  const seams: Seg[] = [];
+  for (let k = 0; k < bands; k++) {
+    const band: Rect = lenAlongX ? { x: r.x + k * bw, y: r.y, w: bw, d: r.d } : { x: r.x, y: r.y + k * bw, w: r.w, d: bw };
+    diagonalLines(band, k % 2 ? -1 : 1, step, lines);
+    if (k > 0) seams.push(lenAlongX ? { x0: band.x, y0: r.y, x1: band.x, y1: r.y + r.d } : { x0: r.x, y0: band.y, x1: r.x + r.w, y1: band.y });
+  }
+  return { lines, seams, fieldArea: r.w * r.d };
+}
+
 function landingDeckingItems(l: Landing, input: DeckInput): MaterialItem[] {
   const k = `landing-${l.kind}`;
   const nm = LANDING_NAMES[l.kind];
   const comp = input.boardType === "composite";
+  const pattern = input.pattern ?? "straight";
+  if (pattern !== "straight") {
+    // Same angled layout as the deck: boards by area with angled-cut waste, 12" joists, doubled joists at seams.
+    const lp = landingPattern(l, comp, pattern);
+    const lf = lp.fieldArea / (BOARD_FACE_IN + GAP) / 12;
+    const waste = PATTERN_WASTE[pattern];
+    const crossings = Math.ceil(((lf * 12) / (input.joistSpacing * Math.SQRT2)) * 1.05);
+    const perim = 2 * (l.lenIn + l.depthIn);
+    const items: MaterialItem[] = [
+      { key: `${k}-decking`, name: `${nm} decking`, spec: `${comp ? "Grooved-edge composite" : "5/4x6 wood"} x 16' · ${PATTERN_LABEL[pattern].toLowerCase()} (+${Math.round(waste * 100)}% angled-cut waste)`, qty: Math.max(1, Math.ceil((lf * (1 + waste)) / 16)), unit: "pcs" },
+    ];
+    if (comp) {
+      const frameScrews = Math.ceil(perim / input.joistSpacing) * 2;
+      const frameFt = Math.max(l.lenIn, l.depthIn) > 192 ? 20 : 16;
+      items.push(
+        { key: `${k}-fasteners`, name: `${nm} fasteners`, spec: `Hidden clips (${crossings} ct) + frame screws (${frameScrews} ct)`, qty: Math.ceil(crossings / 90) + Math.ceil(frameScrews / 350), unit: "box" },
+        { key: `${k}-frame`, name: `${nm} picture frame`, spec: `Square-edge composite x ${frameFt}' (${ftIn(perim)} perimeter)`, qty: Math.ceil((perim / (frameFt * 12)) * 1.1), unit: "pcs" },
+      );
+    } else {
+      items.push({ key: `${k}-fasteners`, name: `${nm} deck screws`, spec: `2-1/2" exterior screws (${crossings * 2} ct)`, qty: Math.ceil((crossings * 2) / 350), unit: "box" });
+    }
+    return items;
+  }
   const rows = landingDeckRows(l, comp);
   const rowLen = comp ? l.lenIn - 2 * LANDING_FRAME_IN : l.lenIn;
   const boardFt = comp ? compositeLen(rowLen / 12) : BOARD_LENGTH_FT;
@@ -458,6 +505,7 @@ function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
   const perSide = l.lenIn > MAX_POST_SPACING_IN ? 3 : 2;
   const hung = landingHung(l);
   const posts = hung ? perSide : perSide * 2;
+  const seamCount = input.pattern === "herringbone" ? landingPattern(l, input.boardType === "composite", "herringbone").seams.length : 0;
   const postSize = l.heightIn > 96 ? "6x6" : "4x4";
   const postFt = lumberLen(Math.max(l.heightIn, 12) / 12 + 2);
   const footing: MaterialItem =
@@ -471,6 +519,7 @@ function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
     footing,
     { key: `${k}-hangers`, name: `${nm} joist hangers`, spec: `${input.joistSize} face-mount`, qty: joists * 2, unit: "pcs" },
     ...(hung ? [{ key: `${k}-bolts`, name: `${nm} to deck rim`, spec: '1/2" x 6" carriage bolts, 2 every 16" (nut + washers)', qty: 2 * (Math.ceil(l.lenIn / 16) + 1), unit: "pcs" }] : []),
+    ...(seamCount ? [{ key: `${k}-seam-joists`, name: `${nm} seam joists`, spec: `${input.joistSize} x ${lumberLen(l.depthIn / 12)}' (doubled at ${seamCount} herringbone seam${seamCount > 1 ? "s" : ""})`, qty: seamCount * 2, unit: "pcs" }] : []),
   ];
 }
 
@@ -687,7 +736,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     }
     rowLines.length = 0;
     boardRows = patternLines.length;
-    warnings.push(`${PATTERN_LABEL[pattern]} decking: joists set to 12" on center${seams.length ? `, with doubled joists under ${bands - 1} herringbone seam line(s)` : ""}. Boards include ${pct} for angled cuts.`);
+    warnings.push(`${PATTERN_LABEL[pattern]} decking: joists set to 12" on center${seams.length ? `, with doubled joists under ${bands - 1} herringbone seam line(s) on the deck${input.stairSide !== "none" && (input.landings.top || input.landings.mid || input.landings.bottom) ? " plus doubled joists under landing seams" : ""}` : ""}. Boards include ${pct} for angled cuts.`);
   }
 
   const footingCuFt = Math.PI * 0.5 * 0.5 * 3; // 12" dia x 36" deep
