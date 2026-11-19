@@ -2,7 +2,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 
-import { DeckPlan, ftIn } from "@/src/deck";
+import { DeckPlan, ftIn, PATTERN_LABEL } from "@/src/deck";
 import { buildDrawing, drawingToSvg, esc, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 
@@ -35,7 +35,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     ["Height", ftIn(i.heightIn)],
     ["Support", i.attached ? "Ledger (attached)" : "Freestanding"],
     ["Joists", `${plan.joistSize} @ ${i.joistSpacing}" OC, span ${ftIn(plan.joistSpanIn)}`],
-    ["Decking", i.boardType === "composite" ? "Composite (picture framed)" : "5/4 wood"],
+    ["Decking", `${i.boardType === "composite" ? "Composite (picture framed)" : "5/4 wood"}${i.pattern && i.pattern !== "straight" ? ` · ${PATTERN_LABEL[i.pattern]}` : ""}`],
     ["Railing", i.railing === "none" ? "None" : i.railing === "wood" ? "Wood" : "Aluminum"],
     ["Footings", i.footing === "diamond" ? "Diamond Pier" : "Concrete"],
     ["Stairs", plan.stairs ? `${plan.stairs.label.toLowerCase()}, ${ftIn(plan.stairs.widthIn)} wide, ${plan.stairs.risers} risers` : "None"],

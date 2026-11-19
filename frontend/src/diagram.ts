@@ -1,5 +1,5 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { DeckPlan, ftIn, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { DeckPlan, ftIn, PATTERN_LABEL, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
 export type Layer = "framing" | "decking" | "footing";
@@ -138,6 +138,9 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
   }
 
   if (layer === "decking") {
+    // Angled field boards first; picture-frame strips cover their ends.
+    plan.patternLines.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.diagramMuted, u * 0.25));
+    plan.seams.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.brandPrimary, u * 0.8));
     if (plan.composite) {
       plan.composite.strips.forEach((r) => rect(r.x, r.y, r.w, r.d, c.diagramFrame, c.onDiagram, u * 0.3));
       plan.composite.breakers.forEach((r) => rect(r.x, r.y, r.w, r.d, c.brandPrimary, c.onDiagram, u * 0.3));
@@ -149,13 +152,15 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
     for (const f of plan.frames) f.beamYs.forEach((y) => line(f.s.x, y, f.s.x + f.s.w, y, c.diagramMuted, u * 0.5, dash));
   } else {
     st?.landings.forEach(landingJoists);
+    // Doubled joists under seams / breakers first so beams and posts stay visible on top.
+    plan.seamJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
+    plan.composite?.breakerJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
     for (const f of plan.frames) {
       f.joistXs.forEach((x) => line(x, f.s.y, x, f.s.y + f.s.d, c.onDiagram, u * 0.5));
       if (f.s.support !== "free") rect(f.s.x, f.s.y - u * 0.8, f.s.w, u * 1.6, c.onDiagram);
       f.beamYs.forEach((y) => rect(f.s.x - u, y - u * 1.2, f.s.w + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3));
       f.posts.forEach((p) => rect(p.x - drawPost / 2, p.y - drawPost / 2, drawPost, drawPost, c.info));
     }
-    plan.composite?.breakerJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
   }
 
   poly(outline, "none", c.onDiagram, u * 0.8);
@@ -224,12 +229,16 @@ export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): Leg
       { swatch: c.info, label: `Post ${plan.postSize} (${plan.postCount})` },
     );
     if (breakers) out.push({ swatch: c.brandSecondary, label: "Doubled joist at breaker" });
-  } else if (plan.composite) {
-    out.push({ swatch: c.diagramFrame, label: "Square-edge picture frame" });
-    if (breakers) out.push({ swatch: c.brandPrimary, label: `Square-edge breaker (${breakers})` });
-    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} rows grooved composite` });
+    if (plan.seamJoists.length) out.push({ swatch: c.brandSecondary, label: "Doubled joist at herringbone seam" });
   } else {
-    out.push({ swatch: c.diagramMuted, thin: true, label: `${plan.boardRows} rows of 5/4x6 wood decking` });
+    const pat = plan.input.pattern ?? "straight";
+    if (plan.composite) {
+      out.push({ swatch: c.diagramFrame, label: "Square-edge picture frame" });
+      if (breakers) out.push({ swatch: c.brandPrimary, label: `Square-edge breaker (${breakers})` });
+    }
+    if (plan.seams.length) out.push({ swatch: c.brandPrimary, label: `Herringbone seam (${plan.seams.length})` });
+    const kind = plan.composite ? "grooved composite" : "5/4x6 wood decking";
+    out.push({ swatch: c.diagramMuted, thin: true, label: pat === "straight" ? `${plan.boardRows} rows ${plan.composite ? "grooved composite" : "of 5/4x6 wood decking"}` : `${pat === "diagonal" ? "Diagonal" : "Herringbone"} ${kind} at 45°` });
   }
   if (plan.rail) out.push({ swatch: c.success, label: `${plan.input.railing === "wood" ? "Wood" : "Aluminum"} railing · ${plan.rail.posts.length} posts` });
   const st = plan.stairs;

@@ -30,7 +30,13 @@ export type DeckInput = ShapeInput & {
   stairPos: "start" | "center" | "end"; // horizontal edges: left→right; vertical edges: back(house)→front
   stairWidth: 36 | 48 | 60;
   landings: StairLandings;
+  pattern?: Pattern; // decking layout; default straight
 };
+
+export type Pattern = "straight" | "diagonal" | "herringbone";
+export const PATTERN_LABEL: Record<Pattern, string> = { straight: "Straight", diagonal: "Diagonal 45°", herringbone: "Herringbone" };
+const PATTERN_WASTE: Record<Pattern, number> = { straight: 0.1, diagonal: 0.15, herringbone: 0.2 };
+const HERRINGBONE_BAND_IN = 48; // target width of each zig-zag band; seams sit on doubled joists
 
 export type Turn = "straight" | "left" | "right";
 export type LandingIn = { lenIn: number; depthIn: number }; // len = across the stairs, depth = walking direction
@@ -195,6 +201,19 @@ export function ftIn(inches: number) {
 export type MaterialItem = { key: string; name: string; spec: string; qty: number; unit: string };
 export type MaterialGroup = { title: string; items: MaterialItem[] };
 export type RowLine = { y: number; x0: number; x1: number };
+export type Seg = { x0: number; y0: number; x1: number; y1: number };
+
+// Board edges at 45° (slope s = ±1: y - s*x = c) clipped to a rect, spaced one board apart on a global grid.
+function diagonalLines(r: Rect, s: 1 | -1, step: number, out: Seg[]) {
+  const cs = [r.y - s * r.x, r.y - s * (r.x + r.w), r.y + r.d - s * r.x, r.y + r.d - s * (r.x + r.w)];
+  for (let k = Math.ceil(Math.min(...cs) / step); k * step <= Math.max(...cs); k++) {
+    const c = k * step;
+    const [ya, yb] = [r.y, r.y + r.d];
+    const xa = Math.max(r.x, s === 1 ? ya - c : c - yb);
+    const xb = Math.min(r.x + r.w, s === 1 ? yb - c : c - ya);
+    if (xb - xa > 0.5) out.push({ x0: xa, y0: c + s * xa, x1: xb, y1: c + s * xb });
+  }
+}
 
 export type Flight = { a: Pt; b: Pt; out: Pt; risers: number; treads: number; runIn: number; riseIn: number };
 export type Landing = { kind: "top" | "mid" | "bottom"; corners: Pt[]; lenIn: number; depthIn: number; heightIn: number; turn?: Turn };
@@ -230,6 +249,9 @@ export type DeckPlan = {
   joistSpanIn: number;
   boardRows: number;
   rowLines: RowLine[];
+  patternLines: Seg[]; // diagonal / herringbone board edges
+  seams: Seg[]; // herringbone seams (over doubled joists)
+  seamJoists: { x: number; y0: number; y1: number }[];
   composite: { frameW: number; strips: Rect[]; breakers: Rect[]; breakerJoists: { x: number; y0: number; y1: number }[] } | null;
   rail: { runs: { a: Pt; b: Pt }[]; posts: Pt[] } | null;
   stairs: StairPlan | null;
@@ -479,7 +501,11 @@ function railLayout(edges: Edge[], maxBayIn: number, stairs: StairPlan | null) {
 }
 
 // ---------- main calculation ----------
-export function calculateDeck(input: DeckInput): DeckPlan {
+export function calculateDeck(raw: DeckInput): DeckPlan {
+  const pattern: Pattern = raw.pattern ?? "straight";
+  const patterned = pattern !== "straight";
+  // Angled boards need joists 12" on center.
+  const input: DeckInput = patterned ? { ...raw, pattern, joistSpacing: 12 } : { ...raw, pattern };
   const { heightIn, joistSpacing, joistSize, boardType, attached } = input;
   const shape = deckShape(input);
   const { sections, edges, totalW, totalD } = shape;
@@ -545,7 +571,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     );
     // Breakers split any field run longer than 20'
     const fieldLen = totalW - 2 * (f + GAP);
-    const segCount = Math.max(1, Math.ceil(fieldLen / COMPOSITE_MAX_IN));
+    const segCount = patterned ? 1 : Math.max(1, Math.ceil(fieldLen / COMPOSITE_MAX_IN)); // angled boards: no breakers
     const segLen = (fieldLen - (segCount - 1) * (f + 2 * GAP)) / segCount;
     const breakers: Rect[] = [];
     const breakerJoists: { x: number; y0: number; y1: number }[] = [];
@@ -613,6 +639,55 @@ export function calculateDeck(input: DeckInput): DeckPlan {
       { key: "fascia", name: "Fascia boards", spec: `1x8 x ${STOCK_RIM_FT}'`, qty: sum(exposedRuns.map(pieces16)), unit: "pcs" },
     ];
     fastenerItems = [{ key: "screws", name: "Deck screws", spec: `2-1/2" exterior screws (${screws} ct)`, qty: Math.ceil(screws / 350), unit: "box" }];
+  }
+
+  // Diagonal / herringbone field: boards at 45°, estimated by field area with extra waste for angled cuts.
+  const patternLines: Seg[] = [];
+  const seams: Seg[] = [];
+  const seamJoists: { x: number; y0: number; y1: number }[] = [];
+  if (patterned) {
+    const step = pitch * Math.SQRT2;
+    const bands = pattern === "herringbone" ? Math.max(2, Math.round(totalW / HERRINGBONE_BAND_IN)) : 1;
+    const bandW = totalW / bands;
+    for (const sec of sections) {
+      for (let k = 0; k < bands; k++) {
+        const x0 = Math.max(sec.x, k * bandW);
+        const x1 = Math.min(sec.x + sec.w, (k + 1) * bandW);
+        if (x1 - x0 > 0.5) diagonalLines({ x: x0, y: sec.y, w: x1 - x0, d: sec.d }, k % 2 ? -1 : 1, step, patternLines);
+      }
+    }
+    for (let k = 1; k < bands; k++) {
+      const x = k * bandW;
+      for (const fr of frames) {
+        if (x <= fr.s.x || x >= fr.s.x + fr.s.w) continue;
+        seams.push({ x0: x, y0: fr.s.y, x1: x, y1: fr.s.y + fr.s.d });
+        seamJoists.push({ x: x - 1.5, y0: fr.s.y, y1: fr.s.y + fr.s.d }, { x: x + 1.5, y0: fr.s.y, y1: fr.s.y + fr.s.d });
+        breakerJoistCount += 2 * fr.spanCount;
+      }
+    }
+    const fieldArea = sum(sections.map((sec) => sec.w * sec.d)) - sum((composite?.strips ?? []).map((r) => r.w * r.d));
+    const lf = fieldArea / pitch / 12; // linear feet of field board
+    const waste = PATTERN_WASTE[pattern];
+    const pct = `+${Math.round(waste * 100)}%`;
+    const boardsN = Math.ceil((lf * (1 + waste)) / 16);
+    const crossings = Math.ceil(((lf * 12) / (joistSpacing * Math.SQRT2)) * 1.05);
+    const label = PATTERN_LABEL[pattern].toLowerCase();
+    if (boardType === "composite") {
+      deckingItems = [
+        { key: "pattern-boards", name: "Grooved-edge boards", spec: `Composite field x 16' · ${label} (${pct} angled-cut waste)`, qty: boardsN, unit: "pcs" },
+        ...deckingItems.filter((it) => !it.key.startsWith("grooved-")),
+      ];
+      fastenerItems = fastenerItems.map((it) => (it.key === "clips" ? { ...it, spec: `Grooved-edge clips (${crossings} ct)`, qty: Math.ceil(crossings / 90) } : it));
+    } else {
+      deckingItems = [
+        { key: "boards", name: "Deck boards", spec: `5/4x6 wood deck board x 16' · ${label} (${pct} angled-cut waste)`, qty: boardsN, unit: "pcs" },
+        ...deckingItems.filter((it) => it.key !== "boards"),
+      ];
+      fastenerItems = [{ key: "screws", name: "Deck screws", spec: `2-1/2" exterior screws (${crossings * 2} ct)`, qty: Math.ceil((crossings * 2) / 350), unit: "box" }];
+    }
+    rowLines.length = 0;
+    boardRows = patternLines.length;
+    warnings.push(`${PATTERN_LABEL[pattern]} decking: joists set to 12" on center${seams.length ? `, with doubled joists under ${bands - 1} herringbone seam line(s)` : ""}. Boards include ${pct} for angled cuts.`);
   }
 
   const footingCuFt = Math.PI * 0.5 * 0.5 * 3; // 12" dia x 36" deep
@@ -795,7 +870,7 @@ export function calculateDeck(input: DeckInput): DeckPlan {
         ...(headerPieces ? [{ key: "wing-header", name: "Wing header (doubled rim)", spec: `${joistSize} x ${STOCK_RIM_FT}'`, qty: headerPieces, unit: "pcs" }] : []),
         { key: "beams", name: "Beam plies", spec: `${beamSize.replace("(2) ", "")} x ${STOCK_RIM_FT}'`, qty: beamPieces, unit: "pcs" },
         { key: "posts", name: "Posts (PT)", spec: `${postSize} x ${postStockFt}'`, qty: postCount, unit: "pcs" },
-        ...(breakerJoistCount ? [{ key: "breaker-joists", name: "Breaker support joists", spec: `${joistSize} (doubled at breakers)`, qty: breakerJoistCount, unit: "pcs" }] : []),
+        ...(breakerJoistCount ? [{ key: "breaker-joists", name: seamJoists.length ? "Seam support joists" : "Breaker support joists", spec: `${joistSize} (doubled at ${seamJoists.length ? "herringbone seams" : "breakers"})`, qty: breakerJoistCount, unit: "pcs" }] : []),
         ...(blocking ? [{ key: "blocking", name: "Mid-span blocking", spec: `${joistSize} cut-offs`, qty: blocking, unit: "pcs" }] : []),
       ],
     },
@@ -847,6 +922,9 @@ export function calculateDeck(input: DeckInput): DeckPlan {
     joistSpanIn,
     boardRows,
     rowLines,
+    patternLines,
+    seams,
+    seamJoists,
     composite,
     rail: rail ? { runs: rail.runs.map(({ a, b }) => ({ a, b })), posts: rail.posts } : null,
     stairs,

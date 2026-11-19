@@ -8,7 +8,7 @@ import { HeaderMenu } from "@/src/components/HeaderMenu";
 import { defaultLandings, fromLandings, LandingFields, landingError, LandingsForm, toLandings } from "@/src/components/LandingFields";
 import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
 import { deckShape, encodeLandings, NO_LANDINGS, parseLandings } from "@/src/deck";
-import type { JoistSize, Railing, Shape, StairSide, WingPos } from "@/src/deck";
+import type { JoistSize, Pattern, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { useSubscription } from "@/src/revenuecat";
 import { useSession } from "@/src/session";
@@ -26,6 +26,7 @@ export default function InputScreen() {
   const [height, setHeight] = useState({ ft: "3", in: "0" });
   const [spacing, setSpacing] = useState<12 | 16 | 24>(16);
   const [boardType, setBoardType] = useState<"composite" | "wood">("wood");
+  const [pattern, setPattern] = useState<Pattern>("straight");
   const [joistSize, setJoistSize] = useState<JoistSize>("2x10");
   const [railing, setRailing] = useState<Railing>("none");
   const [footing, setFooting] = useState<"concrete" | "diamond">("concrete");
@@ -77,6 +78,7 @@ export default function InputScreen() {
     if (["12", "16", "24"].includes(ep.sp)) setSpacing(Number(ep.sp) as 12 | 16 | 24);
     if (["2x8", "2x10", "2x12"].includes(ep.js)) setJoistSize(ep.js as JoistSize);
     setBoardType(ep.bt === "composite" ? "composite" : "wood");
+    setPattern(ep.pat === "diagonal" || ep.pat === "herringbone" ? ep.pat : "straight");
     setRailing(ep.rl === "wood" || ep.rl === "aluminum" ? ep.rl : "none");
     setFooting(ep.ft === "diamond" ? "diamond" : "concrete");
     setStairSide((ep.ss || "none") as StairSide);
@@ -152,7 +154,7 @@ export default function InputScreen() {
     router.push({
       pathname: "/results",
       params: {
-        w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, rl: railing, ft: footing,
+        w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
         ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
         sh: isL ? "l" : "rect", wp: wingPos, ww: String(ww), wd: String(wd),
         ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
@@ -291,7 +293,11 @@ export default function InputScreen() {
         <SectionLabel title="Structure" />
         <Card>
           <Segmented testID="seg-attached" label="Support" value={attached} onChange={setAttached} options={[{ label: "Ledger", value: true }, { label: "Freestanding", value: false }]} />
-          <Segmented testID="seg-spacing" label="Joist spacing (on center)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
+          {pattern === "straight" ? (
+            <Segmented testID="seg-spacing" label="Joist spacing (on center)" value={spacing} onChange={setSpacing} options={[{ label: '12"', value: 12 }, { label: '16"', value: 16 }, { label: '24"', value: 24 }]} />
+          ) : (
+            <Text style={s.patternHint} testID="spacing-pattern-hint">{`Joist spacing: 12" on center (required for ${pattern} decking)`}</Text>
+          )}
           <Segmented testID="seg-joist-size" label="Joist & framing lumber" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
           <Segmented testID="seg-footing" label="Footings" value={footing} onChange={setFooting} options={[{ label: "Concrete", value: "concrete" }, { label: "Diamond pier", value: "diamond" }]} />
         </Card>
@@ -299,6 +305,8 @@ export default function InputScreen() {
         <SectionLabel title="Decking & railing" />
         <Card>
           <Segmented testID="seg-board-type" label="Deck board type" value={boardType} onChange={setBoardType} options={[{ label: "5/4 wood", value: "wood" }, { label: "Composite", value: "composite" }]} />
+          <Segmented testID="seg-pattern" label="Board pattern" value={pattern} onChange={setPattern} options={[{ label: "Straight", value: "straight" }, { label: "Diagonal", value: "diagonal" }, { label: "Herringbone", value: "herringbone" }]} />
+          {pattern !== "straight" && <Text style={s.patternHint} testID="pattern-note">{`Joists switch to 12" on center. Boards include ${pattern === "diagonal" ? "15" : "20"}% extra for angled cuts.`}</Text>}
           <Segmented testID="seg-railing" label={h > 30 ? 'Railing · required over 30"' : "Railing · exposed sides"} value={railing} onChange={setRailing} options={[{ label: "None", value: "none" }, { label: "Wood", value: "wood" }, { label: "Aluminum", value: "aluminum" }]} />
         </Card>
 
@@ -383,6 +391,7 @@ const useStyles = makeStyles((c) => ({
   bannerTitle: { fontFamily: fonts.textBold, fontSize: 15, color: c.onBrandTertiary },
   bannerText: { fontFamily: fonts.text, fontSize: 13, color: c.onSurface, lineHeight: 19, marginTop: 4 },
   bannerBtn: { backgroundColor: c.brandPrimary, borderRadius: 999, paddingHorizontal: 14, minHeight: 36, justifyContent: "center" },
+  patternHint: { fontFamily: fonts.text, fontSize: 13, color: c.muted, paddingHorizontal: 16, paddingVertical: 12 },
   upgradeBtn: { alignSelf: "flex-start", marginTop: 12, minHeight: 44 },
   bannerBtnText: { fontFamily: fonts.textBold, fontSize: 13, color: c.onBrandPrimary },
   errorBox: { marginBottom: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: c.errorSoft },

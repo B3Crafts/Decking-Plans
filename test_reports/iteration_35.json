@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the Diagonal/Herringbone board pattern feature in unit tests and in the UI (mobile 375x667, admin bbengtson plus a TEST_ guest). New unit suite /app/tests/unit/board_pattern.test.mjs: 66/66 pass. Existing unit suites still pass: beam_inset 31/31, footing_layout 49/49. The one test failure seen along the way was in the test itself (HTML-escaped quote in the PDF check) and was fixed. Confirmed working: (1) The planner has seg-pattern with Straight/Diagonal/Herringbone. Picking Diagonal or Herringbone replaces seg-spacing with spacing-pattern-hint ('Joist spacing: 12\" on center (required for diagonal decking)'). Going back to Straight brings seg-spacing back with the earlier 24\" choice still selected. (2) Results: Diagonal with sp=24 shows the legend 'Joist 2x10 @ 12\" OC'. 16x12 gives 17 joists (192/12+1). Boards are '5/4x6 wood deck board x 16' · diagonal 45° (+15% angled-cut waste)' x30, which matches ceil(192*144/5.625/12*1.15/16)=30. Screws are recomputed (610 ct). The warning line is shown. (3) Herringbone composite 24x12: 6 bands and 5 seams. Legends show 'Doubled joist at herringbone seam' and 'Herringbone seam (5)'. Materials show 'Seam support joists' x10 and pattern-boards x43 (+20%, matches the field area net of the picture-frame strips). There are no breakers, no grooved-* items, clips are recomputed, and frame/fascia are kept. The picture frame is drawn on top of the pattern lines. (4) L-shapes in 4 wing positions: all 45° lines are clipped inside the shape and seams sit only inside frames, also checked visually. (5) Straight regression: 24' composite still has 1 breaker, 'Doubled joist at breaker', '25 rows grooved composite', 16\" OC and grooved-12 items. (6) Save herringbone, then reopen: URL has pat=herringbone and the diagram matches. Edit from Saved: seg-pattern-herringbone and composite are selected, the hint and the editing banner show. Changing to diagonal and Updating gives the toast 'Updated for…' and the saved summary 'composite diagonal'. The test builds were deleted afterwards. (7) PDF: checked with blueprintHtml unit tests, which give 'Decking 5/4 wood · Diagonal 45°', 'Composite (picture framed) · Herringbone' and 'Joists 2x8 @ 12\" OC'. Web export opens no popup, so this was not checked in the browser. (8) Guest: no shape selector, the pattern works, the herringbone diagram, legend and warnings render, and materials are locked. Only minor issues found. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Framing diagram (herringbone)", "issue": "Seam support joists are drawn after the posts (diagram.ts:161, after the posts at line 159). When a seam lines up with a post (for example 24x12: posts at 96\"/192\", seams every 48\"), the green doubled-joist rect covers the blue post. The legend says 'Post 4x4 (4)' but only 2 posts are visible. The same order applies to breakerJoists at line 162. Fix: draw seamJoists and breakerJoists before the beams and posts.", "testID": "deck-diagram", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results decking legend", "issues": ["The diagonal legend repeats 45°: 'Diagonal 45° 5/4x6 wood decking at 45°' (diagram.ts:240, PATTERN_LABEL already includes 45°). Suggest 'Diagonal 5/4x6 wood decking at 45°' or drop the suffix for diagonal.", "The herringbone zig-zag lines do not meet at the seams because of a global grid offset (diagonalLines uses c=k*step; 2*seamX is not a multiple of step). This is cosmetic only."]},
+      {"screen": "Planner", "issues": ["spacing-pattern-hint appears in the Framing card, which sits above the Decking card where seg-pattern is. On a phone, the user may not see that spacing changed. Optional: also show a small note under seg-pattern."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/board_pattern.test.mjs", "/app/tests/unit/beam_inset.test.mjs", "/app/tests/unit/footing_layout.test.mjs"],
+  "action_items": [
+    "LOW: In diagram.ts framing layer, render plan.seamJoists and composite.breakerJoists before beams and posts so posts that line up with a seam stay visible.",
+    "LOW: Remove the duplicate '45°' in the diagonal decking legend label (diagram.ts:240).",
+    "LOW: Add p.pat to the useMemo dependency array in results.tsx:63. It is currently [p.w, p.d, p.h, p.sp, ... guest] without p.pat, so the plan will not recompute if only pat changes on a mounted results screen."
+  ],
+  "critical_code_review_comments": [
+    "results.tsx:63: the useMemo deps leave out p.pat, which is a stale-memo risk. This could not be reproduced through normal push navigation.",
+    "deck.ts:650: herringbone always has at least 2 bands, so even a very narrow deck (for example 6') gets one seam. That is acceptable, but note it.",
+    "deck.ts:668: the composite field area subtracts strip areas, so the picture-frame corner overlaps (5.5x5.5) are subtracted twice. The effect on quantity is negligible.",
+    "Composite herringbone seams have no seam board or square-edge material item, only a line and doubled joists. This matches the requested scope; mentioned for completeness.",
+    "deck.ts is now 935 lines (over 700). Consider splitting the decking/pattern logic into its own module."
+  ],
+  "updated_files": ["/app/tests/unit/board_pattern.test.mjs (new)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows working; 1 low-priority visual issue (posts hidden under seam joists)"},
+  "seed_data_creation": "Created and then deleted 2 TEST_Pattern_* builds as admin, and 1 TEST guest user (test_pat_1795121553, self-deleted via /api/auth/delete-account). No seed or user data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Pattern unit tests: node /app/tests/unit/footing_build.cjs && node /app/tests/unit/board_pattern.test.mjs (it needs pdf.mjs, so use footing_build). Results menu items (save-build-button, export-pdf-button) sit behind menu-button. Once the stack has several results screens there are 2 menu-button elements, so click the visible one via JS. The save sheet animates in from off-screen, so use a JS .click() on save-build-confirm-button. Results can be opened directly with a URL such as /results?w=288&d=144&...&pat=herringbone after login plus a 1.5s wait.",
+  "rca_of_issue": ""
+}
