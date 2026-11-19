@@ -63,7 +63,7 @@ for (const wp of ["side-left", "side-right", "front-left", "front-right"]) for (
 }
 
 // 5. Landings: corners 4 / 6 when len > 8'
-for (const [len, exp] of [[48, 4], [96, 4], [120, 6]]) {
+for (const [len, exp] of [[48, 2], [96, 2], [120, 3]]) { // top landing hangs off the deck rim: outer posts only
   p = calculateDeck({ ...base, stairSide: "front", heightIn: 60, landings: { top: { lenIn: len, depthIn: 48, turn: "straight" }, mid: null, bottom: null } });
   fs = footingPoints(p);
   const land = fs.filter((f) => f.kind === "landing");

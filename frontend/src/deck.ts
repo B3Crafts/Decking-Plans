@@ -425,12 +425,17 @@ function landingDeckingItems(l: Landing, input: DeckInput): MaterialItem[] {
 
 const LANDING_NAMES = { top: "Top landing", mid: "Middle landing", bottom: "Bottom landing" };
 
+// The top landing sits flush with the deck, so its back edge (corners[0]->[1]) hangs off the deck rim: no posts there.
+export const landingHung = (l: Landing) => l.kind === "top";
+
 // Each landing is a small framed platform: joists, rim, posts, footings, hangers (decking is listed under DECKING).
 function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
   const k = `landing-${l.kind}`;
   const nm = LANDING_NAMES[l.kind];
   const joists = Math.floor(l.lenIn / input.joistSpacing) + 1;
-  const posts = l.lenIn > MAX_POST_SPACING_IN ? 6 : 4;
+  const perSide = l.lenIn > MAX_POST_SPACING_IN ? 3 : 2;
+  const hung = landingHung(l);
+  const posts = hung ? perSide : perSide * 2;
   const postSize = l.heightIn > 96 ? "6x6" : "4x4";
   const postFt = lumberLen(Math.max(l.heightIn, 12) / 12 + 2);
   const footing: MaterialItem =
@@ -443,6 +448,7 @@ function landingItems(l: Landing, input: DeckInput): MaterialItem[] {
     { key: `${k}-posts`, name: `${nm} posts (PT)`, spec: `${postSize} x ${postFt}'`, qty: posts, unit: "pcs" },
     footing,
     { key: `${k}-hangers`, name: `${nm} joist hangers`, spec: `${input.joistSize} face-mount`, qty: joists * 2, unit: "pcs" },
+    ...(hung ? [{ key: `${k}-bolts`, name: `${nm} to deck rim`, spec: '1/2" x 6" carriage bolts, 2 every 16" (nut + washers)', qty: 2 * (Math.ceil(l.lenIn / 16) + 1), unit: "pcs" }] : []),
   ];
 }
 

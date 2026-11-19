@@ -1,5 +1,5 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { DeckPlan, ftIn, Landing, LANDING_FRAME_IN, landingDeckRows, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { DeckPlan, ftIn, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
 export type Layer = "framing" | "decking" | "footing";
@@ -17,7 +17,8 @@ const flightCorners = (f: NonNullable<DeckPlan["stairs"]>["flights"][number]): P
 const LANDING_LABEL = { top: "LANDING", mid: "LANDING", bottom: "LANDING" };
 
 // Every footing (post center) measured from the deck's back-left corner, numbered back-to-front, left-to-right.
-// Landing posts sit at the landing corners (plus mid-length on long landings), matching the material list count.
+// Landing posts sit at the landing corners (plus mid-length on long landings), matching the material list count;
+// the top landing hangs off the deck rim, so only its outer corners get posts.
 export type Footing = { n: number; x: number; y: number; kind: "deck" | "landing" };
 export function footingPoints(plan: DeckPlan): Footing[] {
   const seen = new Map<string, Footing>();
@@ -28,9 +29,10 @@ export function footingPoints(plan: DeckPlan): Footing[] {
   plan.frames.forEach((f) => f.posts.forEach((p) => add(p, "deck")));
   plan.stairs?.landings.forEach((l) => {
     const [p0, p1, p2, p3] = l.corners;
-    [p0, p1, p2, p3].forEach((p) => add(p, "landing"));
+    const hung = landingHung(l); // back edge hangs off the deck rim: no posts there
+    (hung ? [p2, p3] : [p0, p1, p2, p3]).forEach((p) => add(p, "landing"));
     if (l.lenIn > MAX_POST_SPACING_IN) {
-      add({ x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }, "landing");
+      if (!hung) add({ x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }, "landing");
       add({ x: (p3.x + p2.x) / 2, y: (p3.y + p2.y) / 2 }, "landing");
     }
   });
