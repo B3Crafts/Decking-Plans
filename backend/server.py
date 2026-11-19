@@ -2,6 +2,9 @@ import asyncio
 import re
 from contextlib import suppress
 from fastapi import FastAPI, APIRouter, Query, Depends, HTTPException
+from fastapi.responses import HTMLResponse
+import html
+import json
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 import jwt
 from jwt.exceptions import InvalidTokenError
@@ -766,6 +769,27 @@ async def delete_build(build_id: str, user: PublicUser = Depends(full_user)):
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Build not found")
     return {"ok": True}
+
+
+LEGAL = json.loads((ROOT_DIR / "legal_content.json").read_text())  # generated from frontend/src/legal.ts
+
+
+@api_router.get("/legal/{doc}", response_class=HTMLResponse)
+async def legal_page(doc: str):
+    # Public Terms / Privacy pages for App Store Connect and Google Play listings.
+    d = LEGAL["docs"].get(doc)
+    if not d:
+        raise HTTPException(status_code=404, detail="Not found")
+    e = html.escape
+    other = "privacy" if doc == "terms" else "terms"
+    body = "".join(f"<h2>{e(s['h'])}</h2>" + "".join(f"<p>{e(p)}</p>" for p in s["p"]) for s in d["sections"])
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Deck-It · {e(d['title'])}</title>
+<style>body{{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1C1C1E;max-width:720px;margin:0 auto;padding:24px 20px 48px;line-height:1.55}}
+h1{{font-size:30px;margin:0 0 4px}}.kicker{{color:#2C5A48;font-weight:700;letter-spacing:2px;font-size:12px}}.updated{{color:#666;font-size:13px;margin-bottom:20px}}
+h2{{font-size:17px;margin:24px 0 6px}}p{{margin:0 0 10px;font-size:15px}}a{{color:#2C5A48;font-weight:600}}</style></head>
+<body><div class="kicker">DECK-IT</div><h1>{e(d['title'])}</h1><div class="updated">Last updated {e(LEGAL['updated'])}</div>
+<p>{e(d['intro'])}</p>{body}<p style="margin-top:28px"><a href="{other}">Read the {e(LEGAL['docs'][other]['title'])}</a></p></body></html>"""
 
 
 app.include_router(api_router)

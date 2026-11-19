@@ -1,4 +1,6 @@
 // Terms of Use and Privacy Policy shown in-app (app/legal.tsx). Draft text: have it reviewed before launch.
+// Also served publicly at /api/legal/terms and /api/legal/privacy from backend/legal_content.json:
+// after editing this file, regenerate that JSON (see memory/PRD.md) so both stay identical.
 export type LegalDoc = "terms" | "privacy";
 export type LegalSection = { h: string; p: string[] };
 
