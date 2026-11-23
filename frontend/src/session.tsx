@@ -83,7 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           await Purchases.logOut();
         }
       } catch (e) {
-        if (!cancelled) setPurchaseIdentityError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) setPurchaseIdentityError((e as { message?: string })?.message ?? String(e));
       }
     })();
     return () => {

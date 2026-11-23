@@ -9,6 +9,9 @@ import { rcSimulated, useSubscription } from "@/src/revenuecat";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
+// The purchases SDK on web rejects with plain objects, not Error instances.
+const errMsg = (e: unknown) => (e as { message?: string })?.message ?? String(e);
+
 // Monthly fee for approved Leaders and Members (promo-code accounts and admin are free).
 export default function SubscribeScreen() {
   const s = useStyles();
@@ -33,7 +36,8 @@ export default function SubscribeScreen() {
       await purchase(pkg);
     } catch (e) {
       if ((e as { userCancelled?: boolean })?.userCancelled) return;
-      setError(e instanceof Error && e.message === "identity_not_ready" ? "YOUR ACCOUNT ISN'T LINKED TO PAYMENTS YET. TRY AGAIN IN A MOMENT." : `PAYMENT FAILED: ${e instanceof Error ? e.message : String(e)}`.toUpperCase());
+      const msg = errMsg(e);
+      setError(msg === "identity_not_ready" ? "YOUR ACCOUNT ISN'T LINKED TO PAYMENTS YET. TRY AGAIN IN A MOMENT." : `PAYMENT FAILED: ${msg}`.toUpperCase());
     }
   };
 
@@ -44,7 +48,7 @@ export default function SubscribeScreen() {
       const res = await restore();
       setInfo(res.entitlements.active.pro ? "SUBSCRIPTION RESTORED." : "NO ACTIVE SUBSCRIPTION FOUND FOR THIS ACCOUNT.");
     } catch (e) {
-      setError(`RESTORE FAILED: ${e instanceof Error ? e.message : String(e)}`.toUpperCase());
+      setError(`RESTORE FAILED: ${errMsg(e)}`.toUpperCase());
     }
   };
 
