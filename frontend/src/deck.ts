@@ -873,6 +873,9 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
 
   // Stairs
   const stairs = stairLayout(input, edges);
+  const stairEdge = edges.find((e) => e.key === input.stairSide && !e.house);
+  if (stairs && stairEdge && stairEdge.len < input.stairWidth - 0.5)
+    warnings.push(`Stairs narrowed to ${ftIn(stairEdge.len)} (you chose ${ftIn(input.stairWidth)}): angled corners leave only ${ftIn(stairEdge.len)} of straight ${stairEdge.label.toLowerCase()} edge. Make the cuts smaller or pick a narrower stair.`);
   if (input.stairSide !== "none" && Math.ceil(heightIn / MAX_RISER_IN) < 2) warnings.push("Deck is low enough for a single step: no stair stringers needed.");
   const stairItems: MaterialItem[] = [];
   const landingGroup: MaterialItem[] = [];

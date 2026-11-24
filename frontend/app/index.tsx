@@ -128,6 +128,7 @@ export default function InputScreen() {
   const cornerIn: Record<number, number> = Object.fromEntries(Object.entries(corners).map(([k, v]) => [k, toIn(v.ft, v.in)]));
   const liveShape = deckShape({ shape: guest ? "rect" : shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), attached, corners: guest ? {} : cornerIn });
   const cornerOpts = liveShape.cornerOptions;
+  const stairEdgeLen = liveShape.edges.find((e) => e.key === stairValue)?.len ?? Infinity;
   const outlineArea = Math.abs(liveShape.outline.reduce((a, p, k) => { const q = liveShape.outline[(k + 1) % liveShape.outline.length]; return a + p.x * q.y - q.x * p.y; }, 0)) / 2 / 144;
   const resetCorners = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -381,6 +382,9 @@ export default function InputScreen() {
                 }
               />
               <Segmented testID="seg-stair-width" label="Stair width" value={stairWidth} onChange={setStairWidth} options={[{ label: "3'", value: 36 }, { label: "4'", value: 48 }, { label: "5'", value: 60 }]} />
+              {stairEdgeLen < stairWidth - 0.5 && (
+                <Text style={s.stairWarn} testID="stair-width-warning">{`Angled corners leave only ${ftIn(stairEdgeLen)} of straight edge here, so the stairs will be narrowed to ${ftIn(stairEdgeLen)}. Make the cuts smaller or pick a narrower stair.`}</Text>
+              )}
               <LandingFields value={landings} onChange={setLandings} error={!!error && !!landingError(landings, stairWidth)} />
             </>
           )}
@@ -429,6 +433,7 @@ const useStyles = makeStyles((c) => ({
   guestNote: { padding: 16, backgroundColor: c.brandTertiary },
   guestNoteText: { fontFamily: fonts.text, fontSize: 13, color: c.onBrandTertiary, lineHeight: 19 },
   scroll: { paddingBottom: 32 },
+  stairWarn: { fontFamily: fonts.text, fontSize: 13, lineHeight: 18, color: c.onSurface, backgroundColor: c.warningSoft, borderLeftWidth: 4, borderColor: c.warning, padding: 12, marginHorizontal: 16, marginVertical: 8 },
   cornerBlock: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
   cornerTitle: { fontFamily: fonts.text, fontSize: 13, color: c.muted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
