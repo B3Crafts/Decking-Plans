@@ -2,7 +2,7 @@
 // Simplified prescriptive rules; always verify with local building codes.
 
 export type Shape = "rect" | "l" | "u" | "wrap"; // u = two front wings, wrap = two side wings
-export const SHAPE_LABEL: Record<Shape, string> = { rect: "Rectangle", l: "L-shape", u: "U-shape", wrap: "Wrap-around" };
+export const SHAPE_LABEL: Record<Shape, string> = { rect: "Rectangle", l: "L-shape", u: "U-shape", wrap: "Double Wing" };
 export type WingPos = "front-left" | "front-right" | "side-left" | "side-right";
 export type JoistSize = "2x8" | "2x10" | "2x12";
 export type Railing = "none" | "wood" | "aluminum";
