@@ -1,0 +1,37 @@
+{
+  "summary": "Pay-before-use flow tested end to end. Backend: 13/13 new tests pass (test_pending_payment_cancel.py), plus 63/63 regression tests (guest_upgrade, fee_exempt, register_requests, auth, delete_account). Frontend at 375x667: a new Leader with no promo lands on a locked /subscribe (required note shown, CANCEL SIGN-UP shown, no BACK), and visiting / sends them back to /subscribe. The cancel modal works: KEEP GOING closes it, and CANCEL SIGN-UP deletes the account (login then returns 401) and goes to /login. The Test Store purchase works: You're subscribed, then START PLANNING opens the planner with full access, and the server clears pending_payment (cancel-signup then returns 403). Guest -> Get full access -> Leader goes to the locked /subscribe; cancelling there returns to the planner as a guest (tier guest, pending_payment false, login still works). Regression: admin login goes to the planner; a KrummBoys Leader goes straight to the planner with full access; an existing pending Member logging in on a fresh session is sent to /subscribe. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/paid", "issue": "The server trusts the client and does not check RevenueCat. If a purchase is restored or made on another device, /auth/paid is never called, so pending_payment stays true on the server. The UI hides CANCEL SIGN-UP once the pro entitlement exists, but a direct POST /api/auth/cancel-signup would still delete or revert that paid account."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Pending-payment gating", "issue": "Only app/index.tsx redirects to /subscribe. A deep link to /results renders the Blueprint screen ('Enter your deck measurements first') for a pending user. Nothing usable is exposed, but the screen is not gated. /saved and /team were redirected back to /subscribe during testing.", "affected_testIDs": []}
+    ],
+    "design_issues": [
+      {"screen": "subscribe (locked)", "issues": ["A pending user has no way to log out without CANCEL SIGN-UP, which deletes the account. A user who wants to pay later or on another device cannot keep the account and sign out. Consider adding a LOG OUT link."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_pending_payment_cancel.py", "/app/test_reports/pytest/pytest_iter42.xml"],
+  "action_items": [
+    "Optional: in session.tsx, when the user has user.pending_payment and customerInfo.entitlements.all.pro (after a restore or a purchase on another device), call POST /api/auth/paid so the server flag stays in sync.",
+    "Optional: gate the other routes (e.g. /results) for needsFirstPayment users, or do it in _layout.",
+    "Optional: add a LOG OUT option on the locked subscribe screen.",
+    "Minor: the useMemo in session.tsx reads sub.customerInfo, but it is missing from the dependency list."
+  ],
+  "critical_code_review_comments": [
+    "cancel_signup guards are correct: it returns 403 for admin, fee_exempt (promo), non-full and non-pending accounts. Revert vs delete is decided by upgrade_requested_at, and both were verified.",
+    "The /auth/paid call after purchase is fire-and-forget. If it fails, the server flag stays true (the UI is still fine because needsFirstPayment also checks entitlements.all.pro)."
+  ],
+  "updated_files": ["/app/backend/tests/test_pending_payment_cancel.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created test_pp_*, test_ppui_*, test_ppbuy_*, test_ppg_*, test_ppk_*, test_pppend_* users. All were deleted afterwards via admin DELETE or the cancel-signup flow. KrummBoys was used for sign-up but not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_pending_payment_cancel.py. Signup testIDs: signup-*-input, signup-access-type-guest|leader|member. Upgrade: menu-button:visible -> menu-upgrade-button -> upgrade-level-leader -> upgrade-submit-button. Purchase: subscribe-buy-button -> subscribe-confirm-buy -> text 'Test valid purchase'. Cancel: subscribe-cancel-signup-button -> cancel-signup-modal -> cancel-signup-keep / cancel-signup-confirm.",
+  "rca_of_issue": ""
+}

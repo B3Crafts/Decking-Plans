@@ -37,7 +37,7 @@ export default function InputScreen() {
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
   const [corners, setCorners] = useState<Record<number, { ft: string; in: string }>>({}); // angled corner cuts
-  const { guest, needsPayment, status, user, logout, refresh, authFetch, ackNotice } = useSession();
+  const { guest, needsPayment, needsFirstPayment, status, user, logout, refresh, authFetch, ackNotice } = useSession();
   const [pending, setPending] = useState(0);
   const isAdmin = user?.role === "admin";
   const monthly = useSubscription().offerings?.current?.monthly?.product.priceString;
@@ -201,6 +201,7 @@ export default function InputScreen() {
 
   if (status === "loading") return <View style={s.root} testID="session-loading" />;
   if (status === "signedOut") return <Redirect href="/login" />;
+  if (needsFirstPayment) return <Redirect href="/subscribe" />;
 
   return (
     <View style={s.root}>

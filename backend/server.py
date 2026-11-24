@@ -78,6 +78,7 @@ class Token(BaseModel):
     access_request: str
     notice: str = ""
     fee_exempt: bool = False
+    pending_payment: bool = False
     level: str = ""
     team: str = ""
     invite: str = ""
@@ -91,6 +92,7 @@ class PublicUser(BaseModel):
     access_request: str  # "none" | "pending" | "approved" | "denied" | "revoked"
     notice: str = ""  # "granted" until the user dismisses the "you now have full access" banner
     fee_exempt: bool = False  # admin and promo-code accounts skip the monthly fee
+    pending_payment: bool = False  # signed up / upgraded but hasn't made the first payment yet
     level: str = ""  # "leader" | "member" ("" for guest accounts)
     team: str = ""  # member: username of the Leader whose team they're on
     invite: str = ""  # member: Leader who invited them (pending)
@@ -106,6 +108,7 @@ def to_public(u: dict) -> PublicUser:
         access_request=u.get("access_request", "none"),
         notice=u.get("notice", ""),
         fee_exempt=admin or bool(u.get("promo")),
+        pending_payment=bool(u.get("pending_payment")) and not admin and not u.get("promo"),
         level=level_of(u),
         team=u.get("team", ""),
         invite=u.get("team_invite", ""),
@@ -295,6 +298,7 @@ async def register(body: RegisterIn):
         # Leaders/Members are approved right away; the app unlocks full features once they pay (or with a promo code).
         "tier": "guest" if body.access == "guest" else "full",
         "access_request": "none" if body.access == "guest" else "approved",
+        "pending_payment": body.access != "guest" and not promo,  # new paying account: locked to the pay screen until first payment
         "level": "" if body.access == "guest" else ("member" if body.access == "member" else "leader"),
         **({"promo": body.promo.strip(), "promo_lc": body.promo.strip().lower(), "notice": ""} if promo else {}),
         "name": body.name.strip(),
@@ -413,6 +417,32 @@ async def delete_my_account(body: DeleteMeIn, user: PublicUser = Depends(current
     return {"deleted": True}
 
 
+@api_router.post("/auth/paid")
+async def first_payment_done(user: PublicUser = Depends(current_user)):
+    # App reports the first subscription purchase; after this the account can't use "cancel sign-up".
+    await db.users.update_one({"username": user.username, **ACTIVE}, {"$set": {"pending_payment": False}})
+    return {"ok": True}
+
+
+@api_router.post("/auth/cancel-signup")
+async def cancel_signup(user: PublicUser = Depends(current_user)):
+    # Leader/Member who backs out of the first payment: a guest who upgraded goes back to guest,
+    # a brand-new account is deleted. Promo-code and admin accounts never pay, so never need this.
+    # Only accounts still waiting on their first payment can cancel; paid / older accounts use Delete account.
+    if user.role == "admin" or user.fee_exempt or user.tier != "full" or not user.pending_payment:
+        raise HTTPException(status_code=403, detail="Nothing to cancel")
+    doc = await db.users.find_one({"username": user.username, **ACTIVE}, {"upgrade_requested_at": 1})
+    if doc and doc.get("upgrade_requested_at"):
+        await db.users.update_one(
+            {"username": user.username},
+            {"$set": {"tier": "guest", "access_request": "none", "level": "", "notice": "", "pending_payment": False}, "$unset": {"upgrade_requested_at": ""}},
+        )
+        return {"reverted": True}
+    if not await soft_delete_user(user.username, scrub=True):
+        raise HTTPException(status_code=404, detail="Account not found")
+    return {"deleted": True}
+
+
 @api_router.post("/auth/notice/ack", response_model=PublicUser)
 async def ack_notice(user: PublicUser = Depends(current_user)):
     await db.users.update_one({"username": user.username}, {"$set": {"notice": ""}})
@@ -501,7 +531,7 @@ async def request_upgrade(body: UpgradeIn, user: PublicUser = Depends(current_us
     code = body.promo.strip()
     promo = await promo_ok(code)
     update = {"level": body.level, "upgrade_requested_at": datetime.now(timezone.utc).isoformat()}
-    update.update({"tier": "full", "access_request": "approved", "notice": "granted" if promo else ""})
+    update.update({"tier": "full", "access_request": "approved", "notice": "granted" if promo else "", "pending_payment": not promo})
     if promo:
         update.update({"promo": code, "promo_lc": code.lower()})
     res = await db.users.update_one({"username": user.username, "tier": {"$ne": "full"}, "access_request": {"$in": ["none", "denied"]}, **ACTIVE}, {"$set": update})

@@ -11,7 +11,7 @@ const TOKEN_KEY = "auth_token";
 const GUEST_KEY = "guest_mode";
 const API = process.env.EXPO_PUBLIC_BACKEND_URL;
 
-export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; fee_exempt?: boolean; level?: string; team?: string; invite?: string; uid?: string };
+export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; fee_exempt?: boolean; pending_payment?: boolean; level?: string; team?: string; invite?: string; uid?: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
 export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member"; promo?: string };
 type Session = {
@@ -19,6 +19,7 @@ type Session = {
   full: boolean; // full access to every feature
   guest: boolean; // restricted planner
   needsPayment: boolean; // approved Leader/Member without an active $5/month subscription
+  needsFirstPayment: boolean; // ...who has never subscribed: app is locked to the pay screen
   paymentChecking: boolean; // still confirming the subscription
   paymentsLinked: boolean; // RevenueCat identity bound to this account
   purchaseIdentityError: string | null;
@@ -123,7 +124,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await storage.secureSet(TOKEN_KEY, data.access_token);
     await storage.removeItem(GUEST_KEY);
     noticeAcked.current = false;
-    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "", fee_exempt: !!data.fee_exempt, level: data.level ?? "", team: data.team ?? "", invite: data.invite ?? "", uid: data.uid ?? "" };
+    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "", fee_exempt: !!data.fee_exempt, pending_payment: !!data.pending_payment, level: data.level ?? "", team: data.team ?? "", invite: data.invite ?? "", uid: data.uid ?? "" };
     setUser(u);
     setStatus("user");
     return u;
@@ -228,15 +229,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [authFetch]);
 
+  // Subscribed on another device or restored: tell the server the first payment is done.
+  const hasPro = !!sub.customerInfo?.entitlements.all?.pro;
+  useEffect(() => {
+    if (!user?.pending_payment || !hasPro || rcBoundTo !== username) return;
+    authFetch("/api/auth/paid", { method: "POST" }).then(() => refresh()).catch(() => {});
+  }, [user?.pending_payment, hasPro, rcBoundTo, username, authFetch, refresh]);
+
   const value = useMemo(() => {
     const approved = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
     const exempt = !!user && (user.role === "admin" || !!user.fee_exempt);
     const paymentChecking = approved && !exempt && rcEnabled && (!username || rcBoundTo !== username || sub.isLoading);
     const needsPayment = approved && !exempt && !paymentChecking && !sub.isSubscribed;
+    // Never subscribed (new sign-up): must pay before using the app. Lapsed subscribers keep guest features.
+    const needsFirstPayment = needsPayment && !!user?.pending_payment && !sub.customerInfo?.entitlements.all?.pro;
     const full = approved && (exempt || (!paymentChecking && sub.isSubscribed));
     const paymentsLinked = !!username && rcBoundTo === username;
-    return { status, full, guest: (status === "guest" || status === "user") && !full, needsPayment, paymentChecking, paymentsLinked, purchaseIdentityError, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade };
-  }, [status, user, username, sub.isLoading, sub.isSubscribed, rcBoundTo, purchaseIdentityError, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade]);
+    return { status, full, guest: (status === "guest" || status === "user") && !full, needsPayment, needsFirstPayment, paymentChecking, paymentsLinked, purchaseIdentityError, user, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade };
+  }, [status, user, username, sub.isLoading, sub.isSubscribed, sub.customerInfo, rcBoundTo, purchaseIdentityError, login, register, logout, requestReset, resetPassword, refresh, authFetch, ackNotice, upgrade]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

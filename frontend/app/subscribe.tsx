@@ -18,15 +18,39 @@ export default function SubscribeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { needsPayment, full, paymentsLinked: identityReady, purchaseIdentityError, user } = useSession();
+  const { needsPayment, needsFirstPayment, full, paymentsLinked: identityReady, purchaseIdentityError, user, authFetch, refresh, logout } = useSession();
   const { offerings, isLoading, purchase, restore, isPurchasing, isRestoring } = useSubscription();
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const pkg = offerings?.current?.availablePackages.find((p) => p.identifier === "$rc_monthly") ?? offerings?.current?.availablePackages[0];
   const price = pkg?.product.priceString;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
+  // New Leader/Member who hasn't paid yet: backing out removes the account (or returns an upgraded guest to guest).
+  const cancelSignup = async () => {
+    if (cancelling) return;
+    setCancelling(true);
+    setError(null);
+    try {
+      const res = await authFetch("/api/auth/cancel-signup", { method: "POST" });
+      if (!res.ok) throw new Error("COULD NOT CANCEL. TRY AGAIN.");
+      const body = await res.json();
+      if (body.reverted) {
+        await refresh();
+        router.replace("/");
+      } else {
+        await logout();
+        router.replace("/login");
+      }
+    } catch (e) {
+      setError(errMsg(e));
+      setCancelling(false);
+    }
+  };
 
   const buy = async () => {
     setConfirm(false);
@@ -34,6 +58,7 @@ export default function SubscribeScreen() {
     setError(null);
     try {
       await purchase(pkg);
+      if (user?.pending_payment) authFetch("/api/auth/paid", { method: "POST" }).then(() => refresh()).catch(() => {});
     } catch (e) {
       if ((e as { userCancelled?: boolean })?.userCancelled) return;
       const msg = errMsg(e);
@@ -55,10 +80,24 @@ export default function SubscribeScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable testID="subscribe-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
-          <Text style={s.backText}>BACK</Text>
-        </Pressable>
+        {needsFirstPayment ? (
+          <Pressable testID="subscribe-cancel-signup-button" disabled={cancelling} onPress={() => setConfirmCancel(true)} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
+            <Text style={s.backText}>{cancelling ? "CANCELLING..." : "CANCEL SIGN-UP"}</Text>
+          </Pressable>
+        ) : (
+          <Pressable testID="subscribe-back-button" onPress={full && !needsPayment ? () => router.replace("/") : back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
+            <Text style={s.backText}>{full && !needsPayment ? "START PLANNING" : "BACK"}</Text>
+          </Pressable>
+        )}
         <Text style={s.title} testID="subscribe-title">SUBSCRIPTION</Text>
+        {needsFirstPayment && (
+          <>
+            <Text style={s.hint} testID="subscribe-required-note">Subscribe to finish creating your account. Cancel removes the new account, or log out to pay later.</Text>
+            <Pressable testID="subscribe-logout-button" onPress={async () => { await logout(); router.replace("/login"); }} style={({ pressed }) => [s.linkBtn, pressed && s.backPressed]} hitSlop={8}>
+              <Text style={s.linkText}>LOG OUT, PAY LATER</Text>
+            </Pressable>
+          </>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]}>
@@ -130,6 +169,22 @@ export default function SubscribeScreen() {
         </View>
       </ScrollView>
 
+      <Modal visible={confirmCancel} transparent animationType="fade" onRequestClose={() => setConfirmCancel(false)}>
+        <View style={s.backdrop}>
+          <View style={s.modal} testID="cancel-signup-modal">
+            <Text style={s.cardTitle}>Cancel sign-up?</Text>
+            <Text style={s.hint}>{"Your new account will be removed and you'll be signed out. If you upgraded from a guest account, it goes back to guest instead."}</Text>
+            <View style={s.row}>
+              <Pressable testID="cancel-signup-keep" onPress={() => setConfirmCancel(false)} style={({ pressed }) => [s.mBtn, pressed && s.backPressed]}>
+                <Text style={s.backText}>KEEP GOING</Text>
+              </Pressable>
+              <Pressable testID="cancel-signup-confirm" onPress={() => { setConfirmCancel(false); cancelSignup(); }} style={({ pressed }) => [s.mBtn, s.mBtnPrimary, pressed && s.backPressed]}>
+                <Text style={s.mBtnPrimaryText}>CANCEL SIGN-UP</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
       <Modal visible={confirm} transparent animationType="fade" onRequestClose={() => setConfirm(false)}>
         <View style={s.backdrop}>
           <View style={s.modal} testID="subscribe-confirm-modal">
