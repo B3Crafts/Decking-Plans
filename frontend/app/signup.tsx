@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PasswordInput } from "@/src/components/PasswordInput";
 import { BigButton, Segmented } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -68,7 +69,8 @@ export default function SignupScreen() {
         {field("EMAIL", email, setEmail, "signup-email-input", { placeholder: "you@example.com", keyboardType: "email-address", autoCapitalize: "none", autoCorrect: false, returnKeyType: "next" })}
         {field("BUSINESS (OPTIONAL)", business, setBusiness, "signup-business-input", { placeholder: "Business name", autoCapitalize: "words", returnKeyType: "next" })}
         {field("USERNAME", username, setUsername, "signup-username-input", { placeholder: "Choose a username", autoCapitalize: "none", autoCorrect: false, returnKeyType: "next" })}
-        {field("PASSWORD", password, setPassword, "signup-password-input", { placeholder: "Choose a password", secureTextEntry: true, autoCapitalize: "none", autoCorrect: false, returnKeyType: "done" })}
+        <Text style={s.label}>PASSWORD</Text>
+        <PasswordInput testID="signup-password-input" value={password} onChangeText={setPassword} placeholder="Choose a password" returnKeyType="done" />
 
         <View style={s.segWrap}>
           <Segmented

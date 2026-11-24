@@ -1,10 +1,10 @@
-import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PasswordInput } from "@/src/components/PasswordInput";
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -20,7 +20,6 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [showPw, setShowPw] = useState(false);
   const { login, status } = useSession();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
@@ -73,34 +72,17 @@ export default function LoginScreen() {
           returnKeyType="next"
         />
         <Text style={s.label}>PASSWORD</Text>
-        <View style={s.pwRow}>
-          <TextInput
-            testID="login-password-input"
-            value={password}
-            onChangeText={(v) => {
-              setPassword(v);
-              setError(null);
-            }}
-            placeholder="Enter password"
-            placeholderTextColor={colors.muted}
-            style={[s.input, s.pwInput]}
-            secureTextEntry={!showPw}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="done"
-            onSubmitEditing={submit}
-          />
-          <Pressable
-            testID="login-toggle-password"
-            onPress={() => setShowPw((v) => !v)}
-            style={({ pressed }) => [s.eyeBtn, pressed && s.backPressed]}
-            accessibilityRole="button"
-            accessibilityLabel={showPw ? "Hide password" : "Show password"}
-            hitSlop={8}
-          >
-            <MaterialDesignIcons name={showPw ? "eye-off-outline" : "eye-outline"} size={24} color={colors.onSurface} />
-          </Pressable>
-        </View>
+        <PasswordInput
+          testID="login-password-input"
+          value={password}
+          onChangeText={(v) => {
+            setPassword(v);
+            setError(null);
+          }}
+          placeholder="Enter password"
+          returnKeyType="done"
+          onSubmitEditing={submit}
+        />
         {error && (
           <View style={s.errorBox} testID="login-error">
             <Text style={s.errorText}>{error}</Text>
@@ -130,9 +112,6 @@ const useStyles = makeStyles((c) => ({
   scroll: { padding: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
   input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
-  pwRow: { flexDirection: "row", alignItems: "stretch" },
-  pwInput: { flex: 1, borderRightWidth: 0 },
-  eyeBtn: { width: 56, minHeight: 56, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
   actions: { gap: 12, marginTop: 32 },
   errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },

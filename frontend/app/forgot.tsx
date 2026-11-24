@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PasswordInput } from "@/src/components/PasswordInput";
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -107,7 +108,7 @@ export default function ForgotScreen() {
               returnKeyType="next"
             />
             <Text style={s.label}>NEW PASSWORD</Text>
-            <TextInput
+            <PasswordInput
               testID="forgot-password-input"
               value={password}
               onChangeText={(v) => {
@@ -115,11 +116,6 @@ export default function ForgotScreen() {
                 setError(null);
               }}
               placeholder="At least 6 characters"
-              placeholderTextColor={colors.muted}
-              style={s.input}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={submitReset}
             />
