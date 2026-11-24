@@ -17,7 +17,78 @@ export type ShapeInput = {
   wingWidthIn: number; // wing, left-right extent
   wingDepthIn: number; // wing, front-back extent
   attached: boolean; // ledger-attached to house vs freestanding
+  corners?: Record<number, number>; // outer corner index (see cornerOptions) -> 45° cut length along each side (in)
 };
+
+// ---------- angled corners ----------
+export type Cut = { idx: number; v: Pt; a: Pt; b: Pt; c: number; label: string };
+// Corner triangle cut off the rectangle; grow > 0 pushes the hypotenuse inward (field boards stop at the angled frame).
+export const cutTri = (t: Cut, grow = 0): Pt[] => {
+  const k = (t.c + grow) / t.c;
+  return [t.v, { x: t.v.x + (t.a.x - t.v.x) * k, y: t.v.y + (t.a.y - t.v.y) * k }, { x: t.v.x + (t.b.x - t.v.x) * k, y: t.v.y + (t.b.y - t.v.y) * k }];
+};
+// Interval a triangle covers on the line y=at (horizontal) or x=at.
+function spanOnLine(tri: Pt[], horizontal: boolean, at: number): [number, number] | null {
+  const vals: number[] = [];
+  for (let k = 0; k < 3; k++) {
+    const p = tri[k];
+    const q = tri[(k + 1) % 3];
+    const [pa, qa, pb, qb] = horizontal ? [p.y, q.y, p.x, q.x] : [p.x, q.x, p.y, q.y];
+    if (pa !== qa && (pa - at) * (qa - at) <= 0) vals.push(pb + ((qb - pb) * (at - pa)) / (qa - pa));
+  }
+  return vals.length >= 2 ? [Math.min(...vals), Math.max(...vals)] : null;
+}
+export const cutsAt = (tris: Pt[][], horizontal: boolean, at: number): [number, number][] =>
+  tris.map((t) => spanOnLine(t, horizontal, at)).filter((x): x is [number, number] => !!x && x[1] - x[0] > 0.01);
+// Remove the parts of segments that fall inside any triangle.
+export function clipSegs(segs: Seg[], tris: Pt[][]): Seg[] {
+  let out = segs;
+  for (const tri of tris) {
+    const next: Seg[] = [];
+    for (const g of out) {
+      const d = { x: g.x1 - g.x0, y: g.y1 - g.y0 };
+      let t0 = 0;
+      let t1 = 1;
+      let ok = true;
+      for (let k = 0; k < 3; k++) {
+        const p = tri[k];
+        const q = tri[(k + 1) % 3];
+        const r = tri[(k + 2) % 3];
+        const nx = -(q.y - p.y);
+        const ny = q.x - p.x;
+        const side = Math.sign(nx * (r.x - p.x) + ny * (r.y - p.y)) || 1;
+        const f0 = side * (nx * (g.x0 - p.x) + ny * (g.y0 - p.y));
+        const fd = side * (nx * d.x + ny * d.y);
+        if (Math.abs(fd) < 1e-9) {
+          if (f0 < 0) ok = false;
+          continue;
+        }
+        const t = -f0 / fd;
+        if (fd > 0) t0 = Math.max(t0, t);
+        else t1 = Math.min(t1, t);
+      }
+      if (!ok || t1 - t0 <= 1e-6) {
+        next.push(g);
+        continue;
+      }
+      if (t0 > 1e-6) next.push({ x0: g.x0, y0: g.y0, x1: g.x0 + d.x * t0, y1: g.y0 + d.y * t0 });
+      if (t1 < 1 - 1e-6) next.push({ x0: g.x0 + d.x * t1, y0: g.y0 + d.y * t1, x1: g.x1, y1: g.y1 });
+    }
+    out = next.filter((g) => Math.hypot(g.x1 - g.x0, g.y1 - g.y0) > 0.5);
+  }
+  return out;
+}
+export function encodeCorners(c: Record<number, number>) {
+  return Object.entries(c).filter(([, v]) => v > 0).map(([k, v]) => `${k}:${Math.round(v)}`).join(",");
+}
+export function parseCorners(s?: string): Record<number, number> {
+  const out: Record<number, number> = {};
+  (s ?? "").split(",").forEach((p) => {
+    const [k, v] = p.split(":").map(Number);
+    if (Number.isFinite(k) && v > 0) out[k] = v;
+  });
+  return out;
+}
 
 export type DeckInput = ShapeInput & {
   heightIn: number; // deck surface height above grade (inches)
@@ -103,19 +174,56 @@ export function deckShape(i: ShapeInput) {
   });
   const totalW = Math.max(...sections.map((s) => s.x + s.w));
   const totalD = Math.max(...sections.map((s) => s.y + s.d));
+  const edgeDir = (a: Pt, b: Pt) => {
+    const out = { x: Math.sign(b.y - a.y), y: -Math.sign(b.x - a.x) };
+    return (Object.keys(DIRS) as (keyof typeof DIRS)[]).find((n) => DIRS[n].x === out.x && DIRS[n].y === out.y)!;
+  };
+  // Outer (convex) corners that can be angled; corners on the house ledger stay square.
+  const n = poly.length;
+  const cornerOptions = poly.flatMap((v, k) => {
+    const p = poly[(k + n - 1) % n];
+    const q = poly[(k + 1) % n];
+    const convex = (v.x - p.x) * (q.y - v.y) - (v.y - p.y) * (q.x - v.x) > 0;
+    const onHouse = attached && ((p.y === 0 && v.y === 0) || (v.y === 0 && q.y === 0));
+    if (!convex || onHouse) return [];
+    const names = [edgeDir(p, v), edgeDir(v, q)].sort((m, o) => (m === "front" || m === "back" ? -1 : 0) - (o === "front" || o === "back" ? -1 : 0));
+    const onWing = !!wing && inside(wing, v) && !inside(main, v);
+    const label = `${onWing ? "Wing " : ""}${names[0]}-${names[1]}`;
+    return [{ idx: k, label: label.charAt(0).toUpperCase() + label.slice(1), maxIn: Math.max(0, Math.floor(Math.min(Math.hypot(v.x - p.x, v.y - p.y), Math.hypot(q.x - v.x, q.y - v.y)) / 2 - 6)) }]; // two cuts on one side always leave 12" of straight edge
+  });
+  const cuts: Cut[] = [];
+  if (i.corners && Object.keys(i.corners).length) {
+    const cut: Pt[] = [];
+    poly.forEach((v, k) => {
+      const opt = cornerOptions.find((o) => o.idx === k);
+      const c = opt ? Math.min(i.corners?.[k] ?? 0, opt.maxIn) : 0;
+      if (c < 1) return cut.push(v);
+      const toward = (t: Pt): Pt => {
+        const l = Math.hypot(t.x - v.x, t.y - v.y);
+        return { x: v.x + ((t.x - v.x) / l) * c, y: v.y + ((t.y - v.y) / l) * c };
+      };
+      const a = toward(poly[(k + n - 1) % n]);
+      const b = toward(poly[(k + 1) % n]);
+      cut.push(a, b);
+      cuts.push({ idx: k, v, a, b, c, label: opt!.label });
+    });
+    poly = cut.filter((p, k) => Math.hypot(p.x - cut[(k + 1) % cut.length].x, p.y - cut[(k + 1) % cut.length].y) > 0.5);
+  }
   const raw = poly.map((a, k) => {
     const b = poly[(k + 1) % poly.length];
-    const out = { x: Math.sign(b.y - a.y), y: -Math.sign(b.x - a.x) };
-    const dir = (Object.keys(DIRS) as (keyof typeof DIRS)[]).find((n) => DIRS[n].x === out.x && DIRS[n].y === out.y)!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const diag = a.x !== b.x && a.y !== b.y;
+    const out = diag ? { x: (b.y - a.y) / len, y: -(b.x - a.x) / len } : { x: Math.sign(b.y - a.y), y: -Math.sign(b.x - a.x) };
+    const dir = diag ? "angle" : edgeDir(a, b);
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const onWing = !!wing && inside(wing, mid) && !inside(main, mid);
-    return { a, b, out, dir, onWing, len: Math.hypot(b.x - a.x, b.y - a.y), vertical: a.x === b.x, house: attached && dir === "back" && a.y === 0 };
+    return { k, a, b, out, dir, onWing, len, vertical: a.x === b.x, house: attached && dir === "back" && a.y === 0 };
   });
   const edges: Edge[] = raw.map((e) => {
-    const dup = raw.filter((o) => o.dir === e.dir).length > 1;
+    const dup = e.dir !== "angle" && raw.filter((o) => o.dir === e.dir).length > 1;
     return {
-      key: dup && e.onWing ? `wing-${e.dir}` : e.dir,
-      label: dup ? `${e.onWing ? "WING" : "MAIN"} ${e.dir.toUpperCase()}` : e.dir.toUpperCase(),
+      key: e.dir === "angle" ? `angle-${e.k}` : dup && e.onWing ? `wing-${e.dir}` : e.dir,
+      label: e.dir === "angle" ? "ANGLED CORNER" : dup ? `${e.onWing ? "WING" : "MAIN"} ${e.dir.toUpperCase()}` : e.dir.toUpperCase(),
       a: e.a,
       b: e.b,
       out: e.out,
@@ -124,7 +232,7 @@ export function deckShape(i: ShapeInput) {
       vertical: e.vertical,
     };
   });
-  return { sections, outline: poly, edges, totalW, totalD };
+  return { sections, outline: poly, edges, totalW, totalD, cornerOptions, cuts };
 }
 
 export type DeckShape = ReturnType<typeof deckShape>;
@@ -141,7 +249,7 @@ function merge(iv: Iv[]): Iv[] {
   }
   return out;
 }
-function subtract(iv: Iv[], cuts: Iv[]): Iv[] {
+export function subtract(iv: Iv[], cuts: Iv[]): Iv[] {
   let cur = iv;
   for (const [c0, c1] of cuts) {
     cur = cur.flatMap(([a, b]): Iv[] => (c1 <= a || c0 >= b ? [[a, b]] : ([[a, Math.min(b, c0)], [Math.max(a, c1), b]] as Iv[]).filter(([p, q]) => q - p > 0.01)));
@@ -252,7 +360,7 @@ export type DeckPlan = {
   patternLines: Seg[]; // diagonal / herringbone board edges
   seams: Seg[]; // herringbone seams (over doubled joists)
   seamJoists: { x: number; y0: number; y1: number }[];
-  composite: { frameW: number; strips: Rect[]; breakers: Rect[]; breakerJoists: { x: number; y0: number; y1: number }[] } | null;
+  composite: { frameW: number; strips: Rect[]; angleStrips: Pt[][]; breakers: Rect[]; breakerJoists: { x: number; y0: number; y1: number }[] } | null;
   rail: { runs: { a: Pt; b: Pt }[]; posts: Pt[] } | null;
   stairs: StairPlan | null;
   areaSqFt: number;
@@ -557,7 +665,8 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   const input: DeckInput = patterned ? { ...raw, pattern, joistSpacing: 12 } : { ...raw, pattern };
   const { heightIn, joistSpacing, joistSize, boardType, attached } = input;
   const shape = deckShape(input);
-  const { sections, edges, totalW, totalD } = shape;
+  const { sections, edges, totalW, totalD, cuts } = shape;
+  const cutTris = cuts.map((t) => cutTri(t));
   const warnings: string[] = [];
   const maxSpanIn = JOIST_SPANS[joistSpacing].find(([size]) => size === joistSize)![1] * 12;
 
@@ -567,6 +676,17 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   const frames = sections.map((s) => frameSection(s, joistSpacing, maxSpanIn, s.name === "main" && frontWing ? 0 : BEAM_INSET_IN));
   const beamSize = Math.max(...frames.map((f) => f.postBayIn)) / 12 > 6 ? "(2) 2x10" : "(2) 2x8";
   const postSize = heightIn > 72 ? "6x6" : "4x4";
+  // Beam ends / posts that fall in an angled corner move in to where the beam meets the angled rim.
+  for (const f of frames) {
+    for (const p of f.posts) {
+      const at = cutsAt(cutTris, true, p.y);
+      if (!at.some(([a, b]) => p.x >= a - 0.01 && p.x <= b + 0.01)) continue;
+      const beam = subtract([[f.s.x, f.s.x + f.s.w]], at);
+      if (!beam.length) continue;
+      const ends = beam.flatMap(([a, b]) => [a, b]);
+      p.x = ends.reduce((m, e) => (Math.abs(e - p.x) < Math.abs(m - p.x) ? e : m), ends[0]);
+    }
+  }
   const postCount = new Set(frames.flatMap((f) => f.posts.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`))).size; // shared corner posts count once
   const postStockFt = lumberLen(Math.max(heightIn / 12 + 1, 8));
   const maxSpanCount = Math.max(...frames.map((f) => f.spanCount));
@@ -613,7 +733,10 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
 
   if (boardType === "composite") {
     const f = BOARD_FACE_IN;
-    const strips: Rect[] = exposed.map((e) =>
+    // Square-edge frame on the angled edges: a strip one board wide just inside the cut.
+    const angleStrips: Pt[][] = exposed.filter((e) => e.key.startsWith("angle-")).map((e) => [e.a, e.b, { x: e.b.x - e.out.x * f, y: e.b.y - e.out.y * f }, { x: e.a.x - e.out.x * f, y: e.a.y - e.out.y * f }]);
+    const fieldTris = cuts.map((t) => cutTri(t, (f + GAP) * Math.SQRT2));
+    const strips: Rect[] = exposed.filter((e) => !e.key.startsWith("angle-")).map((e) =>
       e.vertical
         ? { x: e.out.x === 1 ? e.a.x - f : e.a.x, y: Math.min(e.a.y, e.b.y), w: f, d: e.len }
         : { x: Math.min(e.a.x, e.b.x), y: e.out.y === 1 ? e.a.y - f : e.a.y, w: e.len, d: f },
@@ -628,7 +751,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       const bx = f + GAP + (k + 1) * segLen + k * (f + 2 * GAP) + GAP;
       const cx = bx + f / 2;
       const cuts = strips.filter((st) => cx > st.x && cx < st.x + st.w).map((st): Iv => [st.y - GAP, st.y + st.d + GAP]);
-      subtract(coverY(sections, cx), cuts).forEach(([y0, y1]) => breakers.push({ x: bx, y: y0, w: f, d: y1 - y0 }));
+      subtract(coverY(sections, cx), [...cuts, ...cutsAt(fieldTris, false, cx)]).forEach(([y0, y1]) => breakers.push({ x: bx, y: y0, w: f, d: y1 - y0 }));
       for (const fr of frames) {
         if (cx > fr.s.x && cx < fr.s.x + fr.s.w) {
           breakerJoistCount += 2 * fr.spanCount;
@@ -645,7 +768,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       const y0 = yStart + r * pitch;
       const yc = y0 + pitch / 2;
       const cuts = [...strips, ...breakers].filter((st) => yc > st.y && yc < st.y + st.d).map((st): Iv => [st.x - GAP, st.x + st.w + GAP]);
-      const iv = subtract(coverX(sections, yc), cuts).filter(([a, b]) => b - a > 1);
+      const iv = subtract(coverX(sections, yc), [...cuts, ...cutsAt(fieldTris, true, yc)]).filter(([a, b]) => b - a > 1);
       for (const [a, b] of iv) {
         const ft = compositeLen((b - a) / 12);
         groovedByFt[ft] = (groovedByFt[ft] ?? 0) + 1;
@@ -668,7 +791,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       { key: "screws", name: "Composite screws", spec: `Square-edge face screws (${squareScrews} ct)`, qty: Math.ceil(squareScrews / 350), unit: "box" },
     ];
     if (breakers.length) warnings.push(`Field over 20': ${segCount - 1} breaker line(s) added with doubled joists below.`);
-    composite = { frameW: f, strips, breakers, breakerJoists };
+    composite = { frameW: f, strips, angleStrips, breakers, breakerJoists };
   } else {
     const rows = Math.ceil(totalD / pitch);
     let boards = 0;
@@ -676,7 +799,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     for (let r = 0; r < rows; r++) {
       const y0 = r * pitch;
       const yc = Math.min(y0 + pitch / 2, totalD - 0.01);
-      const iv = coverX(sections, yc);
+      const iv = subtract(coverX(sections, yc), cutsAt(cutTris, true, yc));
       boards += sum(iv.map(([a, b]) => Math.ceil((b - a) / 12 / BOARD_LENGTH_FT)));
       crossings += joistsAt(yc);
       if (r > 0) iv.forEach(([a, b]) => rowLines.push({ y: y0, x0: a, x1: b }));
@@ -714,7 +837,11 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
         breakerJoistCount += 2 * fr.spanCount;
       }
     }
-    const fieldArea = sum(sections.map((sec) => sec.w * sec.d)) - sum((composite?.strips ?? []).map((r) => r.w * r.d));
+    const fieldGrow = boardType === "composite" ? (BOARD_FACE_IN + GAP) * Math.SQRT2 : 0;
+    const clipped = clipSegs([...patternLines], cuts.map((t) => cutTri(t, fieldGrow)));
+    patternLines.length = 0;
+    patternLines.push(...clipped);
+    const fieldArea = sum(sections.map((sec) => sec.w * sec.d)) - sum((composite?.strips ?? []).map((r) => r.w * r.d)) - sum(cuts.map((t) => (t.c + fieldGrow) ** 2 / 2));
     const lf = fieldArea / pitch / 12; // linear feet of field board
     const waste = PATTERN_WASTE[pattern];
     const pct = `+${Math.round(waste * 100)}%`;
@@ -909,6 +1036,18 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   if (boardType === "composite" && joistSpacing > 16) warnings.push("Composite decking typically requires joists at 16\" OC or less.");
 
   const hasLedger = ledgerPieces > 0;
+  // Angled corners: a rim joist along each 45° cut, with skewed hangers where joists land on it.
+  const angleRimByFt: Record<number, number> = {};
+  cuts.forEach((t) => {
+    const ft = lumberLen((t.c * Math.SQRT2) / 12);
+    angleRimByFt[ft] = (angleRimByFt[ft] ?? 0) + 1;
+  });
+  const angleRimItems = Object.entries(angleRimByFt).map(([ft, n]) => ({ key: `angle-rim-${ft}`, name: "Angled rim joists", spec: `${joistSize} x ${ft}' (45° corner)`, qty: n, unit: "pcs" }));
+  const skewHangers = sum(cuts.map((t) => sum(frames.map((f) => f.joistXs.filter((x) => x > Math.min(t.a.x, t.b.x) + 0.5 && x < Math.max(t.a.x, t.b.x) - 0.5 && x > f.s.x && x < f.s.x + f.s.w && t.v.y >= f.s.y - 0.01 && t.v.y <= f.s.y + f.s.d + 0.01).length))));
+  cuts.forEach((t) => {
+    const want = input.corners?.[t.idx] ?? 0;
+    if (want > t.c + 0.5) warnings.push(`${t.label} angled corner limited to ${ftIn(t.c)} (leaves at least 1' of straight edge on each side).`);
+  });
   const groups: MaterialGroup[] = [
     {
       title: "FRAMING",
@@ -920,6 +1059,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
         { key: "beams", name: "Beam plies", spec: `${beamSize.replace("(2) ", "")} x ${STOCK_RIM_FT}'`, qty: beamPieces, unit: "pcs" },
         { key: "posts", name: "Posts (PT)", spec: `${postSize} x ${postStockFt}'`, qty: postCount, unit: "pcs" },
         ...(breakerJoistCount ? [{ key: "breaker-joists", name: seamJoists.length ? "Seam support joists" : "Breaker support joists", spec: `${joistSize} (doubled at ${seamJoists.length ? "herringbone seams" : "breakers"})`, qty: breakerJoistCount, unit: "pcs" }] : []),
+        ...angleRimItems,
         ...(blocking ? [{ key: "blocking", name: "Mid-span blocking", spec: `${joistSize} cut-offs`, qty: blocking, unit: "pcs" }] : []),
       ],
     },
@@ -937,6 +1077,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
               { key: "hanger-nails", name: "Hanger nails", spec: '1-1/2" 10d galv.', qty: hangers * 10, unit: "pcs" },
             ]
           : []),
+        ...(skewHangers ? [{ key: "skew-hangers", name: "45° skewed joist hangers", spec: `${joistSize} for joists meeting the angled rim`, qty: skewHangers, unit: "pcs" }] : []),
         ...(hasLedger ? [{ key: "ledger-lags", name: "Ledger lags", spec: '1/2" x 4" w/ washers', qty: ledgerLags, unit: "pcs" }] : []),
         { key: "ties", name: "Hurricane ties", spec: "Joist-to-beam", qty: ties, unit: "pcs" },
         { key: "post-caps", name: "Post caps", spec: `${postSize} to ${beamSize}`, qty: postCount, unit: "pcs" },
@@ -977,7 +1118,8 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     composite,
     rail: rail ? { runs: rail.runs.map(({ a, b }) => ({ a, b })), posts: rail.posts } : null,
     stairs,
-    areaSqFt: sum(sections.map((s) => s.w * s.d)) / 144,
+    // Shoelace area of the outline, so angled corners are taken off.
+    areaSqFt: Math.abs(sum(shape.outline.map((p, k) => { const q = shape.outline[(k + 1) % shape.outline.length]; return p.x * q.y - q.x * p.y; }))) / 2 / 144,
     groups,
     warnings,
   };

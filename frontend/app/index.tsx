@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HeaderMenu } from "@/src/components/HeaderMenu";
 import { defaultLandings, fromLandings, LandingFields, landingError, LandingsForm, toLandings } from "@/src/components/LandingFields";
 import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
-import { deckShape, encodeLandings, NO_LANDINGS, parseLandings } from "@/src/deck";
+import { deckShape, encodeCorners, encodeLandings, ftIn, parseCorners, NO_LANDINGS, parseLandings } from "@/src/deck";
 import type { JoistSize, Pattern, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { useSubscription } from "@/src/revenuecat";
@@ -36,6 +36,7 @@ export default function InputScreen() {
   const [landings, setLandings] = useState<LandingsForm>(defaultLandings);
   const [attached, setAttached] = useState(true);
   const [shape, setShape] = useState<Shape>("rect");
+  const [corners, setCorners] = useState<Record<number, { ft: string; in: string }>>({}); // angled corner cuts
   const { guest, needsPayment, status, user, logout, refresh, authFetch, ackNotice } = useSession();
   const [pending, setPending] = useState(0);
   const isAdmin = user?.role === "admin";
@@ -92,6 +93,7 @@ export default function InputScreen() {
       setWingW(split(ep.ww));
       setWingD(split(ep.wd));
     }
+    setCorners(Object.fromEntries(Object.entries(parseCorners(ep.ch)).map(([k, v]) => [k, split(String(v))])));
     setEditing({ id: ep.bid, customer: ep.cn ?? "" });
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     router.setParams({ bid: undefined, cn: undefined });
@@ -122,7 +124,22 @@ export default function InputScreen() {
   const frontWing = wingPos.startsWith("front");
 
   // Stair locations follow the deck outline (house edges excluded).
-  const stairEdges = deckEdges({ shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), attached }).filter((e) => !e.house);
+  const stairEdges = deckEdges({ shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), attached }).filter((e) => !e.house && !e.key.startsWith("angle"));
+  const cornerIn: Record<number, number> = Object.fromEntries(Object.entries(corners).map(([k, v]) => [k, toIn(v.ft, v.in)]));
+  const liveShape = deckShape({ shape: guest ? "rect" : shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), attached, corners: guest ? {} : cornerIn });
+  const cornerOpts = liveShape.cornerOptions;
+  const outlineArea = Math.abs(liveShape.outline.reduce((a, p, k) => { const q = liveShape.outline[(k + 1) % liveShape.outline.length]; return a + p.x * q.y - q.x * p.y; }, 0)) / 2 / 144;
+  const resetCorners = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setCorners({});
+  };
+  const toggleCorner = (k: number) =>
+    setCorners((cur) => {
+      const next = { ...cur };
+      if (next[k]) delete next[k];
+      else next[k] = { ft: "2", in: "0" };
+      return next;
+    });
   const activeStair = stairEdges.find((e) => e.key === stairSide);
   const stairValue = activeStair ? stairSide : "none";
 
@@ -156,7 +173,7 @@ export default function InputScreen() {
       params: {
         w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
         ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
-        sh: isL ? "l" : "rect", wp: wingPos, ww: String(ww), wd: String(wd),
+        sh: isL ? "l" : "rect", wp: wingPos, ww: String(ww), wd: String(wd), ch: guest ? "" : encodeCorners(cornerIn),
         ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
         ...(editing ? { bid: editing.id, cn: editing.customer } : {}),
       },
@@ -260,7 +277,7 @@ export default function InputScreen() {
               )}
             </View>
           ) : (
-            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={setShape} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }]} />
+            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={resetCorners(setShape)} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }]} />
           )}
           <DimInput testID="input-width" label={isL ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
           <DimInput testID="input-depth" label={isL ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
@@ -270,7 +287,7 @@ export default function InputScreen() {
                 testID="seg-wing-pos"
                 label="Wing location"
                 value={wingPos}
-                onChange={setWingPos}
+                onChange={resetCorners(setWingPos)}
                 columns={2}
                 options={[
                   { label: "Front · left", value: "front-left" },
@@ -283,10 +300,40 @@ export default function InputScreen() {
               <DimInput testID="input-wing-depth" label={frontWing ? "Wing depth · beyond main front" : "Wing depth · from house"} feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
             </>
           )}
+          {!guest && cornerOpts.length > 0 && (
+            <View style={s.cornerBlock} testID="angled-corners">
+              <Text style={s.cornerTitle}>Angled corners · 45°</Text>
+              <View style={s.chips}>
+                {cornerOpts.map((o) => {
+                  const on = !!corners[o.idx];
+                  return (
+                    <Pressable key={o.idx} testID={`corner-chip-${o.idx}`} onPress={() => toggleCorner(o.idx)} style={({ pressed }) => [s.chip, on && s.chipOn, pressed && s.pressed]} hitSlop={4}>
+                      <Text style={[s.chipText, on && s.chipTextOn]}>{o.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+          {!guest &&
+            cornerOpts
+              .filter((o) => corners[o.idx])
+              .map((o) => (
+                <DimInput
+                  key={o.idx}
+                  testID={`input-corner-${o.idx}`}
+                  label={`${o.label} cut · along each side (max ${ftIn(o.maxIn)})`}
+                  feet={corners[o.idx].ft}
+                  inches={corners[o.idx].in}
+                  onFeet={(v) => setCorners((cur) => ({ ...cur, [o.idx]: { ...cur[o.idx], ft: v } }))}
+                  onInches={(v) => setCorners((cur) => ({ ...cur, [o.idx]: { ...cur[o.idx], in: v } }))}
+                  error={toIn(corners[o.idx].ft, corners[o.idx].in) > o.maxIn}
+                />
+              ))}
           <DimInput testID="input-height" label="Height · above grade" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
           <View style={s.area}>
             <Text style={s.areaLabel}>Area</Text>
-            <Text style={s.areaValue} testID="area-value">{((w * d + (isL ? ww * wd : 0)) / 144).toFixed(1)} sq ft</Text>
+            <Text style={s.areaValue} testID="area-value">{outlineArea.toFixed(1)} sq ft</Text>
           </View>
         </Card>
 
@@ -382,6 +429,13 @@ const useStyles = makeStyles((c) => ({
   guestNote: { padding: 16, backgroundColor: c.brandTertiary },
   guestNoteText: { fontFamily: fonts.text, fontSize: 13, color: c.onBrandTertiary, lineHeight: 19 },
   scroll: { paddingBottom: 32 },
+  cornerBlock: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  cornerTitle: { fontFamily: fonts.text, fontSize: 13, color: c.muted },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { minHeight: 40, paddingHorizontal: 14, justifyContent: "center", borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  chipOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
+  chipText: { fontFamily: fonts.text, fontSize: 14, color: c.onSurface },
+  chipTextOn: { color: c.onBrandPrimary },
   area: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
   areaLabel: { fontFamily: fonts.textBold, fontSize: 14, color: c.muted },
   areaValue: { fontFamily: fonts.mono, fontSize: 18, color: c.brand },

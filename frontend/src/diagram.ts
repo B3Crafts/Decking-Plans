@@ -1,5 +1,5 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { DeckPlan, ftIn, landingPattern, PATTERN_LABEL, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { clipSegs, cutsAt, cutTri, DeckPlan, ftIn, landingPattern, subtract, PATTERN_LABEL, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
 export type Layer = "framing" | "decking" | "footing";
@@ -59,6 +59,7 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
   const by = D + extB;
   const rx = W + extR;
   const u = Math.max(W, D) / 100; // relative stroke/text sizing
+  const tris = plan.shape.cuts.map((t) => cutTri(t)); // angled corners
   const drawPost = Math.max(plan.postSize === "6x6" ? 5.5 : 3.5, u * 2.4);
   const P: Prim[] = [];
   const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, w: number, dash?: string) => P.push({ t: "line", x1: x1 + ox, y1: y1 + top, x2: x2 + ox, y2: y2 + top, stroke, w, dash });
@@ -152,22 +153,24 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
     plan.seams.forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.brandPrimary, u * 0.8));
     if (plan.composite) {
       plan.composite.strips.forEach((r) => rect(r.x, r.y, r.w, r.d, c.diagramFrame, c.onDiagram, u * 0.3));
+      plan.composite.angleStrips.forEach((q) => poly(q, c.diagramFrame, c.onDiagram, u * 0.3));
       plan.composite.breakers.forEach((r) => rect(r.x, r.y, r.w, r.d, c.brandPrimary, c.onDiagram, u * 0.3));
     }
     plan.rowLines.forEach((r) => line(r.x0, r.y, r.x1, r.y, c.diagramMuted, u * 0.25));
     st?.landings.forEach((l) => landingBoards(l, !!plan.composite));
   } else if (layer === "footing") {
     // Beam lines faint for reference; numbered footings on top.
-    for (const f of plan.frames) f.beamYs.forEach((y) => line(f.s.x, y, f.s.x + f.s.w, y, c.diagramMuted, u * 0.5, dash));
+    for (const f of plan.frames) f.beamYs.forEach((y) => subtract([[f.s.x, f.s.x + f.s.w]], cutsAt(tris, true, y)).forEach(([a, b]) => line(a, y, b, y, c.diagramMuted, u * 0.5, dash)));
   } else {
     st?.landings.forEach(landingJoists);
     // Doubled joists under seams / breakers first so beams and posts stay visible on top.
     plan.seamJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
     plan.composite?.breakerJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
     for (const f of plan.frames) {
-      f.joistXs.forEach((x) => line(x, f.s.y, x, f.s.y + f.s.d, c.onDiagram, u * 0.5));
+      // Joists and beams stop at angled corners.
+      f.joistXs.forEach((x) => clipSegs([{ x0: x, y0: f.s.y, x1: x, y1: f.s.y + f.s.d }], tris).forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.onDiagram, u * 0.5)));
       if (f.s.support !== "free") rect(f.s.x, f.s.y - u * 0.8, f.s.w, u * 1.6, c.onDiagram);
-      f.beamYs.forEach((y) => rect(f.s.x - u, y - u * 1.2, f.s.w + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3));
+      f.beamYs.forEach((y) => subtract([[f.s.x, f.s.x + f.s.w]], cutsAt(tris, true, y)).forEach(([a, b]) => rect(a - u, y - u * 1.2, b - a + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3)));
       f.posts.forEach((p) => rect(p.x - drawPost / 2, p.y - drawPost / 2, drawPost, drawPost, c.info));
     }
   }

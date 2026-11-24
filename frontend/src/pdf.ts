@@ -35,6 +35,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     ["Height", ftIn(i.heightIn)],
     ["Support", i.attached ? "Ledger (attached)" : "Freestanding"],
     ["Joists", `${plan.joistSize} @ ${i.joistSpacing}" OC, span ${ftIn(plan.joistSpanIn)}`],
+    ...(plan.shape.cuts.length ? [["Angled corners", plan.shape.cuts.map((t) => `${t.label} ${ftIn(t.c)}`).join(", ")]] : []),
     ["Decking", `${i.boardType === "composite" ? "Composite (picture framed)" : "5/4 wood"}${i.pattern && i.pattern !== "straight" ? ` · ${PATTERN_LABEL[i.pattern]}` : ""}`],
     ["Railing", i.railing === "none" ? "None" : i.railing === "wood" ? "Wood" : "Aluminum"],
     ["Footings", i.footing === "diamond" ? "Diamond Pier" : "Concrete"],

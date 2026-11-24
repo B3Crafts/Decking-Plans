@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the angled corners feature (frontend only) at 390x844 as admin bbengtson, a TEST_ guest account, and with node unit tests. Most of it works. Chips show the right corners for each deck: attached rect has Front-right 2 and Front-left 3; freestanding rect has 4; L-shapes list their wing corners. Tapping a chip adds or removes its cut input (default 2' 0\", label shows the max). Area matches the expected c^2/2 values exactly (190.0, 182.0, 188.0, 179.5, 177.4, 173.0, 245.0). Changing the shape or wing location clears the corners. In Framing, Decking and Footings views, joists, beams, rows and herringbone stop at the angled rim. Composite decks get angled picture-frame strips, rails follow the angled edges, and no post or footing falls outside the outline. Materials include 'Angled rim joists' and '45° skewed joist hangers'. Stair side options never offer an angled edge, and a front stair on a shortened front edge works. A 20' cut on a 16x12 deck gives the warning 'Front-right angled corner limited to 6''. Save, then Edit from Saved builds, keeps ch=2:36,3:54 and the cut values 3'0\" and 4'6\". The PDF HTML has the row 'Angled corners: Front-right 3', Front-left 4''. The angled corners block is hidden for guests. CRITICAL BUG: the app crashes ('Something went wrong ... reading toUpperCase') when two cuts on the same edge add up to that edge's full length. Easy to hit: select both front corners on a 16x12 deck, then retype the width (typing '1' is enough).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "deckShape (src/deck.ts:213-226)", "issue": "App crashes to the error boundary with 'Cannot read properties of undefined (reading toUpperCase)' when two corner cuts on one edge meet. Each cut is limited to half the shorter side (maxIn = floor(min(side)/2)), so two cuts at max on the shorter edge leave a zero-length edge. Then edgeDir(a,b) returns undefined and e.dir.toUpperCase() throws. deckShape runs on every render of the planner (index.tsx:129), so the planner itself crashes. Reproduced: (1) 12x12 deck with Front-right 6' and Front-left 6'; (2) 16x12 deck with both front chips at the default 2', then type '1' into width feet (w=12in, both cuts limited to 6in, sum = 12in = edge length). Also crashes for L front-left/front-right with all wing corners at max, and for a freestanding 12x12 deck with all 4 corners at 6'.", "testID": "input-corner-2 / input-width-feet", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Guest results via URL", "issue": "results.tsx:56 passes parseCorners(p.ch) without a guest check (shape is gated at line 48). A guest opening /results?...&ch=2:36 gets angled corners. Low impact.", "affected_testIDs": ["stat-area"]}
+    ],
+    "design_issues": [
+      {"screen": "Results / Stairs", "issues": ["Stair width is clamped to the edge length with no warning (deck.ts:407 sw=Math.min(stairWidth, edge.len)). A 5' stair on a front edge shortened to 4' by cuts quietly becomes 4' wide. Add a warning now that cuts can shorten edges."]},
+      {"screen": "Planner", "issues": ["Switching Ledger/Freestanding does not clear corners. Back-corner cuts picked while freestanding stay in state, hidden, and get encoded into the 'ch' param and saved builds (ignored by deckShape, so harmless, but untidy)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/angled_corners_edge.test.mjs", "/app/tests/unit/angled_corners.test.mjs"],
+  "action_items": [
+    "CRITICAL: Fix the zero-length edge crash in deckShape (src/deck.ts ~line 196-213). When cuts meet, drop consecutive duplicate outline points (|a-b| < ~0.5in). Or limit the cuts so the two on one edge always leave at least 1in. Either way, make edgeDir/label tolerate a degenerate edge. Re-run node tests/unit/angled_corners_edge.test.mjs: 5 failing checks should pass (12x12 max cuts, freestanding diamond, L front-left/front-right at max).",
+    "Gate corners for guests in results.tsx:56 (corners: guest ? {} : parseCorners(p.ch)).",
+    "Optional: warn when stair width is reduced to fit a shortened edge (deck.ts:407).",
+    "Optional: clear corners or drop stale indices when toggling Ledger/Freestanding, so saved 'ch' only holds valid corners."
+  ],
+  "critical_code_review_comments": [
+    "deck.ts is 1126 lines; consider splitting the geometry (deckShape/cuts/clipSegs) and materials into separate modules.",
+    "index.tsx:127 computes stairEdges without corners, while liveShape (line 129) is computed separately: two deckShape calls per render, a small DRY issue."
+  ],
+  "updated_files": ["/app/tests/unit/angled_corners_edge.test.mjs (new regression test; 12 pass / 5 fail documenting the crash)"],
+  "success_rate": {"backend": "N/A", "frontend": "90% (all requested flows pass except the degenerate-cut crash)"},
+  "seed_data_creation": "Created and deleted saved build 08c8dc8ced0e446cb1c1488f54bf4f0c (TEST_AngledCorners) and guest user test_angleguest_t1 (deleted via admin API). No other data touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL (https://plan-my-deck--2aktbooj.preview.emergentagent.com); login at localhost:3000 hung on 'Logging in...'. On /results there are 2 menu-button elements (the planner stays mounted): use ':visible' locators. The save sheet confirm button needs a JS click (it animates outside the viewport). Build the unit bundle with node tests/unit/build.cjs, then run node tests/unit/angled_corners_edge.test.mjs.",
+  "rca_of_issue": "Crash RCA: in deckShape, each corner's maxIn = floor(min(adjacent side lengths)/2). For an edge that is the shorter side at both ends, both cuts can reach len/2, so cut points a(next) and b(prev) coincide. The raw edge then has a==b, edgeDir() finds no DIRS match (sign 0,0) and returns undefined. diag=false because a.x===b.x, so dir is undefined and edges.map calls e.dir.toUpperCase(): TypeError. Repro: 12x12 attached deck, Front-right 6', Front-left 6'. Mitigation: filter duplicate consecutive points after cutting, or limit c so the sum on any edge is below its length."
+}
