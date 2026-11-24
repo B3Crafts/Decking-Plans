@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the U-shape and Wrap-around shapes (frontend only) at 390x844 on the public URL, as admin bbengtson and as a TEST_ guest account. Also re-ran the unit tests: u_wrap 480/480 pass. BLOCKER FOUND AND FIXED: the planner crashed on every render after login with 'Cannot access stairValue before initialization'. Cause: in app/index.tsx the stairEdgeLen line (from the earlier stair-width-warning commit) used stairValue before it was declared. I moved it below the declaration. After the fix, everything below works. seg-shape shows 4 options in 2 columns (158x44 each). U-shape and Wrap-around each show 4 wing inputs with the right labels, and seg-wing-pos is hidden. U plan (16x12 main, 8x8 and 6x8 wings): area 304, matching 192+64+48. The main front beam sits at the 12' edge with both wings hung off it and a 2' gap between them. Framing, decking and footings tabs render, the footing table has 7 posts, and the material list includes wing-header. Wrap plan: 30'x12', area 292. Attached has the ledger across the full house side (3 ledger boards). Freestanding has posts at the house line (12 footings). Validation messages are correct for: wing gap under 2 ft, wing depth equal to main depth, and wings of 3 ft. Stair options list wing edges (Left/Right wing front/left/right, Main front/left/right). Choosing a wing edge draws the stairs on that wing. Corner chips have distinct labels. Cuts change the area by the right amount (292 to 288), and the material list gains angle-rim and skew-hangers. A U plan with all 4 cuts plus repeated width retyping did not crash. Save as TEST_UShape_T1, then Edit from Saved builds, restores: shape U, width 20', wings 7'6\"x8' and 5'x6', stair 'Right wing front', and the cut. The PDF iframe Shape row reads \"U-shape (left wing 7' 6\" x 8', right wing 5' x 6')\". Also checked: U freestanding with composite herringbone and aluminum rail, and wrap with diagonal decking. L-shape (side-right wing gives 24x12, area 256) and rectangle still work as before. The guest sees no shape selector, wing inputs or corners. A U URL forced in by the guest renders as a 16x12 rectangle with the material list locked. No deprecated Expo packages detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Planner (app/index.tsx)", "issue": "FIXED BY T1: crash on every render ('Cannot access stairValue before initialization'). stairEdgeLen (line 142) used stairValue before its declaration at line 156. Moved stairEdgeLen below the stairValue declaration.", "testID": "seg-shape", "priority": "CRITICAL (fixed)"},
+      {"component": "Results deep link", "issue": "results.tsx does not validate the wing params. Example: sh=u&w2w=150 on a 16' main makes the two wings overlap and the area is counted twice (356 sq ft). Only reachable through a hand-made URL. The planner validation blocks this case.", "testID": "stat-area", "priority": "LOW"},
+      {"component": "Saved builds search", "issue": "When a search matches nothing, the empty state still says 'No saved builds yet'. It should say there are no matches for the search.", "testID": "saved-empty", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Planner corner chips (wrap)", "issues": ["Wrap corner chips call the main deck corners 'Front-right'/'Front-left', but the stair options say 'Main front'. The naming is inconsistent (could be 'Main front-right'). Cosmetic only."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/u_wrap.test.mjs", "/app/.screenshots/"],
+  "action_items": [
+    "Review the index.tsx TDZ fix (stairEdgeLen moved below stairValue). The previous stair-width-warning commit shipped a planner that crashed for every user. Smoke-test the planner after each change.",
+    "Optional: in results.tsx, validate the U/wrap params, or clamp them so the wings can't overlap (ww + w2w <= w - 24), the same way the planner does.",
+    "Optional: show a 'no matches' empty state on Saved builds when a search filter is active.",
+    "Optional: label the wrap main corners 'Main front-left'/'Main front-right' so they match the stair labels."
+  ],
+  "critical_code_review_comments": [
+    "app/index.tsx: the stairEdgeLen const referenced stairValue before declaration, a TDZ crash at render. Fixed.",
+    "results.tsx shape params are read without the range checks that the planner's wingError() applies."
+  ],
+  "updated_files": ["/app/frontend/app/index.tsx"],
+  "success_rate": {"backend": "N/A", "frontend": "100% after the TDZ fix (before the fix the planner was 0%: it crashed after login)"},
+  "seed_data_creation": "Created the saved build TEST_UShape_T1 (id 29d2a38450844f6388dbe318e03a2697) and the guest account test_t1guest40. I deleted both afterwards: the build from the Saved builds screen, and the account through /api/auth/delete-account. Did not touch the KrummBoys promo.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the public URL. On /results there are 2 menu-button elements (the planner stays mounted), so use ':visible' locators. The results menu has only Save/Update and Export PDF. Saved builds is opened from the planner menu. The save sheet confirm button needs a JS click. You can read the PDF HTML from iframe[data-testid=pdf-print-frame]. U/wrap stair keys: wing-front, wing-left, wing-right, wing2-front, wing2-left, wing2-right, front, left, right.",
+  "rca_of_issue": "Reproduction: log in as admin and the planner shows 'Something went wrong: Cannot access stairValue before initialization'. Root cause: index.tsx line 142 `const stairEdgeLen = liveShape.edges.find(e => e.key === stairValue)` ran before `const stairValue = ...` at line 156, which is a temporal dead zone ReferenceError. Mitigation: moved stairEdgeLen to just after stairValue, then verified the planner renders and the stair-width-warning still compiles and works."
+}

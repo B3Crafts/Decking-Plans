@@ -61,6 +61,8 @@ export default function InputScreen() {
   const [wingPos, setWingPos] = useState<WingPos>("front-left");
   const [wingW, setWingW] = useState({ ft: "8", in: "0" });
   const [wingD, setWingD] = useState({ ft: "8", in: "0" });
+  const [wing2W, setWing2W] = useState({ ft: "6", in: "0" }); // U / wrap: right wing
+  const [wing2D, setWing2D] = useState({ ft: "8", in: "0" });
   const [showErrors, setShowErrors] = useState(false);
   const [editing, setEditing] = useState<{ id: string; customer: string } | null>(null);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
@@ -87,11 +89,15 @@ export default function InputScreen() {
     if (["36", "48", "60"].includes(ep.sw)) setStairWidth(Number(ep.sw) as 36 | 48 | 60);
     setLandings(fromLandings(parseLandings(ep.lt, ep.lm, ep.lb)));
     setAttached(ep.at === "1");
-    setShape(ep.sh === "l" ? "l" : "rect");
+    setShape(ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" ? ep.sh : "rect");
     if (["front-left", "front-right", "side-left", "side-right"].includes(ep.wp)) setWingPos(ep.wp as WingPos);
-    if (ep.sh === "l") {
+    if (ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap") {
       setWingW(split(ep.ww));
       setWingD(split(ep.wd));
+    }
+    if ((ep.sh === "u" || ep.sh === "wrap") && ep.w2w) {
+      setWing2W(split(ep.w2w));
+      setWing2D(split(ep.w2d));
     }
     setCorners(Object.fromEntries(Object.entries(parseCorners(ep.ch)).map(([k, v]) => [k, split(String(v))])));
     setEditing({ id: ep.bid, customer: ep.cn ?? "" });
@@ -120,15 +126,19 @@ export default function InputScreen() {
   const h = toIn(height.ft, height.in);
   const ww = toIn(wingW.ft, wingW.in);
   const wd = toIn(wingD.ft, wingD.in);
+  const w2w = toIn(wing2W.ft, wing2W.in);
+  const w2d = toIn(wing2D.ft, wing2D.in);
   const isL = shape === "l" && !guest;
-  const frontWing = wingPos.startsWith("front");
+  const twoWings = (shape === "u" || shape === "wrap") && !guest;
+  const hasWing = isL || twoWings;
+  const frontWing = shape === "u" || wingPos.startsWith("front");
 
   // Stair locations follow the deck outline (house edges excluded).
-  const stairEdges = deckEdges({ shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), attached }).filter((e) => !e.house && !e.key.startsWith("angle"));
+  const wing2 = { wing2WidthIn: Math.max(w2w, 1), wing2DepthIn: Math.max(w2d, 1) };
+  const stairEdges = deckEdges({ shape: guest ? "rect" : shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), ...wing2, attached }).filter((e) => !e.house && !e.key.startsWith("angle"));
   const cornerIn: Record<number, number> = Object.fromEntries(Object.entries(corners).map(([k, v]) => [k, toIn(v.ft, v.in)]));
-  const liveShape = deckShape({ shape: guest ? "rect" : shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), attached, corners: guest ? {} : cornerIn });
+  const liveShape = deckShape({ shape: guest ? "rect" : shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), ...wing2, attached, corners: guest ? {} : cornerIn });
   const cornerOpts = liveShape.cornerOptions;
-  const stairEdgeLen = liveShape.edges.find((e) => e.key === stairValue)?.len ?? Infinity;
   const outlineArea = Math.abs(liveShape.outline.reduce((a, p, k) => { const q = liveShape.outline[(k + 1) % liveShape.outline.length]; return a + p.x * q.y - q.x * p.y; }, 0)) / 2 / 144;
   const resetCorners = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -143,8 +153,16 @@ export default function InputScreen() {
     });
   const activeStair = stairEdges.find((e) => e.key === stairSide);
   const stairValue = activeStair ? stairSide : "none";
+  const stairEdgeLen = liveShape.edges.find((e) => e.key === stairValue)?.len ?? Infinity;
 
   const wingError = (): string | null => {
+    if (twoWings) {
+      if (ww < 48 || wd < 48 || w2w < 48 || w2d < 48) return "Each wing must be at least 4 ft wide and deep.";
+      if (shape === "u" && ww + w2w > w - 24) return "The two front wings must leave at least 2 ft open between them.";
+      if (shape === "wrap" && (wd >= d || w2d >= d)) return "Side wings must be shallower than the main depth.";
+      if (ww > 1200 || wd > 1200 || w2w > 1200 || w2d > 1200) return "Max size is 100 ft per side.";
+      return null;
+    }
     if (!isL) return null;
     if (ww < 48 || wd < 48) return "Wing width and depth must be at least 4 ft.";
     if (frontWing && ww >= w) return "Front wing must be narrower than the main width.";
@@ -174,7 +192,7 @@ export default function InputScreen() {
       params: {
         w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
         ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
-        sh: isL ? "l" : "rect", wp: wingPos, ww: String(ww), wd: String(wd), ch: guest ? "" : encodeCorners(cornerIn),
+        sh: hasWing ? shape : "rect", wp: wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
         ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
         ...(editing ? { bid: editing.id, cn: editing.customer } : {}),
       },
@@ -278,10 +296,10 @@ export default function InputScreen() {
               )}
             </View>
           ) : (
-            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={resetCorners(setShape)} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }]} />
+            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={resetCorners(setShape)} columns={2} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }, { label: "U-shape", value: "u" }, { label: "Wrap-around", value: "wrap" }]} />
           )}
-          <DimInput testID="input-width" label={isL ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
-          <DimInput testID="input-depth" label={isL ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
+          <DimInput testID="input-width" label={hasWing ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
+          <DimInput testID="input-depth" label={hasWing ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
           {isL && (
             <>
               <Segmented
@@ -299,6 +317,15 @@ export default function InputScreen() {
               />
               <DimInput testID="input-wing-width" label={frontWing ? "Wing width · left to right" : "Wing width · out from main"} feet={wingW.ft} inches={wingW.in} onFeet={(v) => setWingW({ ...wingW, ft: v })} onInches={(v) => setWingW({ ...wingW, in: v })} error={!!error && !!wingError()} />
               <DimInput testID="input-wing-depth" label={frontWing ? "Wing depth · beyond main front" : "Wing depth · from house"} feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
+            </>
+          )}
+          {twoWings && (
+            <>
+              <Text style={s.patternHint}>{shape === "u" ? "Two front wings, one at each end of the main front edge." : "Two side wings along the house, one off each end of the main deck."}</Text>
+              <DimInput testID="input-wing-width" label={shape === "u" ? "Left wing width · left to right" : "Left wing width · out from main"} feet={wingW.ft} inches={wingW.in} onFeet={(v) => setWingW({ ...wingW, ft: v })} onInches={(v) => setWingW({ ...wingW, in: v })} error={!!error && !!wingError()} />
+              <DimInput testID="input-wing-depth" label={shape === "u" ? "Left wing depth · beyond main front" : "Left wing depth · from house"} feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
+              <DimInput testID="input-wing2-width" label={shape === "u" ? "Right wing width · left to right" : "Right wing width · out from main"} feet={wing2W.ft} inches={wing2W.in} onFeet={(v) => setWing2W({ ...wing2W, ft: v })} onInches={(v) => setWing2W({ ...wing2W, in: v })} error={!!error && !!wingError()} />
+              <DimInput testID="input-wing2-depth" label={shape === "u" ? "Right wing depth · beyond main front" : "Right wing depth · from house"} feet={wing2D.ft} inches={wing2D.in} onFeet={(v) => setWing2D({ ...wing2D, ft: v })} onInches={(v) => setWing2D({ ...wing2D, in: v })} error={!!error && !!wingError()} />
             </>
           )}
           {!guest && cornerOpts.length > 0 && (

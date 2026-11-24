@@ -29,7 +29,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string)
     .map((f) => `<tr><td><b>${f.n}</b></td><td>${f.kind === "deck" ? "Deck" : "Landing"}</td><td>${footingCoord(f.x)}</td><td>${footingCoord(f.y)}</td></tr>`)
     .join("");
   const specs = [
-    ["Shape", i.shape === "l" ? `L-shape (wing ${i.wingPos.replace("-", " ")})` : "Rectangle"],
+    ["Shape", i.shape === "l" ? `L-shape (wing ${i.wingPos.replace("-", " ")})` : i.shape === "u" ? `U-shape (left wing ${ftIn(i.wingWidthIn)} x ${ftIn(i.wingDepthIn)}, right wing ${ftIn(i.wing2WidthIn ?? 0)} x ${ftIn(i.wing2DepthIn ?? 0)})` : i.shape === "wrap" ? `Wrap-around (left wing ${ftIn(i.wingWidthIn)} x ${ftIn(i.wingDepthIn)}, right wing ${ftIn(i.wing2WidthIn ?? 0)} x ${ftIn(i.wing2DepthIn ?? 0)})` : "Rectangle"],
     ["Overall size", `${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)}`],
     ["Area", `${plan.areaSqFt.toFixed(1)} sq ft`],
     ["Height", ftIn(i.heightIn)],

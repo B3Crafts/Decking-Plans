@@ -8,7 +8,7 @@ import { saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
 import { HeaderMenu } from "@/src/components/HeaderMenu";
 import { SaveBuildSheet } from "@/src/components/SaveBuildSheet";
-import { calculateDeck, DeckInput, encodeLandings, ftIn, parseCorners, parseLandings, StairSide, WingPos } from "@/src/deck";
+import { calculateDeck, DeckInput, encodeLandings, ftIn, parseCorners, SHAPE_LABEL, parseLandings, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
 import { exportBlueprintPdf } from "@/src/pdf";
 import { useSession } from "@/src/session";
@@ -18,7 +18,7 @@ export default function ResultsScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; pat?: string; ch?: string; sh?: string; wp?: string; ww?: string; wd?: string; lt?: string; lm?: string; lb?: string; bid?: string; cn?: string }>();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; pat?: string; ch?: string; w2w?: string; w2d?: string; sh?: string; wp?: string; ww?: string; wd?: string; lt?: string; lm?: string; lb?: string; bid?: string; cn?: string }>();
   const { status, full, authFetch } = useSession();
   const guest = !full; // only full-access accounts get every feature
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
@@ -45,7 +45,9 @@ export default function ResultsScreen() {
       railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
       footing: p.ft === "diamond" ? "diamond" : "concrete",
       stairSide: (p.ss || "none") as StairSide,
-      shape: p.sh === "l" && !guest ? "l" : "rect",
+      shape: !guest && (p.sh === "l" || p.sh === "u" || p.sh === "wrap") ? p.sh : "rect",
+      wing2WidthIn: Number(p.w2w) || 0,
+      wing2DepthIn: Number(p.w2d) || 0,
       wingPos: (["front-left", "front-right", "side-left", "side-right"].includes(p.wp ?? "") ? p.wp : "front-left") as WingPos,
       wingWidthIn: Number(p.ww) || 0,
       wingDepthIn: Number(p.wd) || 0,
@@ -61,7 +63,7 @@ export default function ResultsScreen() {
     const valid =
       input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
     return valid ? calculateDeck(input) : null;
-  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
+  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
@@ -87,12 +89,12 @@ export default function ResultsScreen() {
     if (!plan) return;
     const i = plan.input;
     const summary = [
-      `${i.shape === "l" ? "L-shape " : ""}${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)} @ ${ftIn(i.heightIn)} high`,
+      `${i.shape !== "rect" ? `${SHAPE_LABEL[i.shape]} ` : ""}${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)} @ ${ftIn(i.heightIn)} high`,
       `${i.boardType === "composite" ? "composite" : "5/4 wood"}${i.pattern && i.pattern !== "straight" ? ` ${i.pattern}` : ""}`,
       i.railing === "none" ? "no railing" : `${i.railing} railing`,
       plan.stairs ? `${plan.stairs.label.toLowerCase()} stairs${plan.stairs.landings.length ? ` + ${plan.stairs.landings.length} landing${plan.stairs.landings.length > 1 ? "s" : ""}` : ""}` : "no stairs",
     ].join(" · ");
-    const params = { w: p.w, d: p.d, h: p.h, sp: p.sp, js: p.js, bt: p.bt, rl: p.rl, ft: p.ft, ss: p.ss, spos: p.spos, sw: p.sw, at: p.at, pat: i.pattern ?? "straight", ch: p.ch ?? "", sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0", ...encodeLandings(i.landings) };
+    const params = { w: p.w, d: p.d, h: p.h, sp: p.sp, js: p.js, bt: p.bt, rl: p.rl, ft: p.ft, ss: p.ss, spos: p.spos, sw: p.sw, at: p.at, pat: i.pattern ?? "straight", ch: p.ch ?? "", w2w: p.w2w ?? "", w2d: p.w2d ?? "", sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0", ...encodeLandings(i.landings) };
     if (savingRef.current) return;
     savingRef.current = true;
     try {

@@ -1,7 +1,8 @@
 // Deck framing + material calculator (imperial, rectangular & L-shaped decks).
 // Simplified prescriptive rules; always verify with local building codes.
 
-export type Shape = "rect" | "l";
+export type Shape = "rect" | "l" | "u" | "wrap"; // u = two front wings, wrap = two side wings
+export const SHAPE_LABEL: Record<Shape, string> = { rect: "Rectangle", l: "L-shape", u: "U-shape", wrap: "Wrap-around" };
 export type WingPos = "front-left" | "front-right" | "side-left" | "side-right";
 export type JoistSize = "2x8" | "2x10" | "2x12";
 export type Railing = "none" | "wood" | "aluminum";
@@ -15,7 +16,9 @@ export type ShapeInput = {
   widthIn: number; // main section, along the house (inches)
   depthIn: number; // main section, projection away from house (inches)
   wingWidthIn: number; // wing, left-right extent
-  wingDepthIn: number; // wing, front-back extent
+  wingDepthIn: number; // wing, front-back extent (U / wrap: left wing)
+  wing2WidthIn?: number; // U / wrap: right wing
+  wing2DepthIn?: number;
   attached: boolean; // ledger-attached to house vs freestanding
   corners?: Record<number, number>; // outer corner index (see cornerOptions) -> 45° cut length along each side (in)
 };
@@ -137,7 +140,7 @@ export function encodeLandings(l: StairLandings) {
   };
 }
 
-export type Section = Rect & { name: "main" | "wing"; support: "ledger" | "hung" | "free" };
+export type Section = Rect & { name: "main" | "wing" | "wing2"; support: "ledger" | "hung" | "free" };
 export type Edge = { key: string; label: string; a: Pt; b: Pt; out: Pt; house: boolean; len: number; vertical: boolean };
 
 const DIRS = { front: { x: 0, y: 1 }, back: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -149,10 +152,24 @@ export function deckShape(i: ShapeInput) {
   const ww = i.wingWidthIn;
   const wd = i.wingDepthIn;
   const isL = i.shape === "l";
-  const main: Section = { name: "main", x: isL && i.wingPos === "side-left" ? ww : 0, y: 0, w: W, d: D, support: attached ? "ledger" : "free" };
+  const w2 = i.wing2WidthIn ?? 0;
+  const d2 = i.wing2DepthIn ?? 0;
+  const main: Section = { name: "main", x: (isL && i.wingPos === "side-left") || i.shape === "wrap" ? ww : 0, y: 0, w: W, d: D, support: attached ? "ledger" : "free" };
   let wing: Section | null = null;
+  let wing2: Section | null = null;
   let poly: Pt[] = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: D }, { x: 0, y: D }];
-  if (isL) {
+  if (i.shape === "u") {
+    // Front wings at both ends of the main front edge, hung off the main front beam.
+    wing = { name: "wing", x: 0, y: D, w: ww, d: wd, support: "hung" };
+    wing2 = { name: "wing2", x: W - w2, y: D, w: w2, d: d2, support: "hung" };
+    poly = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: D + d2 }, { x: W - w2, y: D + d2 }, { x: W - w2, y: D }, { x: ww, y: D }, { x: ww, y: D + wd }, { x: 0, y: D + wd }];
+  } else if (i.shape === "wrap") {
+    // Side wings off both ends of the main deck, along the house.
+    wing = { name: "wing", x: 0, y: 0, w: ww, d: wd, support: main.support };
+    wing2 = { name: "wing2", x: ww + W, y: 0, w: w2, d: d2, support: main.support };
+    const R = ww + W + w2;
+    poly = [{ x: 0, y: 0 }, { x: R, y: 0 }, { x: R, y: d2 }, { x: ww + W, y: d2 }, { x: ww + W, y: D }, { x: ww, y: D }, { x: ww, y: wd }, { x: 0, y: wd }];
+  } else if (isL) {
     if (i.wingPos === "front-left") {
       wing = { name: "wing", x: 0, y: D, w: ww, d: wd, support: "hung" };
       poly = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: D }, { x: ww, y: D }, { x: ww, y: D + wd }, { x: 0, y: D + wd }];
@@ -167,7 +184,11 @@ export function deckShape(i: ShapeInput) {
       poly = [{ x: 0, y: 0 }, { x: W + ww, y: 0 }, { x: W + ww, y: wd }, { x: W, y: wd }, { x: W, y: D }, { x: 0, y: D }];
     }
   }
-  const sections = wing ? [main, wing] : [main];
+  const sections = [main, ...(wing ? [wing] : []), ...(wing2 ? [wing2] : [])];
+  const two = !!wing2;
+  // Which wing (if any) a point belongs to, outside the main section.
+  const wingOf = (p: Pt) => (inside(main, p) ? null : wing && inside(wing, p) ? wing : wing2 && inside(wing2, p) ? wing2 : null);
+  const wingWord = (sec: Section | null) => (!sec ? "" : !two ? "Wing" : sec.name === "wing" ? "Left wing" : "Right wing");
   poly = poly.filter((p, k) => {
     const n = poly[(k + 1) % poly.length];
     return Math.abs(p.x - n.x) > 0.01 || Math.abs(p.y - n.y) > 0.01;
@@ -187,8 +208,8 @@ export function deckShape(i: ShapeInput) {
     const onHouse = attached && ((p.y === 0 && v.y === 0) || (v.y === 0 && q.y === 0));
     if (!convex || onHouse) return [];
     const names = [edgeDir(p, v), edgeDir(v, q)].sort((m, o) => (m === "front" || m === "back" ? -1 : 0) - (o === "front" || o === "back" ? -1 : 0));
-    const onWing = !!wing && inside(wing, v) && !inside(main, v);
-    const label = `${onWing ? "Wing " : ""}${names[0]}-${names[1]}`;
+    const ws = wingOf(v);
+    const label = `${ws ? `${wingWord(ws)} ` : ""}${names[0]}-${names[1]}`;
     return [{ idx: k, label: label.charAt(0).toUpperCase() + label.slice(1), maxIn: Math.max(0, Math.floor(Math.min(Math.hypot(v.x - p.x, v.y - p.y), Math.hypot(q.x - v.x, q.y - v.y)) / 2 - 6)) }]; // two cuts on one side always leave 12" of straight edge
   });
   const cuts: Cut[] = [];
@@ -216,14 +237,14 @@ export function deckShape(i: ShapeInput) {
     const out = diag ? { x: (b.y - a.y) / len, y: -(b.x - a.x) / len } : { x: Math.sign(b.y - a.y), y: -Math.sign(b.x - a.x) };
     const dir = diag ? "angle" : edgeDir(a, b);
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const onWing = !!wing && inside(wing, mid) && !inside(main, mid);
-    return { k, a, b, out, dir, onWing, len, vertical: a.x === b.x, house: attached && dir === "back" && a.y === 0 };
+    const ws = wingOf(mid);
+    return { k, a, b, out, dir, ws, len, vertical: a.x === b.x, house: attached && dir === "back" && a.y === 0 };
   });
   const edges: Edge[] = raw.map((e) => {
     const dup = e.dir !== "angle" && raw.filter((o) => o.dir === e.dir).length > 1;
     return {
-      key: e.dir === "angle" ? `angle-${e.k}` : dup && e.onWing ? `wing-${e.dir}` : e.dir,
-      label: e.dir === "angle" ? "ANGLED CORNER" : dup ? `${e.onWing ? "WING" : "MAIN"} ${e.dir.toUpperCase()}` : e.dir.toUpperCase(),
+      key: e.dir === "angle" ? `angle-${e.k}` : dup && e.ws ? `${e.ws.name}-${e.dir}` : e.dir,
+      label: e.dir === "angle" ? "ANGLED CORNER" : dup ? `${e.ws ? wingWord(e.ws).toUpperCase() : "MAIN"} ${e.dir.toUpperCase()}` : e.dir.toUpperCase(),
       a: e.a,
       b: e.b,
       out: e.out,
