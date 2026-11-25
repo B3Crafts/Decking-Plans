@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the login lockout. Backend: 12/12 tests pass in tests/test_login_lockout.py. 5 wrong tries give 401,401,401,401,429, and the correct password is also refused with 429 while locked. Unknown usernames get the same sequence. A good login after 3 failures clears the counter (4 more wrong tries all give 401). The counter ignores case and spaces. When the lock time passes (record back-dated), login works again. /auth/forgot always returns the same 200 reply, and forgot_counts counts per lower-cased username (7 requests -> count 7, anything over 5 is ignored). register/login/me and one admin login (bbengtson) still work. One problem: the lock can be bypassed with many requests at once. Frontend at 375x667: a wrong password shows 'INCORRECT USERNAME OR PASSWORD.', the 5th shows 'TOO MANY FAILED ATTEMPTS. WAIT 15 MINUTES OR RESET YOUR PASSWORD.', and the correct password while locked shows the same lock message. The eye toggle switches the password between hidden and shown. Remember-username OFF stores nothing; ON stores remembered_username and fills it in on /login. No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/login", "issue": "Many requests at once get around the lock. The lock is checked before the password is checked, and the counter only goes up after the slow bcrypt check, so a parallel burst gets many guesses past the check. Probe (backend/tests/probe_lockout_race.py, 40 parallel requests): stored failure counts were 7-35 (target is 5), and up to 8 wrong guesses got 401. With the correct password as the 7th or 11th request in the burst, it got 200 even after more than 5 failures, and that success wiped the counter in the middle of the burst. So an attacker sending requests in parallel gets about 10-30 guesses per window instead of 5. Fix: add 1 to the counter atomically BEFORE checking the password, and refuse if the new count is over 5 (or keep an in-flight counter). Only reset the counter on success if it was not already over the limit."},
+      {"endpoint": "POST /api/auth/login", "issue": "Anyone who knows a username (for example the admin bbengtson) can lock that account for 15 minutes with 5 wrong tries. This is a known trade-off of per-username locks. Consider also limiting by IP, or letting the password-reset flow unlock the account."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "login", "issues": ["The error text (#D70015) on the dark error box (#1C1C1E) has a contrast of about 3.2:1. Bold 13px text needs 4.5:1. Use a lighter red such as #FF6B6B on the dark box.", "On web the remember-username checkbox (testID login-remember-toggle) has no aria-checked attribute, even though accessibilityState={{checked}} is set. This is a minor accessibility issue."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_login_lockout.py", "/app/backend/tests/probe_lockout_race.py", "/app/test_reports/pytest/pytest_login_lockout.xml"],
+  "action_items": [
+    "Fix the parallel-request race in /api/auth/login: add 1 to login_failures atomically before checking the password, and refuse with 429 when the count is over LOGIN_MAX_FAILURES, so parallel requests can't get more than 5 guesses.",
+    "Optional: also limit by IP, or let a successful password reset clear login_failures, to reduce the risk of attackers locking out the admin.",
+    "Optional: raise the contrast of the error text in the login error box."
+  ],
+  "critical_code_review_comments": [
+    "server.py:291 looks up users by form.username.strip() without lower-casing it, but the lock key and register both lower-case the username. So 'TestUser' cannot log in to the account 'testuser', even though both share one lock counter. If case-insensitive login is wanted, lower-case the lookup too.",
+    "server.py:287-303: the lock check (find_one) and the increment are separate steps, which causes the race above.",
+    "forgot_counts goes up even for ignored requests (>5). That is fine: the TTL is set once on insert, so the window is fixed at 1 hour from the first request."
+  ],
+  "updated_files": ["/app/backend/tests/test_login_lockout.py (new)", "/app/backend/tests/probe_lockout_race.py (new)"],
+  "success_rate": {"backend": "100% (12/12) of functional tests; race probe shows bypass", "frontend": "100%"},
+  "seed_data_creation": "Throwaway test_lk_* guest users were created and deleted by username. Their login_failures and forgot_counts docs were removed. No wrong passwords were sent for bbengtson, and its login_failures doc is null.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_login_lockout.py. Race probe: python tests/probe_lockout_race.py <index of correct pw in burst, e.g. 6 or 10>. After a fix, the correct password should get 429 and the stored count should stay around 5. pytest.ini forces -n 2 (use -n 0 for serial runs).",
+  "rca_of_issue": "Race: the login handler checks lock_until, then runs bcrypt verify (~100ms+), and only then does $inc. Parallel requests all pass the lock check before any of them adds to the counter. A successful login inside the burst runs delete_one and resets the counter."
+}

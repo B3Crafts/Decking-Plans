@@ -142,7 +142,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } catch {
         throw new Error("CAN'T REACH THE SERVER. CHECK YOUR CONNECTION.");
       }
-      if (!res.ok) throw new Error(res.status === 401 ? "INCORRECT USERNAME OR PASSWORD." : "LOGIN FAILED. TRY AGAIN.");
+      if (!res.ok) throw new Error(res.status === 401 ? "INCORRECT USERNAME OR PASSWORD." : res.status === 429 ? "TOO MANY FAILED ATTEMPTS. WAIT 15 MINUTES OR RESET YOUR PASSWORD." : "LOGIN FAILED. TRY AGAIN.");
       await startSession(await res.json());
     },
     [startSession],

@@ -12,7 +12,7 @@ from pwdlib import PasswordHash
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 import os
 import logging
@@ -45,6 +45,8 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("team", ASCENDING)], name="team"),
         IndexModel([("team_invite", ASCENDING)], name="team_invite"),
     ],
+    "login_failures": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
+    "forgot_counts": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
     "builds": [
         IndexModel([("id", ASCENDING)], name="id", unique=True),
         IndexModel([("owner", ASCENDING), ("saved_at", DESCENDING)], name="owner_saved"),
@@ -184,18 +186,23 @@ def token_key(u: dict) -> str:
 
 
 async def seed_admin() -> None:
-    # Idempotent: only inserts when the admin does not exist yet.
-    if await db.users.find_one({"username": ADMIN_USERNAME}) is None:
-        await db.users.insert_one({
-            "username": ADMIN_USERNAME,
-            "password_hash": password_hash.hash(ADMIN_PASSWORD),
-            "role": "admin",
-            "tier": "full",
-            "access_request": "none",
-            "disabled": False,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "uid": uuid.uuid4().hex,
-        })
+    # Idempotent: inserts the admin once; if ADMIN_PASSWORD changes, the stored hash follows it
+    # (and older admin sessions are signed out).
+    existing = await db.users.find_one({"username": ADMIN_USERNAME})
+    if existing is not None:
+        if not password_hash.verify(ADMIN_PASSWORD, existing["password_hash"]):
+            await db.users.update_one({"_id": existing["_id"]}, {"$set": {"password_hash": password_hash.hash(ADMIN_PASSWORD), "token_key": uuid.uuid4().hex}})
+        return
+    await db.users.insert_one({
+        "username": ADMIN_USERNAME,
+        "password_hash": password_hash.hash(ADMIN_PASSWORD),
+        "role": "admin",
+        "tier": "full",
+        "access_request": "none",
+        "disabled": False,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "uid": uuid.uuid4().hex,
+    })
 
 
 async def current_user(token: str = Depends(oauth2_scheme)) -> PublicUser:
@@ -267,13 +274,36 @@ async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
     status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK = timedelta(minutes=15)
+
+
 @api_router.post("/auth/login", response_model=Token)
 async def login(form: OAuth2PasswordRequestForm = Depends()):
+    # Brute-force guard: 5 wrong passwords for a username within 15 minutes locks it for 15 minutes.
+    # Tracked by the typed username (existing or not), so the lock doesn't reveal which accounts exist.
+    key = form.username.strip().lower()[:100]
+    now = datetime.now(timezone.utc)
+    await db.login_failures.delete_one({"_id": key, "expires_at": {"$lte": now}})  # TTL cleanup is lazy
+    # Claim the attempt atomically before the slow hash check so parallel guesses can't exceed the limit.
+    rec = await db.login_failures.find_one_and_update(
+        {"_id": key},
+        {"$inc": {"count": 1}, "$setOnInsert": {"expires_at": now + LOGIN_LOCK}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    locked = rec.get("lock_until") and rec["lock_until"].replace(tzinfo=timezone.utc) > now
+    if locked or rec["count"] > LOGIN_MAX_FAILURES:
+        raise HTTPException(status_code=429, detail="Too many failed attempts. Try again in 15 minutes or reset your password.")
     user = await db.users.find_one({"username": form.username.strip()})
     stored = user["password_hash"] if user else DUMMY_HASH
     valid = password_hash.verify(form.password, stored)
     if not user or not valid or user.get("disabled", False):
+        if rec["count"] >= LOGIN_MAX_FAILURES:
+            await db.login_failures.update_one({"_id": key}, {"$set": {"lock_until": now + LOGIN_LOCK, "expires_at": now + LOGIN_LOCK}})
+            raise HTTPException(status_code=429, detail="Too many failed attempts. Try again in 15 minutes or reset your password.")
         raise HTTPException(status_code=401, detail="Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
+    await db.login_failures.delete_one({"_id": key})
     pub = to_public(user)
     return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
 
@@ -462,6 +492,7 @@ class ResetIn(BaseModel):
 RESET_TTL = timedelta(minutes=15)
 RESET_RESEND_AFTER = timedelta(seconds=60)
 RESET_MAX_ATTEMPTS = 5
+FORGOT_MAX_PER_HOUR = 5
 
 
 @api_router.post("/auth/forgot")
@@ -469,10 +500,20 @@ async def forgot_password(body: ForgotIn):
     # Same reply whether or not the account exists, so usernames can't be probed.
     reply = {"ok": True, "message": "If that account has an email on file, a reset code is on its way."}
     username = body.username.strip().lower()
+    now = datetime.now(timezone.utc)
+    # At most FORGOT_MAX_PER_HOUR requests per username per hour (on top of one code per minute).
+    await db.forgot_counts.delete_one({"_id": username[:100], "expires_at": {"$lte": now}})
+    rec = await db.forgot_counts.find_one_and_update(
+        {"_id": username[:100]},
+        {"$inc": {"count": 1}, "$setOnInsert": {"expires_at": now + timedelta(hours=1)}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    if rec["count"] > FORGOT_MAX_PER_HOUR:
+        return reply
     user = await db.users.find_one({"username": username, "deleted": {"$ne": True}, "disabled": {"$ne": True}}, {"_id": 0, "email": 1, "name": 1})
     if not user or not user.get("email"):
         return reply
-    now = datetime.now(timezone.utc)
     prev = await db.password_resets.find_one({"username": username}, {"_id": 0, "sent_at": 1})
     if prev and datetime.fromisoformat(prev["sent_at"]) > now - RESET_RESEND_AFTER:
         return reply  # rate limit: one code per minute
