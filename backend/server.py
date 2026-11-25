@@ -333,7 +333,7 @@ async def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
     account = await claim_login_attempt(name, LOGIN_MAX_ACCOUNT_FAILURES, now) if device else None
     if not device or not account:
         raise HTTPException(status_code=429, detail=LOCKED_MSG)
-    user = await db.users.find_one({"username": form.username.strip()})
+    user = await db.users.find_one({"username": name})  # usernames are stored lower-case
     stored = user["password_hash"] if user else DUMMY_HASH
     valid = password_hash.verify(form.password, stored)
     if not user or not valid or user.get("disabled", False):
