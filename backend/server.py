@@ -1,9 +1,10 @@
 import asyncio
 import re
 from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query, Depends, HTTPException
+from fastapi import FastAPI, APIRouter, Query, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 import html
+import ipaddress
 import json
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 import jwt
@@ -274,18 +275,42 @@ async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
     status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
-LOGIN_MAX_FAILURES = 5
+LOGIN_MAX_FAILURES = 5  # per device (username + network address)
+LOGIN_MAX_ACCOUNT_FAILURES = 50  # per username from all devices, stops guessing spread over many networks
 LOGIN_LOCK = timedelta(minutes=15)
+LOCKED_MSG = "Too many failed attempts. Try again in 15 minutes or reset your password."
+
+# Cloudflare edge ranges: the X-Forwarded-For entry just before Cloudflare's own address is the
+# address Cloudflare saw, which the client can't fake (anything further left is client-supplied).
+CLOUDFLARE_NETS = [ipaddress.ip_network(n) for n in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18",
+    "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17",
+    "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+    "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32",
+    "2a06:98c0::/29", "2c0f:f248::/32",
+)]
 
 
-@api_router.post("/auth/login", response_model=Token)
-async def login(form: OAuth2PasswordRequestForm = Depends()):
-    # Brute-force guard: 5 wrong passwords for a username within 15 minutes locks it for 15 minutes.
-    # Tracked by the typed username (existing or not), so the lock doesn't reveal which accounts exist.
-    key = form.username.strip().lower()[:100]
-    now = datetime.now(timezone.utc)
+def _is_cloudflare(ip: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(addr in net for net in CLOUDFLARE_NETS)
+
+
+def client_ip(request: Request) -> str:
+    hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    for i in range(len(hops) - 1, 0, -1):
+        if _is_cloudflare(hops[i]) and not _is_cloudflare(hops[i - 1]):
+            return hops[i - 1]
+    return hops[-1] if hops else (request.client.host if request.client else "unknown")
+
+
+async def claim_login_attempt(key: str, limit: int, now: datetime) -> dict | None:
+    """Count one attempt atomically (before the slow hash check, so parallel guesses can't slip
+    past the limit). Returns the counter, or None when this key is locked / over the limit."""
     await db.login_failures.delete_one({"_id": key, "expires_at": {"$lte": now}})  # TTL cleanup is lazy
-    # Claim the attempt atomically before the slow hash check so parallel guesses can't exceed the limit.
     rec = await db.login_failures.find_one_and_update(
         {"_id": key},
         {"$inc": {"count": 1}, "$setOnInsert": {"expires_at": now + LOGIN_LOCK}},
@@ -293,17 +318,34 @@ async def login(form: OAuth2PasswordRequestForm = Depends()):
         return_document=ReturnDocument.AFTER,
     )
     locked = rec.get("lock_until") and rec["lock_until"].replace(tzinfo=timezone.utc) > now
-    if locked or rec["count"] > LOGIN_MAX_FAILURES:
-        raise HTTPException(status_code=429, detail="Too many failed attempts. Try again in 15 minutes or reset your password.")
+    return None if locked or rec["count"] > limit else rec
+
+
+@api_router.post("/auth/login", response_model=Token)
+async def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
+    # Brute-force guard: 5 wrong passwords from one device locks only that device out of that username
+    # for 15 minutes, so a stranger can't lock the real owner out. 50 wrong passwords from anywhere
+    # locks the username itself. Tracked for any typed username, so locks don't reveal which accounts exist.
+    name = form.username.strip().lower()[:100]
+    device_key = f"{name}|{client_ip(request)}"
+    now = datetime.now(timezone.utc)
+    device = await claim_login_attempt(device_key, LOGIN_MAX_FAILURES, now)
+    account = await claim_login_attempt(name, LOGIN_MAX_ACCOUNT_FAILURES, now) if device else None
+    if not device or not account:
+        raise HTTPException(status_code=429, detail=LOCKED_MSG)
     user = await db.users.find_one({"username": form.username.strip()})
     stored = user["password_hash"] if user else DUMMY_HASH
     valid = password_hash.verify(form.password, stored)
     if not user or not valid or user.get("disabled", False):
-        if rec["count"] >= LOGIN_MAX_FAILURES:
-            await db.login_failures.update_one({"_id": key}, {"$set": {"lock_until": now + LOGIN_LOCK, "expires_at": now + LOGIN_LOCK}})
-            raise HTTPException(status_code=429, detail="Too many failed attempts. Try again in 15 minutes or reset your password.")
+        for key, rec, limit in ((device_key, device, LOGIN_MAX_FAILURES), (name, account, LOGIN_MAX_ACCOUNT_FAILURES)):
+            if rec["count"] >= limit:
+                await db.login_failures.update_one({"_id": key}, {"$set": {"lock_until": now + LOGIN_LOCK, "expires_at": now + LOGIN_LOCK}})
+        if device["count"] >= LOGIN_MAX_FAILURES or account["count"] >= LOGIN_MAX_ACCOUNT_FAILURES:
+            raise HTTPException(status_code=429, detail=LOCKED_MSG)
         raise HTTPException(status_code=401, detail="Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
-    await db.login_failures.delete_one({"_id": key})
+    # Success clears this device's counter; the account-wide one only drops by this attempt.
+    await db.login_failures.delete_one({"_id": device_key})
+    await db.login_failures.update_one({"_id": name}, {"$inc": {"count": -1}})
     pub = to_public(user)
     return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
 

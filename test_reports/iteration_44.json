@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the per-device login lockout (username + client IP) through the external URL and localhost. All 11 backend tests pass, and the frontend lockout messages work. Covered: 4 wrong logins get 401, the 5th and later get 429, and the correct password also gets 429 while locked. Spoofed X-Forwarded-For values (1.2.3.4, multi-entry, Cloudflare-IP spoofs) do not reset the lock: still 429, and only one device key is stored. A different device (localhost) still gets 401 for a wrong password and 200 for the right one while the external client is locked. Account-wide limit: a seeded count of 50 locks the username for both devices, deleting the doc unlocks it, and a stored count of 49 plus one wrong attempt from a new device gives 429 everywhere. Also covered: a successful login clears the device counter, unknown usernames behave the same, concurrent bursts stay within the per-device limit, register/login/me works, and the admin login (password from env, never printed) works. On the frontend /login screen, wrong passwords show 'INCORRECT USERNAME OR PASSWORD.' 4 times, then 'TOO MANY FAILED ATTEMPTS...' on attempts 5 and 6 and for the correct password. No regressions found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/login", "issue": "Device key is the full client IP, so a single IPv6 client (a /64 has 2^64 addresses) or anyone with many IPs gets 5 tries per address. Only the account-wide limit of 50 stops them, and by design that limit also lets a distributed attacker lock the real owner out for 15 minutes. Consider grouping IPv6 addresses by /64 for the device key."},
+      {"endpoint": "POST /api/auth/login", "issue": "client_ip() trusts XFF as long as the hop to the right of the chosen entry is a Cloudflare IP. A request sent from inside Cloudflare (e.g. a Worker, whose outbound IP is in a CF range) or one that reaches the origin load balancer directly could therefore pick a spoofed entry. Hitting the LB 34.149.9.106 directly was not possible from here: HTTPS failed and HTTP returned 301. Low risk, and the account limit of 50 still applies."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/login error box", "issues": ["Error text #D70015 on #1C1C1E has a contrast ratio of about 3.2:1, below WCAG AA (4.5:1) for 13px text. Use a lighter red such as #FF6B6B on the dark box. testID login-error"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_login_device_lock.py", "/app/backend/tests/probe_device_burst.py", "/app/test_reports/pytest/pytest_iter44.xml"],
+  "action_items": [
+    "Optional: group IPv6 client addresses by /64 in the device key",
+    "Optional: raise the contrast of the login error text"
+  ],
+  "critical_code_review_comments": [
+    "claim_login_attempt counts the attempt before the hash check and a locked device never touches the account counter, which looks correct. Concurrent bursts stay at 4 or fewer 401s per device key.",
+    "A successful login deletes the device doc and subtracts 1 from the account counter. Verified: 3 bad + ok + 4 bad leaves an account count of 7 and a device count of 4.",
+    "The XFF chain at the backend is '<client>, <cloudflare edge>, 34.149.9.106 (GCP LB)'. client_ip correctly returns <client>. This was confirmed with a temporary debug log line, since removed and server.py restored byte-for-byte from backup."
+  ],
+  "updated_files": ["/app/backend/tests/test_login_device_lock.py (new)", "/app/backend/tests/probe_device_burst.py (new)"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100%"},
+  "seed_data_creation": "Only throwaway test_dl_* guest users and their login_failures docs, all deleted afterwards (0 left over). No wrong passwords were sent for bbengtson.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "IMPORTANT: this test container sends traffic out through several NAT IPs (34.170.12.145, 35.193.209.116, 35.225.230.28), and new TCP connections can switch between them. Use a keep-alive requests.Session for sequential external-URL lockout tests (test_login_device_lock.py does this). Bursts of parallel requests spread over up to 3 real 'devices', so check limits per device key ('user|ip' in login_failures), not as a global count of 401s. Run serially with `pytest -n 0` (pytest.ini forces xdist). The admin password is in the shell env as ADMIN_PASSWORD.",
+  "rca_of_issue": "At first a 30-request burst returned 7-11 401s. Temporary XFF logging showed the requests arriving from 3 different public egress IPs of this test container (real Cloudflare-seen client IPs), so 4 or fewer 401s were evaluated per device key. This is a property of the test environment, not a server bug."
+}
