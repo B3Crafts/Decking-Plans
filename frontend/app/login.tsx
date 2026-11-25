@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
+import { useEffect, useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,6 +10,9 @@ import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
+import { storage } from "@/src/utils/storage";
+
+const REMEMBER_KEY = "remembered_username";
 
 // Login screen: sign in with username + password, or create an account.
 export default function LoginScreen() {
@@ -20,7 +24,16 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(true);
   const { login, status } = useSession();
+
+  // Prefill the last username if the user chose "Remember me".
+  useEffect(() => {
+    (async () => {
+      const saved = await storage.getItem(REMEMBER_KEY, "");
+      if (saved) setUsername((u) => u || saved);
+    })();
+  }, []);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const toPlanner = () => {
@@ -35,6 +48,8 @@ export default function LoginScreen() {
     setError(null);
     try {
       await login(username, password);
+      if (remember) await storage.setItem(REMEMBER_KEY, username.trim());
+      else await storage.removeItem(REMEMBER_KEY);
       toPlanner();
     } catch (e) {
       setError(e instanceof Error ? e.message : "LOGIN FAILED. TRY AGAIN.");
@@ -83,6 +98,18 @@ export default function LoginScreen() {
           returnKeyType="done"
           onSubmitEditing={submit}
         />
+        <Pressable
+          testID="login-remember-toggle"
+          onPress={() => setRemember((v) => !v)}
+          style={({ pressed }) => [s.remember, pressed && s.backPressed]}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: remember }}
+          hitSlop={8}
+        >
+          <MaterialDesignIcons name={remember ? "checkbox-marked" : "checkbox-blank-outline"} size={24} color={remember ? colors.brand : colors.onSurface} />
+          <Text style={s.rememberText}>REMEMBER MY USERNAME</Text>
+        </Pressable>
+        <Text style={s.hint}>You stay signed in on this device for 7 days, or until you log out.</Text>
         {error && (
           <View style={s.errorBox} testID="login-error">
             <Text style={s.errorText}>{error}</Text>
@@ -112,6 +139,9 @@ const useStyles = makeStyles((c) => ({
   scroll: { padding: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
   input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
+  remember: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, marginTop: 12, alignSelf: "flex-start", paddingRight: 8 },
+  rememberText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
+  hint: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 4 },
   actions: { gap: 12, marginTop: 32 },
   errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
