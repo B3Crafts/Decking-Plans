@@ -51,7 +51,7 @@ function SavedList() {
     return (builds ?? []).filter((b) => !q || b.customer.toLowerCase().includes(q));
   }, [builds, query]);
 
-  const edit = (b: SavedBuild) => router.dismissTo({ pathname: "/", params: { ...b.params, bid: b.id, cn: b.customer } });
+  const edit = (b: SavedBuild) => router.dismissTo({ pathname: "/planner", params: { ...b.params, bid: b.id, cn: b.customer } });
 
   const run = async (fn: () => Promise<unknown>, msg: string) => {
     try {

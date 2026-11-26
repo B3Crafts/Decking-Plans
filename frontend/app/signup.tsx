@@ -42,7 +42,7 @@ export default function SignupScreen() {
     try {
       await register({ name: name.trim(), email: email.trim(), business: business.trim(), username: username.trim(), password, access, promo: access === "guest" ? "" : promo.trim() });
       if (router.canDismiss()) router.dismissAll();
-      router.replace({ pathname: "/", params: { welcome: "1" } });
+      router.replace({ pathname: "/planner", params: { welcome: "1" } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "COULD NOT CREATE ACCOUNT. TRY AGAIN.");
     } finally {

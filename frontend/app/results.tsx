@@ -65,7 +65,7 @@ export default function ResultsScreen() {
     return valid ? calculateDeck(input) : null;
   }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/planner"));
 
   const flash = (msg: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);

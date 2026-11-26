@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the new Home page (/) and the planner move to /planner, using Playwright at 375x667, 320x568 and 768x1024. Accounts used: admin bbengtson, plus throwaway promo-Leader (full), Guest and pending Leader (later made lapsed) accounts, all deleted afterwards. ALL REQUESTED FLOWS PASS. Home shows DECK-IT, @username and a 2x2 grid: Create new deck (/planner), Saved builds (/saved), Teams (/team) and an empty 4th cell. The red LOG OUT pill (rgb 215,0,21; 176x56) is centred at x=187.5 and logs out to /login. Login lands on /, and reloading while signed in stays on Home. Guest: Saved and Teams show a lock with 'Get full access' (the -locked testIDs) and open /upgrade; deep links to /saved and /team redirect to /. Lapsed Leader: tiles locked and open /subscribe. Pending Leader: /, /planner, /saved and /team all redirect to /subscribe. Legacy signed-out guest (guest_mode): tiles open /signup and a green LOG IN button replaces LOG OUT. planner-back-button returns to Home, and a deep link to /planner falls back to /. The Planner menu still has Saved builds, Team, Notifications (admin) and Log out. Regressions pass: Saved EDIT from Home and from the Planner menu opens a prefilled /planner (width 22, editing banner), and Back from there goes to Home. New build resets to the defaults. Results Back goes to the planner (or to /saved when opened from saved). Signup lands on /planner?welcome=1 with the welcome card, and Back goes to Home. Admin START PLANNING on /subscribe goes to Home. No page errors. Only minor design issues found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Home locked tiles while RevenueCat check is loading", "issue": "session.guest is true while paymentChecking is true (approved, not yet full). On native, a paid Leader who taps Saved or Teams before the RevenueCat check finishes would get the locked tile and be sent to /upgrade, because needsPayment is still false. Home (and planner) never read paymentChecking. Not reproducible on web. Reference: /app/frontend/src/session.tsx:252-258, /app/frontend/app/index.tsx:33-37", "affected_testIDs": ["home-saved-builds-button", "home-team-button"]}
+    ],
+    "design_issues": [
+      {"screen": "Home (guest/locked)", "issues": ["Locked tile text 'Get full access' (12px, muted #6C6C70) sits under opacity 0.75, which makes it about #919194 on white, about 3.1:1 contrast. That is below WCAG AA 4.5:1. Drop the tile opacity or use the full muted color. Reference: index.tsx:102,107"]},
+      {"screen": "Planner header", "issues": ["planner-back-button is at x=14 while every other screen's Back is at x=10, because the planner header uses paddingHorizontal 20 and saved uses 16. This is a 4px misalignment after the earlier work to make the Back buttons uniform. Reference: planner.tsx:508"]},
+      {"screen": "Home tablet 768px", "issues": ["The tiles scale to about 350x350 with aspectRatio 1, so the grid fills most of the screen. Consider a maxWidth (for example 480) on the grid for tablets."]},
+      {"screen": "Subscribe (deep link while session loading)", "issues": ["While the session is still loading, the admin briefly sees a 'Back' header button before it changes to START PLANNING, because there is no loading guard. Minor flash."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/cleanup_home_iter49.py"],
+  "action_items": [
+    "(Optional) Treat paymentChecking as a loading state on Home tiles. Don't lock the tiles or send to /upgrade until the RevenueCat check resolves.",
+    "Raise the contrast of the locked-tile 'Get full access' label (remove opacity 0.75 or use a darker color).",
+    "Align planner-back-button with the other screens (x=10): planner header paddingHorizontal 16, or offset the BackButton.",
+    "(Optional) Add a maxWidth to the Home grid for tablets."
+  ],
+  "critical_code_review_comments": [
+    "index.tsx is clean: Redirects for loading, signedOut and needsFirstPayment, testIDs on every interactive element, StyleSheet via makeStyles, and safe-area insets used.",
+    "saved.tsx edit uses router.dismissTo('/planner'). When the planner is not in the stack (Home → Saved), it replaces Saved with the planner, which is correct: Back then goes to Home."
+  ],
+  "updated_files": ["/app/backend/tests/cleanup_home_iter49.py (new cleanup helper only)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows (4 minor design notes)"},
+  "seed_data_creation": "Throwaway accounts test_hm30185 (promo Leader), test_hg31364 (guest) and test_hl77869 (pending → lapsed Leader) were created and then deleted via /api/auth/delete-account. One build, TEST_HomeCust, was created and deleted in the UI. Admin data untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the :visible filter on selectors. Stacked screens stay mounted on web, so menu-button, planner-back-button and others appear more than once. The SaveBuildSheet confirm button animates in, so use dispatch_event('click') after about a 1.5s wait. To make a lapsed Leader, sign up as leader without a promo, then POST /api/auth/paid with the token from localStorage auth_token (a JSON string). Legacy guest: localStorage guest_mode='true' while signed out. Cleanup: python /app/backend/tests/cleanup_home_iter49.py <usernames> (password TestPass123!)."
+}
