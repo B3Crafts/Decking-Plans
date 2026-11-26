@@ -99,7 +99,7 @@ function TeamView() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <BackButton testID="team-back-button" onPress={back} />
-        <Text style={s.title} testID="team-title">Team</Text>
+        <Text style={s.title} testID="team-title">TEAM</Text>
         <Text style={s.kicker}>{team?.level === "member" ? "You're a Member · builds are shared with everyone on your team" : "You're a Leader · builds are shared with everyone on your team"}</Text>
       </View>
 
@@ -219,7 +219,7 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 8 },
   pressed: { opacity: 0.6 },
-  title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
+  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   scroll: { paddingTop: 4 },
   loader: { marginTop: 48 },

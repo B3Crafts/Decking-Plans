@@ -128,7 +128,7 @@ export default function ResultsScreen() {
             />
           )}
         </View>
-        <Text style={s.title} testID="results-title">Blueprint</Text>
+        <Text style={s.title} testID="results-title">BLUEPRINT</Text>
         <Text style={s.kicker}>{customer ? `Customer · ${customer}` : "Top-down plan"}</Text>
       </View>
 
@@ -212,7 +212,7 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: c.surface },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
   backPressed: { opacity: 0.6 },
-  title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
+  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   scroll: { paddingBottom: 32 },
   summary: { flexDirection: "row", gap: 8, marginHorizontal: 16, marginBottom: 12 },

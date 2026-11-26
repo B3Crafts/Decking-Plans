@@ -259,7 +259,7 @@ export default function InputScreen() {
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <View style={s.headerRow}>
           <View style={s.flex1}>
-            <Text style={s.title} testID="app-title">Deck-It</Text>
+            <Text style={s.title} testID="app-title">DECK-IT</Text>
             {guest ? (
               <View style={s.guestBadge} testID="guest-mode-badge">
                 <Text style={s.guestBadgeText}>{needsPayment ? "Subscription needed" : user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
@@ -505,7 +505,7 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 20, paddingBottom: 8, backgroundColor: c.surface },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
-  title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5 },
+  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   userTag: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2 },
   guestBadge: { alignSelf: "flex-start", backgroundColor: c.brandTertiary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 4 },
   guestBadgeText: { fontFamily: fonts.textBold, fontSize: 12, color: c.onBrandTertiary },

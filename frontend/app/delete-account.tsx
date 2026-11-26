@@ -47,7 +47,7 @@ export default function DeleteAccountScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <BackButton testID="delete-back-button" onPress={back} />
-        <Text style={s.title} testID="delete-title">Delete account</Text>
+        <Text style={s.title} testID="delete-title">DELETE ACCOUNT</Text>
       </View>
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
         {isAdmin ? (
@@ -87,7 +87,7 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
   pressed: { opacity: 0.7 },
-  title: { fontFamily: fonts.display, fontSize: 32, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
+  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16, gap: 12 },
   p: { fontFamily: fonts.text, fontSize: 14, lineHeight: 21, color: c.onSurface },
   bold: { fontFamily: fonts.textBold },

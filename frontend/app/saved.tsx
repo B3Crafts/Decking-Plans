@@ -75,7 +75,7 @@ function SavedList() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <BackButton testID="saved-back-button" onPress={back} />
-        <Text style={s.title} testID="saved-title">Saved builds</Text>
+        <Text style={s.title} testID="saved-title">SAVED BUILDS</Text>
         <Text style={s.kicker}>{user?.level === "member" && !user?.team ? "Join a team to see your teammates' builds" : "Shared with everyone on your team"}</Text>
         <View style={s.search}>
           <MaterialDesignIcons name="magnify" size={20} color={colors.muted} />
@@ -166,7 +166,7 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12 },
   pressed: { opacity: 0.6 },
-  title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
+  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, borderRadius: 12, backgroundColor: c.surfaceTertiary, paddingHorizontal: 12 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: c.onSurface, fontFamily: fonts.text, fontSize: 15 },
