@@ -17,25 +17,48 @@ import { makeStyles } from "@/src/theme";
 const toIn = (ft: string, inch: string) => (Number(ft) || 0) * 12 + (Number(inch) || 0);
 const deckEdges = (i: Parameters<typeof deckShape>[0]) => deckShape(i).edges;
 
+// Starting values for a fresh build (also used by NEW BUILD while editing).
+const DEFAULTS = {
+  width: { ft: "16", in: "0" },
+  depth: { ft: "12", in: "0" },
+  height: { ft: "3", in: "0" },
+  spacing: 16 as 12 | 16 | 24,
+  boardType: "wood" as "composite" | "wood",
+  pattern: "straight" as Pattern,
+  joistSize: "2x10" as JoistSize,
+  railing: "none" as Railing,
+  footing: "concrete" as "concrete" | "diamond",
+  stairSide: "none" as StairSide,
+  stairPos: "center" as "start" | "center" | "end",
+  stairWidth: 48 as 36 | 48 | 60,
+  attached: true,
+  shape: "rect" as Shape,
+  wingPos: "front-left" as WingPos,
+  wingW: { ft: "8", in: "0" },
+  wingD: { ft: "8", in: "0" },
+  wing2W: { ft: "6", in: "0" },
+  wing2D: { ft: "8", in: "0" },
+};
+
 export default function InputScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [width, setWidth] = useState({ ft: "16", in: "0" });
-  const [depth, setDepth] = useState({ ft: "12", in: "0" });
-  const [height, setHeight] = useState({ ft: "3", in: "0" });
-  const [spacing, setSpacing] = useState<12 | 16 | 24>(16);
-  const [boardType, setBoardType] = useState<"composite" | "wood">("wood");
-  const [pattern, setPattern] = useState<Pattern>("straight");
-  const [joistSize, setJoistSize] = useState<JoistSize>("2x10");
-  const [railing, setRailing] = useState<Railing>("none");
-  const [footing, setFooting] = useState<"concrete" | "diamond">("concrete");
-  const [stairSide, setStairSide] = useState<StairSide>("none");
-  const [stairPos, setStairPos] = useState<"start" | "center" | "end">("center");
-  const [stairWidth, setStairWidth] = useState<36 | 48 | 60>(48);
+  const [width, setWidth] = useState(DEFAULTS.width);
+  const [depth, setDepth] = useState(DEFAULTS.depth);
+  const [height, setHeight] = useState(DEFAULTS.height);
+  const [spacing, setSpacing] = useState(DEFAULTS.spacing);
+  const [boardType, setBoardType] = useState(DEFAULTS.boardType);
+  const [pattern, setPattern] = useState(DEFAULTS.pattern);
+  const [joistSize, setJoistSize] = useState(DEFAULTS.joistSize);
+  const [railing, setRailing] = useState(DEFAULTS.railing);
+  const [footing, setFooting] = useState(DEFAULTS.footing);
+  const [stairSide, setStairSide] = useState(DEFAULTS.stairSide);
+  const [stairPos, setStairPos] = useState(DEFAULTS.stairPos);
+  const [stairWidth, setStairWidth] = useState(DEFAULTS.stairWidth);
   const [landings, setLandings] = useState<LandingsForm>(defaultLandings);
-  const [attached, setAttached] = useState(true);
-  const [shape, setShape] = useState<Shape>("rect");
+  const [attached, setAttached] = useState(DEFAULTS.attached);
+  const [shape, setShape] = useState(DEFAULTS.shape);
   const [corners, setCorners] = useState<Record<number, { ft: string; in: string }>>({}); // angled corner cuts
   const { guest, needsPayment, needsFirstPayment, status, user, logout, refresh, authFetch, ackNotice } = useSession();
   const [pending, setPending] = useState(0);
@@ -58,11 +81,11 @@ export default function InputScreen() {
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status, isAdmin]),
   );
-  const [wingPos, setWingPos] = useState<WingPos>("front-left");
-  const [wingW, setWingW] = useState({ ft: "8", in: "0" });
-  const [wingD, setWingD] = useState({ ft: "8", in: "0" });
-  const [wing2W, setWing2W] = useState({ ft: "6", in: "0" }); // U / wrap: right wing
-  const [wing2D, setWing2D] = useState({ ft: "8", in: "0" });
+  const [wingPos, setWingPos] = useState(DEFAULTS.wingPos);
+  const [wingW, setWingW] = useState(DEFAULTS.wingW);
+  const [wingD, setWingD] = useState(DEFAULTS.wingD);
+  const [wing2W, setWing2W] = useState(DEFAULTS.wing2W); // U / wrap: right wing
+  const [wing2D, setWing2D] = useState(DEFAULTS.wing2D);
   const [showErrors, setShowErrors] = useState(false);
   const [editing, setEditing] = useState<{ id: string; customer: string } | null>(null);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
@@ -108,27 +131,27 @@ export default function InputScreen() {
 
   // NEW BUILD while editing: leave edit mode and put every field back to its starting value.
   const startNewBuild = () => {
-    setWidth({ ft: "16", in: "0" });
-    setDepth({ ft: "12", in: "0" });
-    setHeight({ ft: "3", in: "0" });
-    setSpacing(16);
-    setBoardType("wood");
-    setPattern("straight");
-    setJoistSize("2x10");
-    setRailing("none");
-    setFooting("concrete");
-    setStairSide("none");
-    setStairPos("center");
-    setStairWidth(48);
+    setWidth(DEFAULTS.width);
+    setDepth(DEFAULTS.depth);
+    setHeight(DEFAULTS.height);
+    setSpacing(DEFAULTS.spacing);
+    setBoardType(DEFAULTS.boardType);
+    setPattern(DEFAULTS.pattern);
+    setJoistSize(DEFAULTS.joistSize);
+    setRailing(DEFAULTS.railing);
+    setFooting(DEFAULTS.footing);
+    setStairSide(DEFAULTS.stairSide);
+    setStairPos(DEFAULTS.stairPos);
+    setStairWidth(DEFAULTS.stairWidth);
     setLandings(defaultLandings());
-    setAttached(true);
-    setShape("rect");
+    setAttached(DEFAULTS.attached);
+    setShape(DEFAULTS.shape);
     setCorners({});
-    setWingPos("front-left");
-    setWingW({ ft: "8", in: "0" });
-    setWingD({ ft: "8", in: "0" });
-    setWing2W({ ft: "6", in: "0" });
-    setWing2D({ ft: "8", in: "0" });
+    setWingPos(DEFAULTS.wingPos);
+    setWingW(DEFAULTS.wingW);
+    setWingD(DEFAULTS.wingD);
+    setWing2W(DEFAULTS.wing2W);
+    setWing2D(DEFAULTS.wing2D);
     setShowErrors(false);
     setEditing(null);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
