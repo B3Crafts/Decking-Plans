@@ -275,7 +275,9 @@ async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
     status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
-LOGIN_MAX_FAILURES = 5  # per device (username + network address)
+LOGIN_MAX_FAILURES = 5  # per device (username + network address + app install id)
+LOGIN_MAX_NETWORK_FAILURES = 20  # per username + network address, from any device
+DEVICE_ID_RE = re.compile(r"[A-Za-z0-9-]{8,64}")
 LOGIN_MAX_ACCOUNT_FAILURES = 50  # per username from all devices, stops guessing spread over many networks
 LOGIN_LOCK = timedelta(minutes=15)
 LOCKED_MSG = "Too many failed attempts. Try again in 15 minutes or reset your password."
@@ -323,29 +325,45 @@ async def claim_login_attempt(key: str, limit: int, now: datetime) -> dict | Non
 
 @api_router.post("/auth/login", response_model=Token)
 async def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
-    # Brute-force guard: 5 wrong passwords from one device locks only that device out of that username
-    # for 15 minutes, so a stranger can't lock the real owner out. 50 wrong passwords from anywhere
-    # locks the username itself. Tracked for any typed username, so locks don't reveal which accounts exist.
+    # Brute-force guard, three layers, each locking for 15 minutes:
+    #   - 5 wrong passwords from one app install (X-Device-Id) on one network -> only that device is locked,
+    #     so co-workers on the same Wi-Fi keep logging in normally;
+    #   - 20 wrong from one network (catches device-id rotation) -> that username is locked on that network;
+    #   - 50 wrong from anywhere -> the username itself is locked.
+    # Tracked for any typed username, so locks don't reveal which accounts exist.
     name = form.username.strip().lower()[:100]
-    device_key = f"{name}|{client_ip(request)}"
+    ip = client_ip(request)
+    device_id = request.headers.get("x-device-id", "")
+    if not DEVICE_ID_RE.fullmatch(device_id):
+        device_id = "-"
     now = datetime.now(timezone.utc)
-    device = await claim_login_attempt(device_key, LOGIN_MAX_FAILURES, now)
-    account = await claim_login_attempt(name, LOGIN_MAX_ACCOUNT_FAILURES, now) if device else None
-    if not device or not account:
-        raise HTTPException(status_code=429, detail=LOCKED_MSG)
+    tiers = [(f"{name}|{ip}|{device_id}", LOGIN_MAX_FAILURES), (f"{name}|{ip}", LOGIN_MAX_NETWORK_FAILURES), (name, LOGIN_MAX_ACCOUNT_FAILURES)]
+    recs = []
+    for key, limit in tiers:
+        rec = await claim_login_attempt(key, limit, now)
+        if rec is None:
+            # A wider lock refused this try: give back the counts already taken, so the owner's own
+            # device isn't left locked after the wider lock ends.
+            for (prev, _), _r in zip(tiers, recs):
+                await db.login_failures.update_one({"_id": prev}, {"$inc": {"count": -1}})
+            raise HTTPException(status_code=429, detail=LOCKED_MSG)
+        recs.append(rec)
     user = await db.users.find_one({"username": name})  # usernames are stored lower-case
     stored = user["password_hash"] if user else DUMMY_HASH
     valid = password_hash.verify(form.password, stored)
     if not user or not valid or user.get("disabled", False):
-        for key, rec, limit in ((device_key, device, LOGIN_MAX_FAILURES), (name, account, LOGIN_MAX_ACCOUNT_FAILURES)):
+        hit = False
+        for (key, limit), rec in zip(tiers, recs):
             if rec["count"] >= limit:
+                hit = True
                 await db.login_failures.update_one({"_id": key}, {"$set": {"lock_until": now + LOGIN_LOCK, "expires_at": now + LOGIN_LOCK}})
-        if device["count"] >= LOGIN_MAX_FAILURES or account["count"] >= LOGIN_MAX_ACCOUNT_FAILURES:
+        if hit:
             raise HTTPException(status_code=429, detail=LOCKED_MSG)
         raise HTTPException(status_code=401, detail="Incorrect username or password", headers={"WWW-Authenticate": "Bearer"})
-    # Success clears this device's counter; the account-wide one only drops by this attempt.
-    await db.login_failures.delete_one({"_id": device_key})
-    await db.login_failures.update_one({"_id": name}, {"$inc": {"count": -1}})
+    # Success clears this device's counter; the wider ones only drop by this attempt.
+    await db.login_failures.delete_one({"_id": tiers[0][0]})
+    for key, _ in tiers[1:]:
+        await db.login_failures.update_one({"_id": key}, {"$inc": {"count": -1}})
     pub = to_public(user)
     return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
 

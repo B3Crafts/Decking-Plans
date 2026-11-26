@@ -10,6 +10,16 @@ import { storage } from "@/src/utils/storage";
 const TOKEN_KEY = "auth_token";
 const GUEST_KEY = "guest_mode";
 const API = process.env.EXPO_PUBLIC_BACKEND_URL;
+const DEVICE_KEY = "device_id";
+
+// Random id for this app install, so wrong-password locks hit only this device, not others on the same Wi-Fi.
+async function deviceId(): Promise<string> {
+  const saved = await storage.getItem(DEVICE_KEY, "");
+  if (saved) return saved;
+  const id = Array.from({ length: 32 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
+  await storage.setItem(DEVICE_KEY, id);
+  return id;
+}
 
 export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; fee_exempt?: boolean; pending_payment?: boolean; level?: string; team?: string; invite?: string; uid?: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
@@ -136,7 +146,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         res = await fetch(`${API}/api/auth/login`, {
           method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Device-Id": await deviceId() },
           body: new URLSearchParams({ username: username.trim().toLowerCase(), password }).toString(),
         });
       } catch {

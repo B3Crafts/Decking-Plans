@@ -77,7 +77,7 @@ class TestDeviceLock:
         assert login(u, PW).status_code == 429  # correct pw blocked on locked device
         keys = [d["_id"] for d in db.login_failures.find({"_id": {"$regex": f"^{u}"}})]
         print("keys:", keys)
-        dev = [k for k in keys if "|" in k]
+        dev = [k for k in keys if k.count("|") == 2]  # 3-tier keys: user|ip|device
         assert len(dev) == 1, keys
 
     def test_xff_spoof_does_not_reset(self):
@@ -89,7 +89,7 @@ class TestDeviceLock:
             r = login(u, "bad", headers={"X-Forwarded-For": spoof})
             assert r.status_code == 429, (spoof, r.status_code)
         assert login(u, PW, headers={"X-Forwarded-For": "1.2.3.4"}).status_code == 429
-        devs = [d["_id"] for d in db.login_failures.find({"_id": {"$regex": f"^{u}\\|"}})]
+        devs = [d["_id"] for d in db.login_failures.find({"_id": {"$regex": f"^{u}\\|[^|]+\\|"}})]
         print("device keys after spoofing:", devs)
         assert len(devs) == 1, devs
 
@@ -134,7 +134,7 @@ class TestDeviceLock:
         assert [login(u, "bad").status_code for _ in range(3)] == [401, 401, 401]
         r = login(u, PW)
         assert r.status_code == 200 and r.json()["username"] == u
-        assert db.login_failures.count_documents({"_id": {"$regex": f"^{u}\\|"}}) == 0
+        assert db.login_failures.count_documents({"_id": {"$regex": f"^{u}\\|[^|]+\\|"}}) == 0
         codes = [login(u, "bad").status_code for _ in range(4)]
         assert codes == [401, 401, 401, 401], codes
         acct = db.login_failures.find_one({"_id": u})
@@ -155,7 +155,7 @@ class TestDeviceLock:
         print(f"burst: 401={codes.count(401)} 429={codes.count(429)} other={[c for c in codes if c not in (401, 429)]}")
         # NOTE: this test container egresses via several NAT IPs (34.170.12.145 / 35.193.209.116 / 35.225.230.28),
         # so a burst spreads over up to 3 genuine "devices". Assert the limit per device key instead of globally.
-        devs = list(db.login_failures.find({"_id": {"$regex": f"^{u}\\|"}}))
+        devs = list(db.login_failures.find({"_id": {"$regex": f"^{u}\\|[^|]+\\|"}}))
         print("device keys:", [(d["_id"].split("|")[1], d["count"], bool(d.get("lock_until"))) for d in devs])
         assert codes.count(401) + codes.count(429) == 30
         assert codes.count(401) <= 4 * len(devs), (codes.count(401), len(devs))
@@ -170,7 +170,7 @@ class TestDeviceLock:
             res = list(ex.map(lambda p: (p, login(u, p).status_code), pws))
         ok = [c for p, c in res if p == PW]
         n401 = sum(1 for p, c in res if c == 401)
-        devs = db.login_failures.count_documents({"_id": {"$regex": f"^{u}\\|"}})
+        devs = db.login_failures.count_documents({"_id": {"$regex": f"^{u}\\|[^|]+\\|"}})
         print("correct pw result:", ok, "wrong 401s:", n401, "device keys:", devs)
         assert n401 <= 4 * max(devs, 1)
 

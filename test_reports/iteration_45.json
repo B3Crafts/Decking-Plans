@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the Shared Wi-Fi Fairness lockout, which now has three tiers: user|ip|X-Device-Id locks at 5, user|ip at 20, and user at 50. Tests ran against the external URL and against localhost as a second network. The new file test_wifi_fairness.py passes 14/14. The updated test_login_device_lock.py and test_auth.py pass 20 with 2 skipped. Confirmed: device A gets 401 x4, then 429 on the 5th try, and 429 for the correct password. Device B on the same Wi-Fi still gets 401 for a wrong password and 200 for the right one, and its counter is cleared. A missing or invalid X-Device-Id (short, bad characters, more than 64 characters, spaces) falls into the shared '-' bucket. Ids of 8 to 64 characters are kept as separate devices. Rotating the device id (20 different ids, or 5 ids x 4 tries) gives 429 on the 20th try. After that, a fresh device on the same network is locked even with the correct password, a different network gets 200, and other usernames on the same network are unaffected. The account-wide limit of 50 locks every network. A success clears the device counter and lowers the network and account counters by one. Mixed-case usernames share the same buckets. Concurrent bursts stay within limits: one device gave 4x401 + 21x429; 40 rotating ids gave 19x401 + 21x429. The CORS preflight allows x-device-id, and admin login works. Frontend at 390x844: the /login screen sends the same 32-hex X-Device-Id on every attempt, and the id survives a reload. Wrong passwords show 'INCORRECT USERNAME OR PASSWORD.' 4 times, then 'TOO MANY FAILED ATTEMPTS...'. While locked, the correct password is also blocked. A second browser context (another install on the same network) gets a different id and logs in to '/'. One minor logic issue was found (see rca).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/login", "issue": "Narrower tiers are counted even when a wider tier rejects the attempt. claim_login_attempt increments user|ip|device and user|ip before the account tier is checked, and it never rolls them back. So if the owner keeps retrying the CORRECT password while the account or network tier is locked, their own device counter goes past 5. That device then stays locked after the wider lock lifts, for up to 15 more minutes (until the device doc's own expires_at). Reproduced with tests/probe_wifi_stale_counters.py: account seeded at 50, 6 correct-password tries from device X returned 429; after the account doc was deleted, device X still got 429 while a new device got 200."},
+      {"endpoint": "POST /api/auth/login", "issue": "Each rotated or new X-Device-Id adds a login_failures doc. While the network tier is locked, every attempt still inserts a new device doc. This is bounded by the 15-minute TTL; it is DB growth only, not a security problem."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_wifi_fairness.py", "/app/backend/tests/probe_wifi_stale_counters.py", "/app/backend/tests/test_login_device_lock.py", "/app/test_reports/pytest/pytest_wifi_fairness.xml"],
+  "action_items": [
+    "(Minor) In login(), when a later tier's claim returns None, undo the increments already made on the earlier tiers ($inc -1). Alternatively, check lock status for all tiers first and only then increment. Either way, attempts blocked by the network or account lock stop counting against the user's own device."
+  ],
+  "critical_code_review_comments": [
+    "Design trade-off: an attacker on the SAME Wi-Fi can still lock a co-worker's username on that network by rotating device ids (20 tries). This is expected given the per-network tier; only note it in user-facing docs if relevant.",
+    "deviceId() uses Math.random rather than a crypto RNG. That is acceptable, because the id only buckets lockouts and is not used for authentication.",
+    "A successful login with no earlier failures upserts the user|ip and user docs to count 1 and then decrements them to 0, leaving count-0 docs until the TTL removes them. This is harmless."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_wifi_fairness.py (new)",
+    "/app/backend/tests/probe_wifi_stale_counters.py (new)",
+    "/app/backend/tests/test_login_device_lock.py (device-key regexes changed to the 3-part user|ip|device format)",
+    "/app/backend/tests/test_auth.py (admin password now read from the ADMIN_PASSWORD env var instead of the stale 'Krummdeck'; the 2 wrong-password tests against bbengtson are now skipped to avoid admin lockout)"
+  ],
+  "success_rate": {"backend": "100% (34/34 executed, 2 skipped); 1 minor logic issue", "frontend": "100%"},
+  "seed_data_creation": "Throwaway users test_wf_* and test_wfui_ were created. They and their login_failures docs were deleted by exact name. The stale legacy test_auth.py run left 4 wrong-password counters on bbengtson (below the lock threshold). Those docs were created by this run and have been deleted; the admin was never locked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run lockout suites with `pytest -n 0` and a keep-alive Session, because the NAT egress IPs rotate (35.193.209.116 / 35.225.230.28 / 34.170.12.145). Keys have 3 parts: device docs match regex ^user\\|[^|]+\\|, network docs are 'user|ip', and the account doc is 'user'. Localhost (no XFF) counts as a separate network. Never send wrong passwords to bbengtson. The admin password is in the ADMIN_PASSWORD env var.",
+  "rca_of_issue": "Stale device lock: the tier loop in login() calls claim_login_attempt for each tier in turn, and each call $incs before checking the limit. When tier 2 or 3 returns None, the tier-1 increment is kept. Repro: probe_wifi_stale_counters.py. Fix: decrement the earlier tiers before raising 429 when a later tier rejects."
+}
