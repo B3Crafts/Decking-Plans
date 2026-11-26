@@ -4,11 +4,12 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BackButton } from "@/src/components/BackButton";
-import { saveBuild } from "@/src/builds";
+import { noteSave, saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
 import { HeaderMenu } from "@/src/components/HeaderMenu";
 import { SaveBuildSheet } from "@/src/components/SaveBuildSheet";
-import { calculateDeck, DeckInput, encodeLandings, ftIn, parseCorners, SHAPE_LABEL, parseLandings, StairSide, WingPos } from "@/src/deck";
+import { ftIn } from "@/src/deck";
+import { buildSummary, planFromParams, saveParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
 import { exportBlueprintPdf } from "@/src/pdf";
 import { useSession } from "@/src/session";
@@ -34,36 +35,9 @@ export default function ResultsScreen() {
   }, []);
 
 
-  const plan = useMemo(() => {
-    const input: DeckInput = {
-      widthIn: Number(p.w),
-      depthIn: Number(p.d),
-      heightIn: Number(p.h),
-      joistSpacing: Number(p.sp) as DeckInput["joistSpacing"],
-      joistSize: p.js as DeckInput["joistSize"],
-      boardType: p.bt === "composite" ? "composite" : "wood",
-      railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
-      footing: p.ft === "diamond" ? "diamond" : "concrete",
-      stairSide: (p.ss || "none") as StairSide,
-      shape: !guest && (p.sh === "l" || p.sh === "u" || p.sh === "wrap") ? p.sh : "rect",
-      wing2WidthIn: Number(p.w2w) || 0,
-      wing2DepthIn: Number(p.w2d) || 0,
-      wingPos: (["front-left", "front-right", "side-left", "side-right"].includes(p.wp ?? "") ? p.wp : "front-left") as WingPos,
-      wingWidthIn: Number(p.ww) || 0,
-      wingDepthIn: Number(p.wd) || 0,
-      stairPos: p.spos === "start" || p.spos === "end" ? p.spos : "center",
-      stairWidth: ([36, 48, 60].includes(Number(p.sw)) ? Number(p.sw) : 48) as DeckInput["stairWidth"],
-      attached: p.at === "1",
-      landings: parseLandings(p.lt, p.lm, p.lb),
-      corners: guest ? {} : parseCorners(p.ch),
-      pattern: p.pat === "diagonal" || p.pat === "herringbone" ? p.pat : "straight",
-    };
-    const front = input.wingPos.startsWith("front");
-    const wingOk = input.shape === "rect" || (input.wingWidthIn > 0 && input.wingDepthIn > 0 && (front ? input.wingWidthIn < input.widthIn : input.wingDepthIn < input.depthIn));
-    const valid =
-      input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
-    return valid ? calculateDeck(input) : null;
-  }, [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
+  const plan = useMemo(() => planFromParams(p, guest),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/planner"));
 
@@ -87,18 +61,13 @@ export default function ResultsScreen() {
 
   const onSave = async (customer: string, asNew: boolean) => {
     if (!plan) return;
-    const i = plan.input;
-    const summary = [
-      `${i.shape !== "rect" ? `${SHAPE_LABEL[i.shape]} ` : ""}${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)} @ ${ftIn(i.heightIn)} high`,
-      `${i.boardType === "composite" ? "composite" : "5/4 wood"}${i.pattern && i.pattern !== "straight" ? ` ${i.pattern}` : ""}`,
-      i.railing === "none" ? "no railing" : `${i.railing} railing`,
-      plan.stairs ? `${plan.stairs.label.toLowerCase()} stairs${plan.stairs.landings.length ? ` + ${plan.stairs.landings.length} landing${plan.stairs.landings.length > 1 ? "s" : ""}` : ""}` : "no stairs",
-    ].join(" · ");
-    const params = { w: p.w, d: p.d, h: p.h, sp: p.sp, js: p.js, bt: p.bt, rl: p.rl, ft: p.ft, ss: p.ss, spos: p.spos, sw: p.sw, at: p.at, pat: i.pattern ?? "straight", ch: p.ch ?? "", w2w: p.w2w ?? "", w2d: p.w2d ?? "", sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0", ...encodeLandings(i.landings) };
+    const summary = buildSummary(plan);
+    const params = saveParams(p, plan);
     if (savingRef.current) return;
     savingRef.current = true;
     try {
       const saved = await saveBuild(authFetch, { customer, summary, params }, asNew ? undefined : buildId);
+      noteSave({ prevId: buildId, id: saved.id, customer: saved.customer });
       const updated = !asNew && !!buildId;
       setBuildId(saved.id);
       setCustomer(saved.customer);

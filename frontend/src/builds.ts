@@ -57,3 +57,14 @@ export async function deleteBuild(authFetch: AuthFetch, id: string) {
   const res = await authFetch(`/api/builds/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!res.ok) throw new Error("delete failed");
 }
+
+// Last save made on the results screen, so the planner's edit mode can follow a rename or "save as new".
+let lastSave: { prevId?: string; id: string; customer: string } | null = null;
+export const noteSave = (s: { prevId?: string; id: string; customer: string }) => {
+  lastSave = s;
+};
+export const takeSave = () => {
+  const s = lastSave;
+  lastSave = null;
+  return s;
+};

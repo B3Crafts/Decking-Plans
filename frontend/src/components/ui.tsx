@@ -114,7 +114,7 @@ export function Segmented<T extends string | number | boolean>({ label, options,
   );
 }
 
-export function BigButton({ label, onPress, testID, variant = "primary" }: { label: string; onPress: () => void; testID: string; variant?: "primary" | "dark" }) {
+export function BigButton({ label, onPress, testID, variant = "primary" }: { label: string; onPress: () => void; testID: string; variant?: "primary" | "dark" | "info" }) {
   const s = useStyles();
   return (
     <Pressable
@@ -123,9 +123,9 @@ export function BigButton({ label, onPress, testID, variant = "primary" }: { lab
         if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         onPress();
       }}
-      style={({ pressed }) => [s.btn, variant === "dark" ? s.btnDark : s.btnPrimary, pressed && s.btnPressed]}
+      style={({ pressed }) => [s.btn, variant === "dark" ? s.btnDark : variant === "info" ? s.btnInfo : s.btnPrimary, pressed && s.btnPressed]}
     >
-      <Text style={[s.btnText, variant === "dark" && s.btnTextDark]}>{label}</Text>
+      <Text style={[s.btnText, variant === "dark" && s.btnTextDark, variant === "info" && s.btnTextInfo]}>{label}</Text>
     </Pressable>
   );
 }
@@ -168,7 +168,9 @@ const useStyles = makeStyles((c) => ({
   btn: { minHeight: 52, borderRadius: 999, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   btnPrimary: { backgroundColor: c.brandPrimary },
   btnDark: { backgroundColor: c.surfaceTertiary },
+  btnInfo: { backgroundColor: c.info },
   btnPressed: { opacity: 0.8 },
   btnText: { fontFamily: fonts.textBold, fontSize: 16, color: c.onBrandPrimary },
   btnTextDark: { color: c.onSurface },
+  btnTextInfo: { color: c.onInfo },
 }));

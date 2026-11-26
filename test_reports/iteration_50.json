@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only test of the planner edit mode (blue Save changes button plus the Build name box), run with Playwright at 375x667 as admin bbengtson and a throwaway guest. ALL REQUESTED FLOWS PASS. Path: Home > Saved builds > Edit > /planner. It shows editing-banner with 'EDITING SAVED BUILD', 'New build' (stop-editing-button) and 'Build name' (edit-build-name-input, prefilled). The sticky footer has edit-save-button (bg rgb(0,122,255) = #007AFF, 343x52) above the green Generate blueprint. Save changes sent a PUT to the same id. edit-save-message showed 'Saved · TEST_EditCust_Renamed' and cleared after ~2.5s. The API confirmed one build with the new name, summary (20' x 12') and saved_at, with no duplicate (count unchanged). The Saved list showed the new name, summary and date, and re-Edit showed width 20 and the new name. An empty or whitespace name showed 'Enter a name for this build.' with no request sent. Width 0 showed input-error 'Width and depth must be at least 4 ft.' with no request sent. Generate while editing with an unsaved rename showed 'Customer · TEST_EditCust_Gen' on Results; Update in the Results sheet sent a PUT to the same id with the toast 'Updated for …'. New build hid the banner, name box and blue button and reset to 16/12/3. A fresh planner from Home has no blue button. Regressions pass: fresh Results Save (L-shape) sent a POST, the toast showed, the menu changed to 'Update build', and the summary included 'L-shape'. An L-shape edit with aluminum railing saved correctly. Stats render. Guest: no banner or Save button, even with a deep link containing bid. No page errors. One minor state-sync bug was found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Edit > Generate > Results sheet rename/Save as new > Back > Save changes", "issue": "Reproduced: renaming in the Results Save sheet (TEST_EditCust_Gen to TEST_EditCust_Results, then Update) and going Back leaves the planner's Build name box showing the old name. Tapping Save changes then silently reverts the name on the server (PUT customer=TEST_EditCust_Gen). The planner's `editing` state never learns about saves made on Results. With 'Save as new' on Results, the planner keeps the original id, so Save changes overwrites the original build instead of the new copy. Reference: /app/frontend/app/planner.tsx:94,261-280 and /app/frontend/app/results.tsx:62-80", "affected_testIDs": ["edit-build-name-input", "edit-save-button", "save-build-confirm-button", "save-build-as-new-button"]},
+      {"flow": "Guest deep link /planner?bid=..&cn=..", "issue": "Cosmetic only: for guests the useEffect still sets `editing` (the banner is hidden), and generate() passes bid/cn to Results, which then shows 'Customer · <cn>'. Gate this with `editing && !guest` in generate(). Reference: planner.tsx:130,254", "affected_testIDs": ["generate-blueprint-button"]}
+    ],
+    "design_issues": [
+      {"screen": "Planner edit footer", "issues": [
+        "The 'Enter a name for this build.' message uses neutral onSurface text in the footer, not error styling. The name input is not highlighted either. Use the errorBox style or a red border on edit-build-name-input. planner.tsx:533-535,601",
+        "A stale name-required message can show at the same time as input-error, because it lingers for 2.5s. Clear saveMsg when the validation error is shown.",
+        "With an error, a message and two 52px buttons, the sticky footer takes about 224px of the 667px screen (a third). Consider putting the two buttons side by side, or showing the message as a toast.",
+        "White label on #007AFF is about 4.0:1 contrast, just below WCAG AA 4.5:1 for normal-size text (OK only if the label is 18.66px+ bold). The user asked for this colour, so this is a note only."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/helper_edit_save_iter50.py"],
+  "action_items": [
+    "Sync the planner's edit state with Results saves. When Results updates or saves as new (id/customer), pass the result back to the planner, for example through a small shared store/context read on focus, or router params on back. That way Build name and the target id match, and Save changes doesn't revert the name or overwrite the original.",
+    "(Minor) Show the empty-name message in error styling and clear the stale saveMsg when input-error appears.",
+    "(Minor) In generate(), only pass bid/cn when `editing && !guest`."
+  ],
+  "critical_code_review_comments": [
+    "planner.tsx is 604 lines, under 700, but it is getting large. Consider extracting the edit card and footer into components.",
+    "Moving the summary and params into src/deck-params.ts removes the duplication between planner and Results. Both paths produced the same summary format.",
+    "The 'Could not save. Try again.' error path was not exercised (the network failure was not simulated)."
+  ],
+  "updated_files": ["/app/backend/tests/helper_edit_save_iter50.py (new test helper only; no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows (1 minor state-sync bug, 4 design notes)"},
+  "seed_data_creation": "Created builds TEST_EditCust (id d22dc984…, via the API) and TEST_FreshL (id 6d22a5da…, via the UI). Both were deleted by id, and the admin build count is back to 5. Guest account test_g508911 was created and deleted via /api/auth/delete-account. The admin's existing builds were not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The admin password comes from the backend process env (ADMIN_PASSWORD). Write it to a temp file for Playwright and remove it afterwards. Never send a wrong password for bbengtson. Use the :visible filter, because stacked screens stay mounted. For the SaveBuildSheet confirm button, use dispatch_event('click') after a ~1.5s wait. Helper: EXPO_PUBLIC_BACKEND_URL=... python /app/backend/tests/helper_edit_save_iter50.py create|list|delete <ids> (needs /tmp/ap)."
+}

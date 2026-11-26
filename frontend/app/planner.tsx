@@ -1,6 +1,6 @@
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -13,7 +13,9 @@ import type { JoistSize, Pattern, Railing, Shape, StairSide, WingPos } from "@/s
 import { fonts } from "@/src/fonts";
 import { useSubscription } from "@/src/revenuecat";
 import { useSession } from "@/src/session";
-import { makeStyles } from "@/src/theme";
+import { makeStyles, useTheme } from "@/src/theme";
+import { saveBuild, takeSave } from "@/src/builds";
+import { buildSummary, planFromParams, saveParams } from "@/src/deck-params";
 
 const toIn = (ft: string, inch: string) => (Number(ft) || 0) * 12 + (Number(inch) || 0);
 const deckEdges = (i: Parameters<typeof deckShape>[0]) => deckShape(i).edges;
@@ -43,6 +45,7 @@ const DEFAULTS = {
 
 export default function InputScreen() {
   const s = useStyles();
+  const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [width, setWidth] = useState(DEFAULTS.width);
@@ -90,6 +93,14 @@ export default function InputScreen() {
   const [showErrors, setShowErrors] = useState(false);
   const [editing, setEditing] = useState<{ id: string; customer: string } | null>(null);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
+
+  // Coming back from the results screen after it saved (renamed or "save as new"): follow that build.
+  useFocusEffect(
+    useCallback(() => {
+      const saved = takeSave();
+      if (saved) setEditing((cur) => (cur && (saved.prevId === cur.id || saved.id === cur.id) ? { id: saved.id, customer: saved.customer } : cur));
+    }, []),
+  );
 
   // A saved build opened with EDIT arrives here with its params: prefill every field.
   const ep = useLocalSearchParams<Record<string, string>>();
@@ -236,20 +247,50 @@ export default function InputScreen() {
   const currentError = validate();
   const error = showErrors ? currentError : null;
 
+  const currentParams = (): Record<string, string> => ({
+    w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
+    ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
+    sh: hasWing ? shape : "rect", wp: wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
+    ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
+  });
+
   const generate = () => {
     if (currentError) return setShowErrors(true);
     setShowErrors(false);
     router.push({
       pathname: "/results",
-      params: {
-        w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
-        ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
-        sh: hasWing ? shape : "rect", wp: wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
-        ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
-        ...(editing ? { bid: editing.id, cn: editing.customer } : {}),
-      },
+      params: { ...currentParams(), ...(editing ? { bid: editing.id, cn: editing.customer } : {}) },
     });
   };
+
+  // SAVE while editing: update the saved build in place with the current fields and name.
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const saveEdit = async () => {
+    if (!editing || saving) return;
+    if (currentError) return setShowErrors(true);
+    const name = editing.customer.trim();
+    if (!name) return setSaveMsg("Enter a name for this build.");
+    const params = currentParams();
+    const plan = planFromParams(params, guest);
+    if (!plan) return setShowErrors(true);
+    setShowErrors(false);
+    setSaving(true);
+    try {
+      const saved = await saveBuild(authFetch, { customer: name, summary: buildSummary(plan), params: saveParams(params, plan) }, editing.id);
+      setEditing({ id: saved.id, customer: saved.customer });
+      setSaveMsg(`Saved · ${saved.customer}`);
+    } catch {
+      setSaveMsg("Could not save. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  useEffect(() => {
+    if (!saveMsg) return;
+    const t = setTimeout(() => setSaveMsg(null), 2500);
+    return () => clearTimeout(t);
+  }, [saveMsg]);
 
   if (status === "loading") return <View style={s.root} testID="session-loading" />;
   if (status === "signedOut") return <Redirect href="/login" />;
@@ -320,7 +361,25 @@ export default function InputScreen() {
           <Banner testID="team-invite-banner" title={`@${user.invite} invited you to their team`} text="Join to see, edit and export your team's builds." action="View" actionTestID="team-invite-view-button" onAction={() => router.push("/team")} />
         )}
         {editing && !guest && (
-          <Banner testID="editing-banner" title={`Editing · ${editing.customer}`} action="New build" actionTestID="stop-editing-button" onAction={startNewBuild} />
+          <View style={s.editCard} testID="editing-banner">
+            <View style={s.editRow}>
+              <Text style={s.editLabel}>EDITING SAVED BUILD</Text>
+              <Pressable testID="stop-editing-button" onPress={startNewBuild} style={({ pressed }) => [s.bannerBtn, pressed && s.pressed]} hitSlop={8}>
+                <Text style={s.bannerBtnText}>New build</Text>
+              </Pressable>
+            </View>
+            <Text style={s.editFieldLabel}>Build name</Text>
+            <TextInput
+              testID="edit-build-name-input"
+              value={editing.customer}
+              onChangeText={(v) => setEditing({ ...editing, customer: v })}
+              placeholder="Customer or job name"
+              placeholderTextColor={colors.muted}
+              maxLength={60}
+              style={s.editInput}
+              returnKeyType="done"
+            />
+          </View>
         )}
 
         <SectionLabel title="Dimensions" />
@@ -479,6 +538,12 @@ export default function InputScreen() {
               <Text style={s.errorText}>{error}</Text>
             </View>
           )}
+          {!!saveMsg && (
+            <Text style={s.saveMsg} testID="edit-save-message">{saveMsg}</Text>
+          )}
+          {editing && !guest && (
+            <BigButton testID="edit-save-button" label={saving ? "Saving…" : "Save changes"} variant="info" onPress={saveEdit} />
+          )}
           <BigButton testID="generate-blueprint-button" label="Generate blueprint" onPress={generate} />
         </View>
       </KeyboardStickyView>
@@ -536,5 +601,11 @@ const useStyles = makeStyles((c) => ({
   bannerBtnText: { fontFamily: fonts.textBold, fontSize: 13, color: c.onBrandPrimary },
   errorBox: { marginBottom: 10, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: c.errorSoft },
   errorText: { fontFamily: fonts.textBold, fontSize: 13, color: c.error },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
+  editCard: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: c.brandTertiary, gap: 8 },
+  editRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  editLabel: { fontFamily: fonts.textBold, fontSize: 13, letterSpacing: 1, color: c.onBrandTertiary },
+  editFieldLabel: { fontFamily: fonts.textBold, fontSize: 13, color: c.onSurface },
+  editInput: { minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, paddingHorizontal: 12, fontFamily: fonts.textBold, fontSize: 17, color: c.onSurface },
+  saveMsg: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface, textAlign: "center", marginBottom: 8 },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
 }));
