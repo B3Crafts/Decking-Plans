@@ -1,10 +1,11 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { BigButton, Segmented } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
@@ -58,10 +59,8 @@ export default function SignupScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable testID="signup-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
-          <Text style={s.backText}>BACK</Text>
-        </Pressable>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <BackButton testID="signup-back-button" onPress={back} />
         <Text style={s.title} testID="signup-title">CREATE ACCOUNT</Text>
       </View>
 
@@ -125,15 +124,13 @@ export default function SignupScreen() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
-  backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   backPressed: { backgroundColor: c.surfaceTertiary },
-  backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16 },
   legal: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, lineHeight: 18, marginTop: 16, textAlign: "center" },
   legalLink: { color: c.brand, fontWeight: "700", textDecorationLine: "underline" },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
-  input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
+  input: { borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
   segWrap: { marginTop: 24, marginHorizontal: -16, borderBottomWidth: 2, borderColor: c.border },
   hint: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 12, lineHeight: 18 },
   actions: { marginTop: 32 },

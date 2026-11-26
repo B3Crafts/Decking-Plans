@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only retest of the login username-box fix and the uniform Back buttons (Playwright, 375x667 and 360x640/330 viewports, admin bbengtson plus throwaway guest and leader accounts). LOGIN FIX VERIFIED: the header now scrolls inside the KeyboardAwareScrollView. I simulated keyboards of 290, 326 and 360px at 360x640, focused the password box and scrolled so the password sat above the keyboard. The username box stayed visible every time (top at 174, 33 and 16px; it is prefilled 'bbengtson'). Login inputs and PasswordInput now have a #6C6C70 border (rgb 108,108,112). BACK BUTTONS VERIFIED on 11 screens: login (legacy guest only), signup, forgot, legal, upgrade (guest), delete-account (guest), subscribe (guest), saved, team, results (back-to-entry-button) and notifications (now top-left, no footer BACK). Each one is identical: x=10, y=8, 73x44, chevron plus 'Back' in brand green rgb(44,90,72). Each one goes back correctly, and when opened by deep link it falls back to / (or /login for signup and forgot). On subscribe, a pending leader sees boxed CANCEL SIGN-UP and admin sees START PLANNING, both as intended. REGRESSION PASS: admin login, Menu > Log out to a prefilled box, unticking remember gives an empty box and removes the key, ticking it again prefills, guest signup, leader signup goes to /subscribe, LOG OUT PAY LATER, cancel sign-up, delete account, forgot and signup back. One new visual issue: input borders are now inconsistent.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "signup / forgot / upgrade / delete-account", "issues": [
+        "Inconsistent input borders. PasswordInput now uses the dark c.muted (#6C6C70) border, but the plain TextInputs on the same forms still use the faint c.border (#E5E5EA, 1.17:1 contrast). On signup, NAME, EMAIL, BUSINESS and USERNAME look faint while PASSWORD looks dark. Same on forgot (username and code) vs its password, and on upgrade (promo). References: app/signup.tsx:133, app/forgot.tsx:154, app/upgrade.tsx:91, app/delete-account.tsx:98 (delete-password-input is a plain TextInput with a faint border), src/components/PromoPanel.tsx:257"
+      ]},
+      {"screen": "subscribe", "issues": [
+        "The 'START PLANNING' boxed button reuses testID subscribe-back-button (app/subscribe.tsx:89), the same ID as the real BackButton (line 93). This is not wrong, but tests can't tell the two apart. Consider a separate ID such as subscribe-start-planning-button."
+      ]},
+      {"screen": "all headers (minor, not in scope)", "issues": [
+        "Back buttons are now uniform, but screen titles are not: login, signup, forgot, subscribe and notifications use an all-caps heavy display title, while team, saved, results, delete-account and upgrade's subtitle use Title Case."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/kb290.jpg", ".screenshots/kb326.jpg", ".screenshots/kb360.jpg", ".screenshots/login_prefill_640.jpg"],
+  "action_items": [
+    "Change borderColor from c.border to c.muted on the plain TextInput styles in signup.tsx, forgot.tsx, upgrade.tsx and delete-account.tsx (and optionally PromoPanel) so every input on a form matches PasswordInput and login.",
+    "Optional: rename the START PLANNING testID on subscribe so it no longer shares subscribe-back-button."
+  ],
+  "critical_code_review_comments": [
+    "BackButton.tsx is clean: Pressable with accessibilityRole and accessibilityLabel, minHeight 44, hitSlop 8. All screens use the same canGoBack ? back() : replace(fallback) pattern.",
+    "login.tsx: the header is inside the KeyboardAwareScrollView as intended. The 'backPressed' style name is now only used by the remember toggle and the forgot link, which is a cosmetic naming leftover."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (1 new minor design inconsistency)"},
+  "seed_data_creation": "Created throwaway accounts test_bb53964 (guest) and test_ld54013 (leader). Both were removed through the app (delete-account and cancel-signup), and I confirmed 0 documents remain in Mongo. No wrong passwords were sent to bbengtson.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To simulate a keyboard on web: set the viewport to 360x(640-kb), focus login-password-input, find the scrollable ancestor and add (password bottom + 24 - viewport height) to its scrollTop, then check login-username-input's getBoundingClientRect().top >= 0. Legacy guest status for login-back-button: localStorage guest_mode='true', then go to / and choose Menu > Log in. In the browser automation tool, the admin password is in os.environ['ADMIN_PASSWORD']."
+}

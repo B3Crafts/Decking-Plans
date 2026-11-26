@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { fonts } from "@/src/fonts";
 import { LEGAL, LEGAL_UPDATED, LegalDoc } from "@/src/legal";
 import { makeStyles } from "@/src/theme";
@@ -19,10 +20,8 @@ export default function LegalScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable testID="legal-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.pressed]} hitSlop={8}>
-          <Text style={s.backText}>BACK</Text>
-        </Pressable>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <BackButton testID="legal-back-button" onPress={back} />
         <Text style={s.title} testID="legal-title">{d.title}</Text>
         <Text style={s.updated}>Last updated {LEGAL_UPDATED}</Text>
       </View>
@@ -47,9 +46,7 @@ export default function LegalScreen() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
-  backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   pressed: { opacity: 0.7 },
-  backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   title: { fontFamily: fonts.display, fontSize: 32, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   updated: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 2 },
   scroll: { padding: 16, gap: 12 },

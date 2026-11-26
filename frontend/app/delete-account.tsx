@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -44,10 +45,8 @@ export default function DeleteAccountScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
-        <Pressable testID="delete-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.pressed]} hitSlop={8}>
-          <Text style={s.backText}>BACK</Text>
-        </Pressable>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <BackButton testID="delete-back-button" onPress={back} />
         <Text style={s.title} testID="delete-title">Delete account</Text>
       </View>
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
@@ -87,9 +86,7 @@ export default function DeleteAccountScreen() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
-  backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   pressed: { opacity: 0.7 },
-  backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   title: { fontFamily: fonts.display, fontSize: 32, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16, gap: 12 },
   p: { fontFamily: fonts.text, fontSize: 14, lineHeight: 21, color: c.onSurface },
@@ -98,7 +95,7 @@ const useStyles = makeStyles((c) => ({
   warnBox: { padding: 12, borderLeftWidth: 6, borderColor: c.warning, backgroundColor: c.surfaceSecondary },
   warnText: { fontFamily: fonts.text, fontSize: 13, lineHeight: 19, color: c.onSurface },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 8 },
-  input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
+  input: { borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
   errorBox: { padding: 12, backgroundColor: c.errorSoft, borderLeftWidth: 8, borderColor: c.error },
   errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurface },
   deleteBtn: { minHeight: 56, alignItems: "center", justifyContent: "center", backgroundColor: c.error, marginTop: 8 },

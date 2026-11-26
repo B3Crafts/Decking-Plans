@@ -4,7 +4,8 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BigButton, Segmented } from "@/src/components/ui";
+import { BackButton } from "@/src/components/BackButton";
+import { Segmented } from "@/src/components/ui";
 import { PromoPanel } from "@/src/components/PromoPanel";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -156,7 +157,8 @@ function AdminScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <BackButton testID="notifications-back-button" onPress={back} />
         <Text style={s.kicker}>ADMIN</Text>
         <Text style={s.title} testID="notifications-title">NOTIFICATIONS</Text>
       </View>
@@ -212,9 +214,6 @@ function AdminScreen() {
           renderItem={({ item }) => (tab === "requests" ? renderRequest(item) : renderUser(item as ManagedUser))}
         />
       )}
-      <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-        <BigButton testID="notifications-back-button" label="BACK" variant="dark" onPress={back} />
-      </View>
     </View>
   );
 }
@@ -256,5 +255,4 @@ const useStyles = makeStyles((c) => ({
   empty: { flex: 1, justifyContent: "center", gap: 8 },
   emptyTitle: { fontFamily: fonts.display, fontSize: 22, fontWeight: "900", color: c.onSurface },
   emptyText: { fontFamily: fonts.mono, fontSize: 13, color: c.muted },
-  footer: { paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 2, borderColor: c.border, backgroundColor: c.surface },
 }));

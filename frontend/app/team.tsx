@@ -1,9 +1,9 @@
-import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { BigButton, Card } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -98,10 +98,7 @@ function TeamView() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable testID="team-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.pressed]} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
-          <MaterialDesignIcons name="chevron-left" size={26} color={colors.brand} />
-          <Text style={s.backText}>Back</Text>
-        </Pressable>
+        <BackButton testID="team-back-button" onPress={back} />
         <Text style={s.title} testID="team-title">Team</Text>
         <Text style={s.kicker}>{team?.level === "member" ? "You're a Member · builds are shared with everyone on your team" : "You're a Leader · builds are shared with everyone on your team"}</Text>
       </View>
@@ -221,8 +218,6 @@ function TeamView() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 8 },
-  backBtn: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", minHeight: 44, paddingRight: 8, marginLeft: -6 },
-  backText: { fontFamily: fonts.textBold, fontSize: 16, color: c.brand },
   pressed: { opacity: 0.6 },
   title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },

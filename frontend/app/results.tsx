@@ -1,9 +1,9 @@
-import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
 import { HeaderMenu } from "@/src/components/HeaderMenu";
@@ -118,10 +118,7 @@ export default function ResultsScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <View style={s.headerRow}>
-          <Pressable testID="back-to-entry-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
-            <MaterialDesignIcons name="chevron-left" size={26} color={colors.brand} />
-            <Text style={s.backText}>Back</Text>
-          </Pressable>
+          <BackButton testID="back-to-entry-button" onPress={back} />
           {plan && !guest && (
             <HeaderMenu
               items={[
@@ -214,9 +211,7 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: c.surface },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
-  backBtn: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingRight: 8, marginLeft: -6 },
   backPressed: { opacity: 0.6 },
-  backText: { fontFamily: fonts.textBold, fontSize: 16, color: c.brand },
   title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   scroll: { paddingBottom: 32 },

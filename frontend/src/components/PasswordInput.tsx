@@ -39,7 +39,7 @@ export function PasswordInput({ testID, style, ...rest }: Props) {
 
 const useStyles = makeStyles((c) => ({
   row: { flexDirection: "row", alignItems: "stretch" },
-  input: { flex: 1, borderWidth: 2, borderRightWidth: 0, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
-  eye: { width: 56, minHeight: 56, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary },
+  input: { flex: 1, borderWidth: 2, borderRightWidth: 0, borderColor: c.muted, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
+  eye: { width: 56, minHeight: 56, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary },
   pressed: { backgroundColor: c.surfaceTertiary },
 }));

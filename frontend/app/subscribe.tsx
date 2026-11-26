@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
 import { rcSimulated, useSubscription } from "@/src/revenuecat";
@@ -79,15 +80,17 @@ export default function SubscribeScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         {needsFirstPayment ? (
           <Pressable testID="subscribe-cancel-signup-button" disabled={cancelling} onPress={() => setConfirmCancel(true)} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
             <Text style={s.backText}>{cancelling ? "CANCELLING..." : "CANCEL SIGN-UP"}</Text>
           </Pressable>
-        ) : (
-          <Pressable testID="subscribe-back-button" onPress={full && !needsPayment ? () => router.replace("/") : back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
-            <Text style={s.backText}>{full && !needsPayment ? "START PLANNING" : "BACK"}</Text>
+        ) : full && !needsPayment ? (
+          <Pressable testID="subscribe-back-button" onPress={() => router.replace("/")} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
+            <Text style={s.backText}>START PLANNING</Text>
           </Pressable>
+        ) : (
+          <BackButton testID="subscribe-back-button" onPress={back} />
         )}
         <Text style={s.title} testID="subscribe-title">SUBSCRIPTION</Text>
         {needsFirstPayment && (

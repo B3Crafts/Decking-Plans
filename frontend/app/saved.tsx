@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { deleteBuild, listBuilds, SavedBuild, saveBuild } from "@/src/builds";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -73,10 +74,7 @@ function SavedList() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable testID="saved-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.pressed]} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
-          <MaterialDesignIcons name="chevron-left" size={26} color={colors.brand} />
-          <Text style={s.backText}>Back</Text>
-        </Pressable>
+        <BackButton testID="saved-back-button" onPress={back} />
         <Text style={s.title} testID="saved-title">Saved builds</Text>
         <Text style={s.kicker}>{user?.level === "member" && !user?.team ? "Join a team to see your teammates' builds" : "Shared with everyone on your team"}</Text>
         <View style={s.search}>
@@ -167,8 +165,6 @@ function SavedList() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12 },
-  backBtn: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", minHeight: 44, paddingRight: 8, marginLeft: -6 },
-  backText: { fontFamily: fonts.textBold, fontSize: 16, color: c.brand },
   pressed: { opacity: 0.6 },
   title: { fontFamily: fonts.display, fontSize: 28, color: c.onSurface, letterSpacing: -0.5, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },

@@ -5,6 +5,7 @@ import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BackButton } from "@/src/components/BackButton";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
@@ -60,17 +61,17 @@ export default function LoginScreen() {
 
   return (
     <View style={s.root}>
-      <View style={[s.header, { paddingTop: insets.top + 12 }]}>
+      {/* Header scrolls with the form so the keyboard never pushes the username box behind it. */}
+      <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} bottomOffset={24} keyboardShouldPersistTaps="handled">
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         {status === "guest" && (
-          <Pressable testID="login-back-button" onPress={back} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
-            <Text style={s.backText}>BACK</Text>
-          </Pressable>
+          <BackButton testID="login-back-button" onPress={back} />
         )}
         <Image source={require("../assets/images/icon.png")} style={s.logo} testID="login-logo" accessibilityLabel="Deck-It logo" />
         <Text style={s.title} testID="login-title">DECK-IT</Text>
       </View>
 
-      <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
+      <View style={s.scroll}>
         <Text style={s.label}>USERNAME</Text>
         <TextInput
           testID="login-username-input"
@@ -124,6 +125,7 @@ export default function LoginScreen() {
             <Text style={s.forgotText}>FORGOT PASSWORD?</Text>
           </Pressable>
         </View>
+      </View>
       </KeyboardAwareScrollView>
     </View>
   );
@@ -132,14 +134,12 @@ export default function LoginScreen() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
-  backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   backPressed: { backgroundColor: c.surfaceTertiary },
-  backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   logo: { width: 72, height: 72, borderRadius: 16, marginTop: 8, marginBottom: 8 },
   title: { fontFamily: fonts.display, fontSize: 40, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
-  input: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
+  input: { borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },
   remember: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, marginTop: 12, alignSelf: "flex-start", paddingRight: 8 },
   rememberText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   hint: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 4 },
