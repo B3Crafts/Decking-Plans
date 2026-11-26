@@ -106,6 +106,34 @@ export default function InputScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ep.bid]);
 
+  // NEW BUILD while editing: leave edit mode and put every field back to its starting value.
+  const startNewBuild = () => {
+    setWidth({ ft: "16", in: "0" });
+    setDepth({ ft: "12", in: "0" });
+    setHeight({ ft: "3", in: "0" });
+    setSpacing(16);
+    setBoardType("wood");
+    setPattern("straight");
+    setJoistSize("2x10");
+    setRailing("none");
+    setFooting("concrete");
+    setStairSide("none");
+    setStairPos("center");
+    setStairWidth(48);
+    setLandings(defaultLandings());
+    setAttached(true);
+    setShape("rect");
+    setCorners({});
+    setWingPos("front-left");
+    setWingW({ ft: "8", in: "0" });
+    setWingD({ ft: "8", in: "0" });
+    setWing2W({ ft: "6", in: "0" });
+    setWing2D({ ft: "8", in: "0" });
+    setShowErrors(false);
+    setEditing(null);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
   // Fresh sign-up lands here with ?welcome=1: show a one-time welcome card.
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const welcome = ep.welcome === "1" && !welcomeDismissed;
@@ -267,7 +295,7 @@ export default function InputScreen() {
           <Banner testID="team-invite-banner" title={`@${user.invite} invited you to their team`} text="Join to see, edit and export your team's builds." action="View" actionTestID="team-invite-view-button" onAction={() => router.push("/team")} />
         )}
         {editing && !guest && (
-          <Banner testID="editing-banner" title={`Editing · ${editing.customer}`} action="New build" actionTestID="stop-editing-button" onAction={() => setEditing(null)} />
+          <Banner testID="editing-banner" title={`Editing · ${editing.customer}`} action="New build" actionTestID="stop-editing-button" onAction={startNewBuild} />
         )}
 
         <SectionLabel title="Dimensions" />

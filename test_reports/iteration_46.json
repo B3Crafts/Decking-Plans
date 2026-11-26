@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only test of the 'New build' reset on the editing banner (index.tsx startNewBuild), run at 390x844 as admin bbengtson. A TEST_ResetEdit build was seeded through the API with these values: L-shape front-right, 20'x14'x5', wing 6'x5', freestanding, 12in spacing, 2x12 joists, diamond piers, composite, herringbone, wood railing, stairs on the right at the end, 5' wide, a 4'x4' middle landing, and angled corner 2. Tapping EDIT showed the editing-banner ('Editing · TEST_ResetEdit') and prefilled every field correctly. Tapping stop-editing-button removed the banner and reset every field: 16'0\" x 12'0\" x 3'0\", Rectangle, Ledger, spacing 16 (the spacing control reappears), 2x10, concrete, wood, straight, railing none, stairs none, no corner inputs, area 192.0 sq ft. A validation error that was showing before the reset was hidden. The page scrolled from 900 to 0. Hidden values also reset: L-shape gives wing front-left 8'0\"x8'0\"; U-shape gives wings 8'/8' and 6'/8'; choosing a stair side gives position center, width 48, and all landing toggles off. Regression checks: EDIT again prefilled correctly, and New build → Generate opened results at 16'x12', 192.0 sq ft with no bid in the params, so it won't overwrite the saved build. No bugs found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_ui_edit_reset.py"],
+  "action_items": [
+    "Optional, cosmetic: after EDIT the index route URL keeps the old build's query params (w=240&d=168...) because router.setParams only clears bid/cn. This doesn't affect the form, but startNewBuild (or the edit effect) could clear all the prefill params so the web URL matches the form."
+  ],
+  "critical_code_review_comments": [
+    "The default values are duplicated: they appear once in the useState initialisers and again in startNewBuild (index.tsx:24-66 and 110-135). This could drift later. Consider one DEFAULTS constant or a key-remount of the form.",
+    "index.tsx:94-101: when you EDIT a rect build after an L/U build without a New build in between, the wing values are not reset, because the effect only sets them for l/u/wrap. They are hidden for rect, so the impact is low. This was already the case before this change."
+  ],
+  "updated_files": ["/app/backend/tests/seed_ui_edit_reset.py (new helper: seed/list/delete TEST_ build)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ResetEdit build e10dc4ae83ce4bcc90968cedc425e82e and deleted it afterwards by id. No other data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To log in as admin, read the ADMIN_PASSWORD env var (on the backend process). Never send wrong passwords to bbengtson. seed_ui_edit_reset.py takes list, create '<params json>' or delete <id>. It needs EXPO_PUBLIC_BACKEND_URL exported from frontend/.env. Segmented options expose aria-checked on data-testid '<seg>-<value>'."
+}
