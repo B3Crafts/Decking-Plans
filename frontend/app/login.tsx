@@ -111,7 +111,8 @@ export default function LoginScreen() {
         </Pressable>
         <Text style={s.hint}>You stay signed in on this device for 7 days, or until you log out.</Text>
         {error && (
-          <View style={s.errorBox} testID="login-error">
+          <View style={s.errorBox} testID="login-error" accessibilityRole="alert">
+            <MaterialDesignIcons name="alert-circle" size={28} color={colors.onError} />
             <Text style={s.errorText}>{error}</Text>
           </View>
         )}
@@ -143,8 +144,8 @@ const useStyles = makeStyles((c) => ({
   rememberText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
   hint: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 4 },
   actions: { gap: 12, marginTop: 32 },
-  errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
-  errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
+  errorBox: { marginTop: 16, padding: 16, backgroundColor: c.error, flexDirection: "row", alignItems: "center", gap: 12 },
+  errorText: { flex: 1, fontFamily: fonts.mono, fontSize: 16, lineHeight: 22, fontWeight: "800", color: c.onError },
   forgot: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
   forgotText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.brand, letterSpacing: 1, textDecorationLine: "underline" },
 }));
