@@ -1,3 +1,4 @@
+import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
@@ -101,7 +102,8 @@ export default function SignupScreen() {
           </>
         )}
         {error && (
-          <View style={s.errorBox} testID="signup-error">
+          <View style={s.errorBox} testID="signup-error" accessibilityRole="alert">
+            <MaterialDesignIcons name="alert-circle" size={28} color={colors.onError} />
             <Text style={s.errorText}>{error}</Text>
           </View>
         )}
@@ -135,6 +137,6 @@ const useStyles = makeStyles((c) => ({
   segWrap: { marginTop: 24, marginHorizontal: -16, borderBottomWidth: 2, borderColor: c.border },
   hint: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, marginTop: 12, lineHeight: 18 },
   actions: { marginTop: 32 },
-  errorBox: { marginTop: 16, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },
-  errorText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.error },
+  errorBox: { marginTop: 16, padding: 16, backgroundColor: c.error, flexDirection: "row", alignItems: "center", gap: 12 },
+  errorText: { flex: 1, fontFamily: fonts.mono, fontSize: 16, lineHeight: 22, fontWeight: "800", color: c.onError },
 }));
