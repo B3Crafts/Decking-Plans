@@ -5,6 +5,7 @@ import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { BigButton } from "@/src/components/ui";
@@ -62,7 +63,7 @@ export default function ForgotScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <BackButton testID="forgot-back-button" onPress={back} />
-        <Text style={s.title} testID="forgot-title">RESET PASSWORD</Text>
+        <ScreenTitle testID="forgot-title">RESET PASSWORD</ScreenTitle>
       </View>
 
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
@@ -148,7 +149,6 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
   backPressed: { backgroundColor: c.surfaceTertiary },
-  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },
   input: { borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, color: c.onSurface, fontFamily: fonts.mono, fontSize: 18, paddingHorizontal: 12, minHeight: 56 },

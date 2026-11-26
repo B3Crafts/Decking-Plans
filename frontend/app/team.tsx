@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { BigButton, Card } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
@@ -99,7 +100,7 @@ function TeamView() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <BackButton testID="team-back-button" onPress={back} />
-        <Text style={s.title} testID="team-title">TEAM</Text>
+        <ScreenTitle testID="team-title">TEAM</ScreenTitle>
         <Text style={s.kicker}>{team?.level === "member" ? "You're a Member · builds are shared with everyone on your team" : "You're a Leader · builds are shared with everyone on your team"}</Text>
       </View>
 
@@ -219,7 +220,6 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 8 },
   pressed: { opacity: 0.6 },
-  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   scroll: { paddingTop: 4 },
   loader: { marginTop: 48 },

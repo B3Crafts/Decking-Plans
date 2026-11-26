@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -47,7 +48,7 @@ export default function DeleteAccountScreen() {
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <BackButton testID="delete-back-button" onPress={back} />
-        <Text style={s.title} testID="delete-title">DELETE ACCOUNT</Text>
+        <ScreenTitle testID="delete-title">DELETE ACCOUNT</ScreenTitle>
       </View>
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
         {isAdmin ? (
@@ -87,7 +88,6 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
   pressed: { opacity: 0.7 },
-  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16, gap: 12 },
   p: { fontFamily: fonts.text, fontSize: 14, lineHeight: 21, color: c.onSurface },
   bold: { fontFamily: fonts.textBold },

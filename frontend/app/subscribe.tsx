@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { BigButton } from "@/src/components/ui";
 import { fonts } from "@/src/fonts";
@@ -92,7 +93,7 @@ export default function SubscribeScreen() {
         ) : (
           <BackButton testID="subscribe-back-button" onPress={back} />
         )}
-        <Text style={s.title} testID="subscribe-title">SUBSCRIPTION</Text>
+        <ScreenTitle testID="subscribe-title">SUBSCRIPTION</ScreenTitle>
         {needsFirstPayment && (
           <>
             <Text style={s.hint} testID="subscribe-required-note">Subscribe to finish creating your account. Cancel removes the new account, or log out to pay later.</Text>
@@ -214,7 +215,6 @@ const useStyles = makeStyles((c) => ({
   backBtn: { alignSelf: "flex-start", borderWidth: 2, borderColor: c.border, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
   backPressed: { opacity: 0.7 },
   backText: { fontFamily: fonts.mono, fontSize: 12, fontWeight: "700", color: c.onSurface, letterSpacing: 1 },
-  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16, gap: 12 },
   card: { borderWidth: 2, borderColor: c.border, backgroundColor: c.surfaceSecondary, padding: 16, gap: 8 },
   cardTitle: { fontFamily: fonts.display, fontSize: 22, fontWeight: "900", color: c.onSurface },

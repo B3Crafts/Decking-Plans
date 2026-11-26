@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { noteSave, saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
@@ -91,13 +92,14 @@ export default function ResultsScreen() {
           {plan && !guest && (
             <HeaderMenu
               items={[
+                { key: "home", label: "Home page", icon: "home-outline", testID: "menu-home-button", onPress: () => router.dismissTo("/") },
                 { key: "save", label: buildId ? "Update build" : "Save build", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true },
                 { key: "pdf", label: exporting ? "Creating PDF..." : "Export PDF", icon: "file-pdf-box", testID: "export-pdf-button", onPress: onExport },
               ]}
             />
           )}
         </View>
-        <Text style={s.title} testID="results-title">BLUEPRINT</Text>
+        <ScreenTitle testID="results-title">BLUEPRINT</ScreenTitle>
         <Text style={s.kicker}>{customer ? `Customer · ${customer}` : "Top-down plan"}</Text>
       </View>
 
@@ -181,7 +183,6 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: c.surface },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
   backPressed: { opacity: 0.6 },
-  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4, paddingHorizontal: 4 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   scroll: { paddingBottom: 32 },
   summary: { flexDirection: "row", gap: 8, marginHorizontal: 16, marginBottom: 12 },

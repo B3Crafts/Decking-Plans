@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -48,7 +49,7 @@ export default function HomeScreen() {
   return (
     <View style={s.root}>
       <ScrollView contentContainerStyle={[s.scroll, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
-        <Text style={s.title} testID="home-title">DECK-IT</Text>
+        <ScreenTitle testID="home-title">DECK-IT</ScreenTitle>
         <Text style={s.userTag} numberOfLines={1} testID="home-username">
           {user ? `@${user.username}${user.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}` : "Guest"}
           {guest && user ? " · Guest features" : ""}
@@ -98,7 +99,6 @@ export default function HomeScreen() {
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   scroll: { flexGrow: 1, paddingHorizontal: 20 },
-  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   userTag: { fontFamily: fonts.text, fontSize: 14, color: c.muted, marginTop: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16, marginTop: 32 },
   tile: { width: "48%", aspectRatio: 1, borderRadius: 18, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center", gap: 12, padding: 12, shadowColor: c.shadow, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 2 },

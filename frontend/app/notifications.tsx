@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { Segmented } from "@/src/components/ui";
 import { PromoPanel } from "@/src/components/PromoPanel";
@@ -160,7 +161,7 @@ function AdminScreen() {
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <BackButton testID="notifications-back-button" onPress={back} />
         <Text style={s.kicker}>ADMIN</Text>
-        <Text style={s.title} testID="notifications-title">NOTIFICATIONS</Text>
+        <ScreenTitle testID="notifications-title">NOTIFICATIONS</ScreenTitle>
       </View>
       <Segmented
         testID="admin-tabs"
@@ -222,7 +223,6 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
   kicker: { fontFamily: fonts.mono, fontSize: 12, color: c.brand, letterSpacing: 1.5 },
-  title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   banner: { margin: 16, marginBottom: 0, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.brand },
   bannerText: { fontFamily: fonts.mono, fontSize: 13, fontWeight: "700", color: c.onSurfaceInverse },
   errorBox: { margin: 16, marginBottom: 0, padding: 12, backgroundColor: c.surfaceInverse, borderLeftWidth: 8, borderColor: c.error },

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { HeaderMenu } from "@/src/components/HeaderMenu";
 import { defaultLandings, fromLandings, LandingFields, landingError, LandingsForm, toLandings } from "@/src/components/LandingFields";
@@ -302,7 +303,7 @@ export default function InputScreen() {
         <BackButton testID="planner-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
         <View style={s.headerRow}>
           <View style={s.flex1}>
-            <Text style={s.title} testID="app-title">DECK-IT</Text>
+            <ScreenTitle testID="app-title">DECK-IT</ScreenTitle>
             {guest ? (
               <View style={s.guestBadge} testID="guest-mode-badge">
                 <Text style={s.guestBadgeText}>{needsPayment ? "Subscription needed" : user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
@@ -314,6 +315,7 @@ export default function InputScreen() {
           <HeaderMenu
             badge={isAdmin ? pending : 0}
             items={[
+              { key: "home", label: "Home page", icon: "home-outline", testID: "menu-home-button", onPress: () => router.dismissTo("/") },
               ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
               ...(needsPayment || (!guest && !isAdmin && !user?.fee_exempt) ? [{ key: "subscribe", label: needsPayment ? "Subscribe" : "Subscription", icon: "credit-card-outline", testID: "menu-subscribe-button", onPress: () => router.push("/subscribe") }] : []),
               ...(canUpgrade ? [{ key: "upgrade", label: "Get full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", onPress: () => router.push("/upgrade") }] : []),
