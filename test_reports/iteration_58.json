@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the Dealer/Customer quote toggle on the Blueprint screen (/results, 16'x12' rect plan) at 375x667 on the web preview, as a TEST Leader with 8 of 19 items priced, a TEST Member on the same team, and a TEST Leader with no prices. Every requested check passed. Leader and Member: the toggle (quote-toggle) sits in materials-total and defaults to Dealer (aria-checked). Dealer shows 8 material-<key>-cost lines ($318.50 @ $24.50 and so on), the 'Estimated material cost' label, $1,257.46 (matches the hand-calculated total) and '11 of 19 items have no price yet'. The Dealer PDF (pdf-print-frame contentDocument) has Unit price and Cost columns, 17 $ amounts (8 unit prices + 8 line costs + 1 total) and 'ESTIMATED MATERIAL COST (11 items unpriced) $1,257.46'. Customer hides all line costs, shows the 'Estimated total' label with $1,257.46 and no unpriced note. The Customer PDF has no Unit price/Cost columns, exactly 1 $ amount, and the row 'ESTIMATED TOTAL $1,257.46' (colspan 2+1 matches the 3-column table). Switching back to Dealer brings the line costs back. User with no prices: no total card, no toggle, no costs; the PDF has no price columns, no ESTIMATED row and no $. The Member sees the same toggle and results, and has no Pricing menu item. No deprecated Expo packages in the files reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Blueprint total card", "issues": ["The Segmented 'QUOTE TYPE' field draws its own white, square-cornered panel inside the rounded green total card, so it looks like a box inside a box. Consider a transparent field background in this card.", "The helper note 'Line prices and total, for the office.' sits above the 'Estimated material cost' label in the same small style as the unpriced-count note below the amount, so the hierarchy is unclear."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/quote_setup.py", "/tmp/quote_prices.py", "/tmp/quote_cleanup.py"],
+  "action_items": [
+    "(Product decision, minor) The Customer quote's 'ESTIMATED TOTAL' quietly leaves out unpriced lines (here 11 of 19). The customer gets a lower total with no hint that it is incomplete. Consider warning the dealer on screen in Customer mode, or keeping the Dealer note visible until everything is priced.",
+    "(Minor) If the team has prices but none match the current plan's items, the card and the Customer PDF show a $0.00 total, because planCost returns an object and 'cost &&' is truthy. Consider hiding the total and toggle when cost.priced === 0. Found by code review only, not run.",
+    "(Minor) The quote mode is local state and resets to Dealer on every visit to the Blueprint. That is fine as a safe default; just confirming it is intended."
+  ],
+  "critical_code_review_comments": [
+    "results.tsx:48/176 renders the total card whenever the team has any prices, even when cost.priced is 0, giving a $0.00 quote.",
+    "pdf.ts:114: the Customer total row gives no hint that some items are unpriced.",
+    "pdf.ts:125-137: each export appends a new hidden iframe that is removed after 60s, so several can pile up. Harmless, but tests should read the last frame."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST Leader test_ql790016 (prices set), Member test_qm790016 (on that team) and Leader test_qln790016 (no prices) with promo KrummBoys. All three were deleted afterwards via /api/auth/delete-account (200). bbengtson's prices were not touched. Nothing was added to /app/backend/tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Export PDF is inside the TopBar menu: tap menu-button, then export-pdf-button. On web, read the HTML from the last iframe[data-testid=pdf-print-frame] through contentDocument. Price keys for this rect plan include \"Joists|2x10 x 12'\", \"Deck boards|5/4x6 wood deck board x 16'\", 'Deck screws|2-1/2\" exterior screws' and \"Concrete mix|80 lb bag\". To log in as another user, clear localStorage and reload."
+}

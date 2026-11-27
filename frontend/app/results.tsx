@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BigButton } from "@/src/components/ui";
+import { BigButton, Segmented } from "@/src/components/ui";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { noteSave, saveBuild } from "@/src/builds";
@@ -13,7 +13,7 @@ import { SaveBuildSheet } from "@/src/components/SaveBuildSheet";
 import { ftIn } from "@/src/deck";
 import { buildSummary, planFromParams, saveParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
-import { exportBlueprintPdf } from "@/src/pdf";
+import { exportBlueprintPdf, type QuoteMode } from "@/src/pdf";
 import { money, planCost, priceKey, useTeamPrices } from "@/src/pricing";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -45,7 +45,11 @@ export default function ResultsScreen() {
 
   const { prices } = useTeamPrices();
   const hasPrices = !guest && Object.keys(prices).length > 0;
-  const cost = plan && hasPrices ? planCost(plan.groups, prices) : null;
+  const costAll = plan && hasPrices ? planCost(plan.groups, prices) : null;
+  const cost = costAll && costAll.priced > 0 ? costAll : null; // nothing priced for this deck: no $0.00 quote
+  // Dealer quote: line prices + total (in the office). Customer quote: total only, on screen and in the PDF.
+  const [quote, setQuote] = useState<QuoteMode>("dealer");
+  const showLines = hasPrices && quote === "dealer";
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/planner"));
 
@@ -59,7 +63,7 @@ export default function ResultsScreen() {
     if (!plan || exporting) return;
     setExporting(true);
     try {
-      await exportBlueprintPdf(plan, colors, customer || undefined, hasPrices ? prices : undefined);
+      await exportBlueprintPdf(plan, colors, customer || undefined, cost ? prices : undefined, quote);
     } catch {
       flash("Could not create PDF. Try again.");
     } finally {
@@ -158,7 +162,7 @@ export default function ResultsScreen() {
                       {it.qty}
                       <Text style={s.rowUnit}> {it.unit}</Text>
                     </Text>
-                    {hasPrices && !!prices[priceKey(it)] && (
+                    {showLines && !!prices[priceKey(it)] && (
                       <Text style={s.rowCost} testID={`material-${it.key}-cost`}>
                         {money(prices[priceKey(it)] * it.qty)}
                         <Text style={s.rowUnit}> @ {money(prices[priceKey(it)])}</Text>
@@ -172,9 +176,26 @@ export default function ResultsScreen() {
           )}
           {cost && (
             <View style={s.totalCard} testID="materials-total">
-              <Text style={s.totalLabel}>Estimated material cost</Text>
+              <Segmented
+                label="QUOTE TYPE"
+                testID="quote-toggle"
+                options={[
+                  { label: "Dealer", value: "dealer" },
+                  { label: "Customer", value: "customer" },
+                ]}
+                value={quote}
+                onChange={setQuote}
+              />
+              <Text style={s.totalNote}>{quote === "dealer" ? "Line prices and total, for the office." : "Total only. Export PDF to give the customer a quote without line prices."}</Text>
+              <Text style={s.totalLabel}>{quote === "dealer" ? "Estimated material cost" : "Estimated total"}</Text>
               <Text style={s.totalValue} testID="materials-total-value">{money(cost.total)}</Text>
-              {cost.priced < cost.lines && <Text style={s.totalNote}>{cost.lines - cost.priced} of {cost.lines} items have no price yet</Text>}
+              {cost.priced < cost.lines && (
+                <Text style={[s.totalNote, quote === "customer" && s.totalWarn]} testID="materials-unpriced-note">
+                  {quote === "dealer"
+                    ? `${cost.lines - cost.priced} of ${cost.lines} items have no price yet`
+                    : `Heads up: ${cost.lines - cost.priced} of ${cost.lines} items have no price, so this total is low. Add them in Pricing before sending.`}
+                </Text>
+              )}
             </View>
           )}
           <Text style={s.disclaimer}>Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</Text>
@@ -236,6 +257,7 @@ const useStyles = makeStyles((c) => ({
   totalCard: { marginTop: 16, marginHorizontal: 16, padding: 16, borderRadius: 20, backgroundColor: c.brandTertiary, gap: 4 },
   totalLabel: { fontFamily: fonts.textBold, fontSize: 14, color: c.onBrandTertiary },
   totalValue: { fontFamily: fonts.mono, fontSize: 28, color: c.onBrandTertiary },
+  totalWarn: { fontFamily: fonts.textBold, color: c.error },
   totalNote: { fontFamily: fonts.text, fontSize: 12, color: c.onBrandTertiary },
   rowUnit: { fontFamily: fonts.text, fontSize: 12, color: c.muted },
   disclaimer: { fontFamily: fonts.text, fontSize: 12, color: c.muted, padding: 20, lineHeight: 18 },

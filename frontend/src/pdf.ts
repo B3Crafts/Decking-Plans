@@ -13,7 +13,11 @@ const LOGO_SVG = (bg: string) =>
   `<svg class="logo" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><rect width="1024" height="1024" rx="224" fill="${bg}"/><path fill="#FFFFFF" fill-rule="evenodd" d="M300 250H498A262 262 0 0 1 498 774H420V734H380V694H340V654H300Z M420 370H498A142 142 0 0 1 498 654H420Z"/></svg>`;
 
 
-export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices) {
+// quote "dealer": every line with unit price and cost plus the total; "customer": material list and the total only.
+export type QuoteMode = "dealer" | "customer";
+export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer") {
+  const total = prices ? planCost(plan.groups, prices) : null;
+  const lines = !!prices && quote === "dealer";
   const i = plan.input;
   const date = new Date().toLocaleDateString();
   const sheet = (layer: Layer, title: string) => `
@@ -91,32 +95,31 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
   <div class="page-break"></div>
   <h2>MATERIAL LIST</h2>
   ${plan.warnings.map((w) => `<div class="warn">! ${esc(w)}</div>`).join("")}
-  <table>${prices ? `<tr><th>Item</th><th>Size / spec</th><th class="qty">Qty</th><th class="qty">Unit price</th><th class="qty">Cost</th></tr>` : ""}${plan.groups
+  <table>${lines ? `<tr><th>Item</th><th>Size / spec</th><th class="qty">Qty</th><th class="qty">Unit price</th><th class="qty">Cost</th></tr>` : ""}${plan.groups
     .map(
       (g) =>
-        `<tr><th class="group" colspan="${prices ? 5 : 3}">${g.title}</th></tr>` +
+        `<tr><th class="group" colspan="${lines ? 5 : 3}">${g.title}</th></tr>` +
         g.items
           .map((it) => {
             const p = prices?.[priceKey(it)];
-            const cost = prices ? `<td class="qty">${p ? money(p) : "-"}</td><td class="qty">${p ? money(p * it.qty) : "-"}</td>` : "";
+            const cost = lines ? `<td class="qty">${p ? money(p) : "-"}</td><td class="qty">${p ? money(p * it.qty) : "-"}</td>` : "";
             return `<tr><td><b>${esc(it.name)}</b></td><td>${esc(it.spec)}</td><td class="qty">${it.qty} ${it.unit}</td>${cost}</tr>`;
           })
           .join(""),
     )
     .join("")}${
-    prices
-      ? `<tr><th class="group" colspan="4">ESTIMATED MATERIAL COST${(() => {
-          const c2 = planCost(plan.groups, prices);
-          return c2.priced < c2.lines ? ` (${c2.lines - c2.priced} items unpriced)` : "";
-        })()}</th><th class="group qty">${money(planCost(plan.groups, prices).total)}</th></tr>`
+    total
+      ? lines
+        ? `<tr><th class="group" colspan="4">ESTIMATED MATERIAL COST${total.priced < total.lines ? ` (${total.lines - total.priced} items unpriced)` : ""}</th><th class="group qty">${money(total.total)}</th></tr>`
+        : `<tr><th class="group" colspan="2">ESTIMATED TOTAL</th><th class="group qty">${money(total.total)}</th></tr>`
       : ""
   }</table>
   <div class="disclaimer">Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</div>
   </body></html>`;
 }
 
-export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices) {
-  const html = blueprintHtml(plan, c, customer, prices);
+export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer") {
+  const html = blueprintHtml(plan, c, customer, prices, quote);
   if (Platform.OS === "web") {
     // expo-print on web only prints the current page, so print our HTML from a hidden iframe.
     const frame = document.createElement("iframe");
