@@ -88,6 +88,11 @@ class Token(BaseModel):
     uid: str = ""
 
 
+class InviteReply(BaseModel):
+    username: str
+    decision: str  # "accept" | "decline"
+
+
 class PublicUser(BaseModel):
     username: str
     role: str
@@ -100,6 +105,7 @@ class PublicUser(BaseModel):
     level: str = ""  # "leader" | "member" ("" for guest accounts)
     team: str = ""  # member: username of the Leader whose team they're on
     invite: str = ""  # member: Leader who invited them (pending)
+    invite_replies: list[InviteReply] = []  # leader: Members who answered their invites, until dismissed
     uid: str = ""  # stable account id (payments identity; never reused like usernames)
 
 
@@ -117,6 +123,7 @@ def to_public(u: dict) -> PublicUser:
         level=level_of(u),
         team=u.get("team", ""),
         invite=u.get("team_invite", ""),
+        invite_replies=u.get("invite_replies", []) if level_of(u) == "leader" else [],
         uid=u.get("uid", ""),
     )
 
@@ -543,6 +550,12 @@ async def ack_team_notice(user: PublicUser = Depends(current_user)):
     return user.model_copy(update={"team_notice": ""})
 
 
+@api_router.post("/auth/invite-replies/ack", response_model=PublicUser)
+async def ack_invite_replies(user: PublicUser = Depends(current_user)):
+    await db.users.update_one({"username": user.username}, {"$set": {"invite_replies": []}})
+    return user.model_copy(update={"invite_replies": []})
+
+
 @api_router.post("/auth/notice/ack", response_model=PublicUser)
 async def ack_notice(user: PublicUser = Depends(current_user)):
     await db.users.update_one({"username": user.username}, {"$set": {"notice": ""}})
@@ -874,6 +887,9 @@ async def answer_invite(decision: str, user: PublicUser = Depends(member_user)):
         update["team"] = leader
         update["team_notice"] = ""  # joined a different team: the old "new Leader" notice no longer applies
     await db.users.update_one({"username": user.username}, {"$set": update})
+    # Let the inviting Leader know on their Home screen (kept to the latest 20 replies).
+    reply = {"username": user.username, "decision": decision}
+    await db.users.update_one({"username": leader}, {"$push": {"invite_replies": {"$each": [reply], "$slice": -20}}})
     return {"ok": True, "team": update.get("team", "")}
 
 

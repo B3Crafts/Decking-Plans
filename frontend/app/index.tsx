@@ -19,6 +19,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { guest, needsPayment, needsFirstPayment, paymentChecking, status, user, logout, refresh, authFetch } = useSession();
   const [hiddenNotice, setHiddenNotice] = useState("");
+  const [hiddenReplies, setHiddenReplies] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -53,6 +54,20 @@ export default function HomeScreen() {
     refresh();
   };
 
+  // Leader: who accepted or declined their invites since they last checked.
+  const replies = hiddenReplies ? [] : (user?.invite_replies ?? []);
+  const joined = replies.filter((r) => r.decision === "accept").map((r) => `@${r.username}`);
+  const declined = replies.filter((r) => r.decision === "decline").map((r) => `@${r.username}`);
+  const replyText = [joined.length ? `${joined.join(", ")} joined your team.` : "", declined.length ? `${declined.join(", ")} declined your invite.` : ""]
+    .filter(Boolean)
+    .join(" ");
+  const dismissReplies = async () => {
+    setHiddenReplies(true);
+    await authFetch("/api/auth/invite-replies/ack", { method: "POST" }).catch(() => {});
+    await refresh();
+    setHiddenReplies(false);
+  };
+
   const signOut = async () => {
     await logout();
     router.replace("/login");
@@ -77,6 +92,19 @@ export default function HomeScreen() {
             </View>
             <Pressable testID="team-invite-view" onPress={() => router.push("/team")} style={({ pressed }) => [s.noticeBtn, pressed && s.pressed]} hitSlop={8} accessibilityRole="button">
               <Text style={s.noticeBtnText}>View</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {!!replyText && (
+          <View style={s.notice} testID="invite-replies-notice">
+            <MaterialDesignIcons name={joined.length ? "account-check-outline" : "account-remove-outline"} size={28} color={colors.onBrandTertiary} />
+            <View style={s.noticeBody}>
+              <Text style={s.noticeTitle}>Invite update</Text>
+              <Text style={s.noticeText} testID="invite-replies-text">{replyText}</Text>
+            </View>
+            <Pressable testID="invite-replies-dismiss" onPress={dismissReplies} style={({ pressed }) => [s.noticeBtn, pressed && s.pressed]} hitSlop={8} accessibilityRole="button">
+              <Text style={s.noticeBtnText}>Got it</Text>
             </Pressable>
           </View>
         )}
