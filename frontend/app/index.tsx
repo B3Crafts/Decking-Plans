@@ -9,7 +9,7 @@ import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-type Tile = { key: string; label: string; icon: string; testID: string; locked: boolean; onPress: () => void };
+type Tile = { key: string; label: string; icon: string; testID: string; locked: boolean; badge?: boolean; onPress: () => void };
 
 // Home: big 2x2 grid to the main functions, with Log out centred at the bottom.
 export default function HomeScreen() {
@@ -39,7 +39,7 @@ export default function HomeScreen() {
   const tiles: Tile[] = [
     { key: "new", label: "Create new deck", icon: "plus-box-outline", testID: "home-new-deck-button", locked: false, onPress: () => router.push("/planner") },
     { key: "saved", label: "Saved builds", icon: "folder-outline", testID: "home-saved-builds-button", locked, onPress: gated("/saved") },
-    { key: "team", label: "Teams", icon: "account-group-outline", testID: "home-team-button", locked, onPress: gated("/team") },
+    { key: "team", label: "Teams", icon: "account-group-outline", testID: "home-team-button", locked, badge: !!user?.invite && !guest, onPress: gated("/team") },
     // Pricing fills the 4th spot for team Leaders (the only ones who can set prices).
     ...(!guest && user?.level === "leader"
       ? [{ key: "pricing", label: "Pricing", icon: "currency-usd", testID: "home-pricing-button", locked: false, onPress: gated("/pricing") }]
@@ -102,8 +102,13 @@ export default function HomeScreen() {
               onPress={t.onPress}
               style={({ pressed }) => [s.tile, t.locked && s.tileLocked, pressed && s.pressed]}
               accessibilityRole="button"
-              accessibilityLabel={t.locked ? `${t.label}, locked. Tap to get full access` : t.label}
+              accessibilityLabel={t.locked ? `${t.label}, locked. Tap to get full access` : t.badge ? `${t.label}, 1 pending invite` : t.label}
             >
+              {t.badge && (
+                <View style={s.badge} testID={`${t.testID}-badge`}>
+                  <Text style={s.badgeText}>1</Text>
+                </View>
+              )}
               <MaterialDesignIcons name={t.icon as never} size={44} color={t.locked ? colors.muted : colors.brand} />
               <Text style={[s.tileText, t.locked && s.tileTextLocked]}>{t.label}</Text>
               {t.locked && (
@@ -142,6 +147,8 @@ const useStyles = makeStyles((c) => ({
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16, marginTop: 32 },
   tile: { width: "48%", aspectRatio: 1, borderRadius: 18, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center", gap: 12, padding: 12, shadowColor: c.shadow, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   tileLocked: { opacity: 0.75 },
+  badge: { position: "absolute", top: 12, right: 12, minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 7, alignItems: "center", justifyContent: "center", backgroundColor: c.error },
+  badgeText: { fontFamily: fonts.textBold, fontSize: 14, color: c.onError },
   tileEmpty: { backgroundColor: "transparent", shadowOpacity: 0, elevation: 0 },
   tileText: { fontFamily: fonts.textBold, fontSize: 17, color: c.onSurface, textAlign: "center" },
   tileTextLocked: { color: c.muted },
