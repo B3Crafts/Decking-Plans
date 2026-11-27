@@ -8,7 +8,8 @@ export type Prices = Record<string, number>;
 
 // One price per material item: name + spec without the changing counts/waste notes,
 // e.g. "Joists|2x10 x 12'" or "Deck screws|2-1/2" exterior screws".
-export const priceKey = (it: Pick<MaterialItem, "name" | "spec">) => `${it.name}|${it.spec.replace(/\s*\([^)]*\)/g, "").trim()}`;
+export const priceKey = (it: Pick<MaterialItem, "name" | "spec">) =>
+  `${it.name}|${it.spec.replace(/\s*\([^)]*\)/g, "").replace(/\s*·\s*\d+ rows across [^·]*/g, "").replace(/\s*@\s*\d+" OC/g, "").replace(/\s*·\s*\d+'[^·]* x \d+'[^·]*/g, "").trim()}`;
 
 export const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

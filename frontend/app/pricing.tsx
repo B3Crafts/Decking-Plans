@@ -17,13 +17,26 @@ import { makeStyles, useTheme } from "@/src/theme";
 
 type Row = { key: string; name: string; spec: string; unit: string };
 
-// Common decks so the list has the usual items even before the team has saved builds.
-const BASE = { w: "192", d: "144", h: "36", sp: "16", js: "2x10", ft: "concrete", spos: "center", sw: "48", at: "1", sh: "rect" };
-const SAMPLES = [
-  { ...BASE, bt: "wood", rl: "wood", ss: "front" },
-  { ...BASE, bt: "composite", rl: "aluminum", ss: "front", js: "2x8" },
-  { ...BASE, bt: "wood", rl: "none", ss: "none", js: "2x12", ft: "diamond" },
-];
+// Common decks so every usual item and stock length can be priced, even before the team has saved builds:
+// every joist size across deck widths/depths of 6'-20', both board types, railings, stairs and several heights.
+const BASE = { spos: "center", sw: "48", at: "1", sh: "rect" };
+const FEET = [6, 8, 10, 12, 14, 16, 18, 20];
+const SAMPLES = ["2x8", "2x10", "2x12"].flatMap((js, j) =>
+  FEET.flatMap((wf, a) =>
+    FEET.map((df, b) => ({
+      ...BASE,
+      js,
+      w: String(wf * 12),
+      d: String(df * 12),
+      h: String([24, 36, 60, 96, 120][(a + b + j) % 5]),
+      sp: ["12", "16", "24"][(a + j) % 3],
+      bt: (a + b) % 2 ? "composite" : "wood",
+      rl: ["none", "wood", "aluminum"][(a + b + j) % 3],
+      ft: b % 2 ? "diamond" : "concrete",
+      ss: ["none", "front", "left"][(a + 2 * b) % 3],
+    })),
+  ),
+);
 
 // Leader-only price list: one price per material item, shown with costs on the team's blueprints and PDFs.
 export default function PricingScreen() {
