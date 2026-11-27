@@ -4,6 +4,7 @@ import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { BigButton, Segmented } from "@/src/components/ui";
@@ -43,7 +44,9 @@ export default function UpgradeScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="upgrade-back-button" onPress={back} />
+        <TopBar>
+          <BackButton testID="upgrade-back-button" onPress={back} />
+        </TopBar>
         <ScreenTitle testID="upgrade-title">GET FULL ACCESS</ScreenTitle>
       </View>
 

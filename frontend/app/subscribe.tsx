@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { BigButton } from "@/src/components/ui";
@@ -82,17 +83,19 @@ export default function SubscribeScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        {needsFirstPayment ? (
-          <Pressable testID="subscribe-cancel-signup-button" disabled={cancelling} onPress={() => setConfirmCancel(true)} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
-            <Text style={s.backText}>{cancelling ? "CANCELLING..." : "CANCEL SIGN-UP"}</Text>
-          </Pressable>
-        ) : full && !needsPayment ? (
-          <Pressable testID="subscribe-back-button" onPress={() => router.replace("/")} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
-            <Text style={s.backText}>START PLANNING</Text>
-          </Pressable>
-        ) : (
-          <BackButton testID="subscribe-back-button" onPress={back} />
-        )}
+        <TopBar>
+          {needsFirstPayment ? (
+            <Pressable testID="subscribe-cancel-signup-button" disabled={cancelling} onPress={() => setConfirmCancel(true)} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
+              <Text style={s.backText}>{cancelling ? "CANCELLING..." : "CANCEL SIGN-UP"}</Text>
+            </Pressable>
+          ) : full && !needsPayment ? (
+            <Pressable testID="subscribe-back-button" onPress={() => router.replace("/")} style={({ pressed }) => [s.backBtn, pressed && s.backPressed]} hitSlop={8}>
+              <Text style={s.backText}>START PLANNING</Text>
+            </Pressable>
+          ) : (
+            <BackButton testID="subscribe-back-button" onPress={back} />
+          )}
+        </TopBar>
         <ScreenTitle testID="subscribe-title">SUBSCRIPTION</ScreenTitle>
         {needsFirstPayment && (
           <>

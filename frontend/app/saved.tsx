@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { deleteBuild, listBuilds, SavedBuild, saveBuild } from "@/src/builds";
@@ -75,7 +76,9 @@ function SavedList() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="saved-back-button" onPress={back} />
+        <TopBar>
+          <BackButton testID="saved-back-button" onPress={back} />
+        </TopBar>
         <ScreenTitle testID="saved-title">SAVED BUILDS</ScreenTitle>
         <Text style={s.kicker}>{user?.level === "member" && !user?.team ? "Join a team to see your teammates' builds" : "Shared with everyone on your team"}</Text>
         <View style={s.search}>

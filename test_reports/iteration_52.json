@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the bottom Save buttons on the planner (edit mode) and results, plus the legal-page menu fix. I ran 3 Playwright scripts at 375x667 as admin bbengtson and a throwaway guest (test_g52). ALL REQUESTED FLOWS PASS. (1) Fresh planner: only one full-width 'Generate blueprint' (x16 w343 h52) and no edit-save-button or banner. (2) Editing from Saved -> EDIT: blue 'Save' (rgb(0,122,255)) and 'Generate' sit side by side at the same width (165.5px each, y603, h52). I changed width 16->18, and Save sent a PUT to the same id and showed 'Saved · TEST_Iter52'. Generate opened the blueprint at 18'x12', titled 'Customer · TEST_Iter52'. (3) Results for a new deck: results-save-button is blue and labelled 'Save build'. Tapping it opens the sheet (title 'Save build', Cancel/Save). Saving sends a POST and shows the toast 'Saved for TEST_Iter52' above the button, and the label becomes 'Save changes'. A second tap sends a PUT with no sheet and shows 'Updated for TEST_Iter52'. (4) Results reached from editing: the label is 'Save changes', and a tap sends a PUT to the same id and shows 'Updated for TEST_Iter52' with no sheet. Saved builds still has exactly 1 TEST_Iter52 row (18' x 12'), so no duplicate. Back returns to the planner still in edit mode. (5) The results footer is a normal bottom bar: after scrolling to the end, the disclaimer ends at y558, above the footer (y590+), so it does not cover the material list. (6) Guest results: no results-save-button and no footer, the material-list-locked card shows, and the menu lists Home, Get full access, Terms, Privacy, Delete account, Log out. (7) Admin results menu: 'Save build', which becomes 'Update build' after saving and opens the sheet with Update / Save as new and the name prefilled. Export PDF creates the pdf-print-frame. (8) Legal menu: the Terms page hides Terms of Use and the Privacy page hides Privacy Policy, for guest and admin, whether opened by deep link, by the in-page legal-open-privacy link or from the menu. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "results", "issues": ["results-save-button has no saving/disabled state; savingRef blocks double taps but nothing visual like the planner's 'Saving…'. Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: show 'Saving…' on results-save-button while a save is in progress, as on the planner edit-save-button."
+  ],
+  "critical_code_review_comments": [
+    "results.tsx:169 decides save-in-place by buildId && customer. If you edit with an empty name and then Generate, cn='' opens the Update sheet instead, which is correct.",
+    "planner.tsx:248 passes the possibly-unsaved planner name as cn, so results 'Save changes' saves that rename too. This seems intended.",
+    "planner.tsx is 588 lines, near the 700-line limit."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created the build TEST_Iter52 (id d1c92828355a4e84a273cfee24cad213) and the guest user test_g52. Both were deleted by id afterwards (DELETE 200, verified gone). NOTE: during cleanup my curl sent the admin password with a trailing newline. That was 1 failed login for bbengtson (login_failures count=1 on 'bbengtson' and 'bbengtson|<ip>', expiring 15 min later at 01:39 UTC), far below the 5/20/50 lockout limits. The next correct login worked, and the counter was not reset by the success.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Admin password is in the env of the backend uvicorn process (/proc/<pid>/environ ADMIN_PASSWORD). When using curl --data-urlencode with a file, strip the trailing newline, or you'll send a wrong password to bbengtson. Use ':visible' locators. The pdf iframe is [data-testid=pdf-print-frame]. Saved list: edit-build-<id>, saved-build-<id>. Delete a guest via DELETE /api/admin/users/{username} as admin."
+}

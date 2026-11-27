@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { fonts } from "@/src/fonts";
@@ -22,7 +23,9 @@ export default function LegalScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="legal-back-button" onPress={back} />
+        <TopBar>
+          <BackButton testID="legal-back-button" onPress={back} />
+        </TopBar>
         <ScreenTitle testID="legal-title">{d.title.toUpperCase()}</ScreenTitle>
         <Text style={s.updated}>Last updated {LEGAL_UPDATED}</Text>
       </View>

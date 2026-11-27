@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { BigButton, Card } from "@/src/components/ui";
@@ -99,7 +100,9 @@ function TeamView() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="team-back-button" onPress={back} />
+        <TopBar>
+          <BackButton testID="team-back-button" onPress={back} />
+        </TopBar>
         <ScreenTitle testID="team-title">TEAM</ScreenTitle>
         <Text style={s.kicker}>{team?.level === "member" ? "You're a Member · builds are shared with everyone on your team" : "You're a Leader · builds are shared with everyone on your team"}</Text>
       </View>

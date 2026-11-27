@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { BigButton } from "@/src/components/ui";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { noteSave, saveBuild } from "@/src/builds";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
-import { HeaderMenu } from "@/src/components/HeaderMenu";
+import { TopBar } from "@/src/components/AppMenu";
 import { SaveBuildSheet } from "@/src/components/SaveBuildSheet";
 import { ftIn } from "@/src/deck";
 import { buildSummary, planFromParams, saveParams } from "@/src/deck-params";
@@ -87,18 +88,18 @@ export default function ResultsScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <View style={s.headerRow}>
+        <TopBar
+          extra={
+            plan && !guest
+              ? [
+                  { key: "save", label: buildId ? "Update build" : "Save build", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true },
+                  { key: "pdf", label: exporting ? "Creating PDF..." : "Export PDF", icon: "file-pdf-box", testID: "export-pdf-button", onPress: onExport },
+                ]
+              : []
+          }
+        >
           <BackButton testID="back-to-entry-button" onPress={back} />
-          {plan && !guest && (
-            <HeaderMenu
-              items={[
-                { key: "home", label: "Home page", icon: "home-outline", testID: "menu-home-button", onPress: () => router.dismissTo("/") },
-                { key: "save", label: buildId ? "Update build" : "Save build", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true },
-                { key: "pdf", label: exporting ? "Creating PDF..." : "Export PDF", icon: "file-pdf-box", testID: "export-pdf-button", onPress: onExport },
-              ]}
-            />
-          )}
-        </View>
+        </TopBar>
         <ScreenTitle testID="results-title">BLUEPRINT</ScreenTitle>
         <Text style={s.kicker}>{customer ? `Customer · ${customer}` : "Top-down plan"}</Text>
       </View>
@@ -156,11 +157,17 @@ export default function ResultsScreen() {
         </ScrollView>
       )}
 
-      {toast && (
+      {(toast || (plan && !guest)) && (
         <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-          <View style={s.toast} testID="save-toast">
-            <Text style={s.toastText}>{toast}</Text>
-          </View>
+          {toast && (
+            <View style={s.toast} testID="save-toast">
+              <Text style={s.toastText}>{toast}</Text>
+            </View>
+          )}
+          {plan && !guest && (
+            // Same blue Save as the planner: updates an existing build in place, or asks for a name first.
+            <BigButton testID="results-save-button" label={buildId ? "Save changes" : "Save build"} variant="info" onPress={() => (buildId && customer ? onSave(customer, false) : setSheetOpen(true))} />
+          )}
         </View>
       )}
       <SaveBuildSheet key={`${sheetOpen}-${customer}`} visible={sheetOpen} initialName={customer} canUpdate={!!buildId} onClose={() => setSheetOpen(false)} onSave={onSave} />
@@ -181,7 +188,6 @@ function Stat({ label, value, testID }: { label: string; value: string; testID: 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: c.surface },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
   backPressed: { opacity: 0.6 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   scroll: { paddingBottom: 32 },
@@ -205,7 +211,7 @@ const useStyles = makeStyles((c) => ({
   disclaimer: { fontFamily: fonts.text, fontSize: 12, color: c.muted, padding: 20, lineHeight: 18 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   emptyText: { fontFamily: fonts.text, fontSize: 16, color: c.muted },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
   locked: { marginTop: 16, marginHorizontal: 16, padding: 16, borderRadius: 20, backgroundColor: c.brandTertiary, gap: 6 },
   lockedTitle: { fontFamily: fonts.display, fontSize: 17, color: c.onBrandTertiary },
   lockedText: { fontFamily: fonts.text, fontSize: 13, color: c.onSurface, lineHeight: 19 },

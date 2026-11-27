@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { Segmented } from "@/src/components/ui";
@@ -159,7 +160,9 @@ function AdminScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="notifications-back-button" onPress={back} />
+        <TopBar>
+          <BackButton testID="notifications-back-button" onPress={back} />
+        </TopBar>
         <Text style={s.kicker}>ADMIN</Text>
         <ScreenTitle testID="notifications-title">NOTIFICATIONS</ScreenTitle>
       </View>

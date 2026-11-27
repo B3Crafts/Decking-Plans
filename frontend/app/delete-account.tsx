@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { fonts } from "@/src/fonts";
@@ -47,7 +48,9 @@ export default function DeleteAccountScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="delete-back-button" onPress={back} />
+        <TopBar>
+          <BackButton testID="delete-back-button" onPress={back} />
+        </TopBar>
         <ScreenTitle testID="delete-title">DELETE ACCOUNT</ScreenTitle>
       </View>
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">

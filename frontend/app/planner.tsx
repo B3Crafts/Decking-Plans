@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
-import { HeaderMenu } from "@/src/components/HeaderMenu";
+import { TopBar } from "@/src/components/AppMenu";
 import { defaultLandings, fromLandings, LandingFields, landingError, LandingsForm, toLandings } from "@/src/components/LandingFields";
 import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
 import { deckShape, encodeCorners, encodeLandings, ftIn, parseCorners, NO_LANDINGS, parseLandings } from "@/src/deck";
@@ -65,26 +65,17 @@ export default function InputScreen() {
   const [attached, setAttached] = useState(DEFAULTS.attached);
   const [shape, setShape] = useState(DEFAULTS.shape);
   const [corners, setCorners] = useState<Record<number, { ft: string; in: string }>>({}); // angled corner cuts
-  const { guest, needsPayment, needsFirstPayment, status, user, logout, refresh, authFetch, ackNotice } = useSession();
-  const [pending, setPending] = useState(0);
-  const isAdmin = user?.role === "admin";
+  const { guest, needsPayment, needsFirstPayment, status, user, refresh, authFetch, ackNotice } = useSession();
   const monthly = useSubscription().offerings?.current?.monthly?.product.priceString;
   const fee = monthly ? `${monthly}/month` : "the monthly fee";
   const canUpgrade = guest && !!user && (user.access_request === "none" || user.access_request === "denied");
 
-  // Re-check account on focus (picks up approvals) and load the admin's pending-request count.
+  // Re-check account on focus (picks up approvals).
   useFocusEffect(
     useCallback(() => {
-      if (status !== "user") return;
-      refresh();
-      if (isAdmin) {
-        authFetch("/api/admin/requests")
-          .then((r) => (r.ok ? r.json() : []))
-          .then((list: unknown[]) => setPending(list.length))
-          .catch(() => {});
-      }
+      if (status === "user") refresh();
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [status, isAdmin]),
+    }, [status]),
   );
   const [wingPos, setWingPos] = useState(DEFAULTS.wingPos);
   const [wingW, setWingW] = useState(DEFAULTS.wingW);
@@ -177,12 +168,6 @@ export default function InputScreen() {
     if (show) return;
     setWelcomeDismissed(true);
     router.setParams({ welcome: undefined });
-  };
-
-  const signOut = async () => {
-    setWelcome(false);
-    await logout();
-    router.replace("/login");
   };
 
   const w = toIn(width.ft, width.in);
@@ -300,36 +285,17 @@ export default function InputScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="planner-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-        <View style={s.headerRow}>
-          <View style={s.flex1}>
-            <ScreenTitle testID="app-title">DECK-IT</ScreenTitle>
-            {guest ? (
-              <View style={s.guestBadge} testID="guest-mode-badge">
-                <Text style={s.guestBadgeText}>{needsPayment ? "Subscription needed" : user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
-              </View>
-            ) : (
-              <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}{user?.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}</Text>
-            )}
+        <TopBar>
+          <BackButton testID="planner-back-button" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+        </TopBar>
+        <ScreenTitle testID="app-title">DECK-IT</ScreenTitle>
+        {guest ? (
+          <View style={s.guestBadge} testID="guest-mode-badge">
+            <Text style={s.guestBadgeText}>{needsPayment ? "Subscription needed" : user?.access_request === "pending" ? "Approval pending" : "Guest mode"}</Text>
           </View>
-          <HeaderMenu
-            badge={isAdmin ? pending : 0}
-            items={[
-              { key: "home", label: "Home page", icon: "home-outline", testID: "menu-home-button", onPress: () => router.dismissTo("/") },
-              ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", onPress: () => router.push("/notifications") }] : []),
-              ...(needsPayment || (!guest && !isAdmin && !user?.fee_exempt) ? [{ key: "subscribe", label: needsPayment ? "Subscribe" : "Subscription", icon: "credit-card-outline", testID: "menu-subscribe-button", onPress: () => router.push("/subscribe") }] : []),
-              ...(canUpgrade ? [{ key: "upgrade", label: "Get full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", onPress: () => router.push("/upgrade") }] : []),
-              ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", onPress: () => router.push("/team") }] : []),
-              ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", onPress: () => router.push("/saved") }] : []),
-              { key: "terms", label: "Terms of Use", icon: "file-document-outline", testID: "menu-terms-button", onPress: () => router.push({ pathname: "/legal", params: { doc: "terms" } }) },
-              { key: "privacy", label: "Privacy Policy", icon: "shield-account-outline", testID: "menu-privacy-button", onPress: () => router.push({ pathname: "/legal", params: { doc: "privacy" } }) },
-              ...(user && !isAdmin ? [{ key: "delete", label: "Delete account", icon: "account-remove-outline", testID: "menu-delete-account-button", onPress: () => router.push("/delete-account") }] : []),
-              user
-                ? { key: "auth", label: "Log out", icon: "logout", testID: "login-button", onPress: signOut, accent: true }
-                : { key: "auth", label: "Log in", icon: "login", testID: "login-button", onPress: () => router.push("/login"), accent: true },
-            ]}
-          />
-        </View>
+        ) : (
+          <Text style={s.userTag} numberOfLines={1} testID="header-username">@{user?.username}{user?.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}</Text>
+        )}
       </View>
 
       <KeyboardAwareScrollView ref={scrollRef} contentContainerStyle={s.scroll} bottomOffset={96} keyboardShouldPersistTaps="handled">
@@ -543,10 +509,18 @@ export default function InputScreen() {
           {!!saveMsg && (
             <Text style={s.saveMsg} testID="edit-save-message">{saveMsg}</Text>
           )}
-          {editing && !guest && (
-            <BigButton testID="edit-save-button" label={saving ? "Saving…" : "Save changes"} variant="info" onPress={saveEdit} />
+          {editing && !guest ? (
+            <View style={s.btnRow}>
+              <View style={s.flex1}>
+                <BigButton testID="edit-save-button" label={saving ? "Saving…" : "Save"} variant="info" onPress={saveEdit} />
+              </View>
+              <View style={s.flex1}>
+                <BigButton testID="generate-blueprint-button" label="Generate" onPress={generate} />
+              </View>
+            </View>
+          ) : (
+            <BigButton testID="generate-blueprint-button" label="Generate blueprint" onPress={generate} />
           )}
-          <BigButton testID="generate-blueprint-button" label="Generate blueprint" onPress={generate} />
         </View>
       </KeyboardStickyView>
     </View>
@@ -573,7 +547,6 @@ function Banner(props: { testID: string; titleTestID?: string; textTestID?: stri
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   header: { paddingHorizontal: 16, paddingBottom: 8, backgroundColor: c.surface },
-  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   userTag: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2 },
   guestBadge: { alignSelf: "flex-start", backgroundColor: c.brandTertiary, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 4 },
@@ -608,6 +581,7 @@ const useStyles = makeStyles((c) => ({
   editLabel: { fontFamily: fonts.textBold, fontSize: 13, letterSpacing: 1, color: c.onBrandTertiary },
   editFieldLabel: { fontFamily: fonts.textBold, fontSize: 13, color: c.onSurface },
   editInput: { minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, paddingHorizontal: 12, fontFamily: fonts.textBold, fontSize: 17, color: c.onSurface },
+  btnRow: { flexDirection: "row", gap: 12 },
   saveMsg: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface, textAlign: "center", marginBottom: 8 },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
 }));
