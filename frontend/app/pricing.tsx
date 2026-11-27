@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -52,6 +52,7 @@ export default function PricingScreen() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [unpricedOnly, setUnpricedOnly] = useState(false);
 
   useEffect(() => {
     if (status !== "user" || !full) return;
@@ -85,11 +86,16 @@ export default function PricingScreen() {
   // Search: every typed word must appear in the item name, size/spec or group (e.g. "2x10 12" or "screws").
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return groups;
+    if (!words.length && !unpricedOnly) return groups;
+    // "Unpriced only" uses the saved prices, so a row stays put while you type its price and drops off after saving.
     return groups
-      .map((g) => ({ ...g, rows: g.rows.filter((r) => words.every((w) => `${r.name} ${r.spec} ${g.title}`.toLowerCase().includes(w))) }))
+      .map((g) => ({
+        ...g,
+        rows: g.rows.filter((r) => (!unpricedOnly || !prices[r.key]) && words.every((w) => `${r.name} ${r.spec} ${g.title}`.toLowerCase().includes(w))),
+      }))
       .filter((g) => g.rows.length);
-  }, [groups, query]);
+  }, [groups, query, unpricedOnly, prices]);
+  const unpricedCount = useMemo(() => groups.reduce((n, g) => n + g.rows.filter((r) => !prices[r.key]).length, 0), [groups, prices]);
 
   useEffect(() => {
     if (!msg) return;
@@ -153,13 +159,26 @@ export default function PricingScreen() {
             </Pressable>
           )}
         </View>
+        <View style={s.filterRow}>
+          <Text style={s.filterText}>Show unpriced only{loaded ? ` (${unpricedCount})` : ""}</Text>
+          <Switch
+            testID="pricing-unpriced-switch"
+            value={unpricedOnly}
+            onValueChange={setUnpricedOnly}
+            trackColor={{ true: colors.brand, false: colors.surfaceTertiary }}
+            thumbColor={colors.surface}
+            accessibilityLabel="Show unpriced items only"
+          />
+        </View>
       </View>
       {!loaded || !canEdit ? (
         <ActivityIndicator style={s.loading} color={colors.brand} />
       ) : (
         <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: 24 }} bottomOffset={24} keyboardShouldPersistTaps="handled">
           {shown.length === 0 && (
-            <Text style={s.empty} testID="pricing-search-empty">No items match “{query.trim()}”.</Text>
+            <Text style={s.empty} testID="pricing-search-empty">
+              {unpricedOnly && !query.trim() ? "Every item has a price. Nice work!" : `No ${unpricedOnly ? "unpriced " : ""}items match “${query.trim()}”.`}
+            </Text>
           )}
           {shown.map((g) => (
             <View key={g.title} style={s.group} testID={`pricing-group-${g.title.toLowerCase()}`}>
@@ -205,6 +224,8 @@ const useStyles = makeStyles((c) => ({
   loading: { marginTop: 48 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, minHeight: 48, borderRadius: 14, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, paddingHorizontal: 12 },
   searchInput: { flex: 1, fontFamily: fonts.text, fontSize: 16, color: c.onSurface, paddingVertical: 10 },
+  filterRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, marginTop: 4 },
+  filterText: { fontFamily: fonts.textBold, fontSize: 15, color: c.onSurface },
   empty: { fontFamily: fonts.text, fontSize: 15, color: c.muted, textAlign: "center", marginTop: 32, paddingHorizontal: 24 },
   group: { marginTop: 16, marginHorizontal: 16, borderRadius: 20, backgroundColor: c.surfaceSecondary, paddingTop: 12, overflow: "hidden" },
   groupTitle: { fontFamily: fonts.display, fontSize: 17, color: c.onSurface, paddingHorizontal: 16, paddingBottom: 4 },
