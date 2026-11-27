@@ -848,15 +848,10 @@ async def transfer_leadership(body: InviteIn, user: PublicUser = Depends(leader_
     await db.users.update_one({"username": username}, {"$set": {"team_notice": ""}})
     # The team's price list follows the Leader role.
     old_prices = await db.team_prices.find_one({"_id": user.username})
-    if old_prices and old_prices.get("items"):
-        await db.team_prices.update_one({"_id": username}, {"$set": {"items": old_prices["items"], "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
-        await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": []}})
+    if old_prices and (old_prices.get("items") or old_prices.get("dealer_markup") or old_prices.get("customer_markup")):
+        await db.team_prices.update_one({"_id": username}, {"$set": {"items": old_prices.get("items", []), "dealer_markup": old_prices.get("dealer_markup", 0), "customer_markup": old_prices.get("customer_markup", 0), "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+        await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": [], "dealer_markup": 0, "customer_markup": 0}})
     await db.users.update_many({"team_invite": user.username}, {"$set": {"team_invite": username}})
-    # The team's price list follows the Leader role.
-    old_prices = await db.team_prices.find_one({"_id": user.username})
-    if old_prices and old_prices.get("items"):
-        await db.team_prices.update_one({"_id": username}, {"$set": {"items": old_prices["items"], "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
-        await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": []}})
     return TeamPerson(username=username, name=target.get("name", ""))
 
 
@@ -911,11 +906,15 @@ async def team_owners(user: PublicUser) -> List[str]:
 # --- Team pricing: the Leader sets a price per material item; the whole team sees costs. ---
 class PricesIn(BaseModel):
     prices: dict[str, float] = Field(default_factory=dict)
+    dealer_markup: float = Field(0, ge=0, le=1000)  # percent added on top of material cost
+    customer_markup: float = Field(0, ge=0, le=1000)
 
 
 class PricesOut(BaseModel):
     prices: dict[str, float]
     can_edit: bool
+    dealer_markup: float = 0
+    customer_markup: float = 0
 
 
 async def pricing_leader(user: PublicUser) -> str | None:
@@ -933,7 +932,8 @@ async def get_prices(user: PublicUser = Depends(full_user)):
     leader = await pricing_leader(user)
     doc = await db.team_prices.find_one({"_id": leader}) if leader else None
     # Stored as a list: item keys contain dots and quotes, which Mongo field names don't like.
-    return PricesOut(prices={x["k"]: x["v"] for x in (doc or {}).get("items", [])}, can_edit=user.level == "leader")
+    d = doc or {}
+    return PricesOut(prices={x["k"]: x["v"] for x in d.get("items", [])}, can_edit=user.level == "leader", dealer_markup=d.get("dealer_markup", 0), customer_markup=d.get("customer_markup", 0))
 
 
 @api_router.put("/team/prices", response_model=PricesOut)
@@ -946,8 +946,8 @@ async def put_prices(body: PricesIn, user: PublicUser = Depends(leader_user)):
         if not k or not (0 < v <= 1_000_000):
             continue  # blank / zero clears that item's price
         clean[k] = round(float(v), 2)
-    await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": [{"k": k, "v": v} for k, v in clean.items()], "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
-    return PricesOut(prices=clean, can_edit=True)
+    await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": [{"k": k, "v": v} for k, v in clean.items()], "dealer_markup": round(body.dealer_markup, 2), "customer_markup": round(body.customer_markup, 2), "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+    return PricesOut(prices=clean, can_edit=True, dealer_markup=round(body.dealer_markup, 2), customer_markup=round(body.customer_markup, 2))
 
 
 async def team_owner_ok(user: PublicUser, owner: str) -> bool:

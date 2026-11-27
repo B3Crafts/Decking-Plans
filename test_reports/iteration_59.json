@@ -1,0 +1,37 @@
+{
+  "summary": "Tested dealer/customer markup end to end. Backend: 15/16 tests in tests/test_team_pricing.py pass. One edge bug: markups are lost on POST /team/transfer when the team has no item prices yet. Pricing page: the Markup card saves and reloads correctly (20/35), and non-numeric input is filtered. Blueprint Dealer mode is correct ($435 subtotal, Markup 20% $87, Dealer total $522). Customer mode total is correct ($587.25 = 435 x 1.35) BUT it also shows the 'Material cost' and 'Markup 35%' lines, which breaks the rule that the markup is never shown separately on the customer side. PDF HTML (captured from the web export iframe) is correct: dealer has MATERIAL COST / Markup 20% / DEALER TOTAL; customer has only ESTIMATED TOTAL $587.25 with no line prices or markup. With 0% markups the card looks as before. Web UI bug: the '%' suffix of the markup inputs sits off-screen (x=378 in a 375px viewport). No deprecated Expo packages found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/team/transfer", "issue": "Markups move only inside `if old_prices and old_prices.get('items')`. A Leader who set markups but has no item prices yet loses them on transfer: the new Leader gets 0/0. Repro: test_markups_without_prices_follow_transfer. server.py:850-853"},
+      {"endpoint": "POST /api/team/transfer", "issue": "Duplicate dead block: the price move is repeated at server.py:855-859. Old items are already [] by then, so it does nothing. Remove it."},
+      {"endpoint": "PUT /api/team/prices", "issue": "Full replace: leaving out dealer_markup/customer_markup resets them to 0. The current app always sends both, so this is fine, but any future caller that sends only prices will wipe the markups silently."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "results.tsx quote total card (Customer mode)", "issue": "With customer markup > 0, Customer mode shows 'Material cost $435.00' and 'Markup 35% $152.25' (testIDs materials-subtotal and materials-markup render). The condition at results.tsx:192 is `markupPct > 0`; it should be `quote === 'dealer' && markupPct > 0`.", "testID": "materials-subtotal / materials-markup", "priority": "HIGH"},
+      {"component": "pricing.tsx markup inputs (web)", "issue": "The TextInput keeps its default web width (~189px) inside the 104px priceBox, so the '%' suffix renders at x=378, off-screen in a 375px viewport, and the input overflows the box. Fix: add minWidth: 0 / width: 0 to priceInput (with flex: 1), or put the % before the input as with $. pricing.tsx:194-206, 272", "testID": "markup-input-dealer / markup-input-customer", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_team_pricing.py", "/app/test_reports/pytest/pytest_markup.xml"],
+  "action_items": [
+    "results.tsx:192 - show the Material cost and Markup lines only when quote === 'dealer' && markupPct > 0 (Customer mode must show only Estimated total).",
+    "server.py transfer_leadership - move dealer_markup/customer_markup even when items is empty (e.g. condition on `old_prices` alone), and delete the duplicate block at lines 855-859.",
+    "pricing.tsx - make the '%' suffix visible on web (priceInput minWidth: 0 or a fixed width)."
+  ],
+  "critical_code_review_comments": [
+    "server.py:850-859 duplicated price-transfer block; the first one ties markup transfer to items being non-empty.",
+    "The old Leader's team_prices doc keeps its markups after transfer (only items are cleared). This does no harm today because Members read the Leader's doc."
+  ],
+  "updated_files": ["/app/backend/tests/test_team_pricing.py (4 exact-dict assertions updated to include default markups 0; added 3 markup tests)"],
+  "success_rate": {"backend": "94% (15/16)", "frontend": "75% (pricing save/reload, dealer card, both PDFs and 0% regression pass; customer card shows markup lines; % suffix hidden on web)"},
+  "seed_data_creation": "Throwaway test_prm* leaders/members were created and deleted by the tests (0 left). bbengtson's prices were backed up and restored exactly (1 item: Diamond Pier heads 145.0), with both markups back to 0.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use URL /results?w=144&d=120&h=36&sp=16&js=2x10&bt=wood&rl=none&ft=diamond&ss=none&spos=center&sw=48&at=1&sh=rect. With bbengtson's price it gives a $435 subtotal. To capture the PDF HTML, open menu-button -> export-pdf-button and read the iframe [data-testid=pdf-print-frame] contentDocument; don't remove the iframe within 300ms. ADMIN_PASSWORD is in the process env, not backend/.env. Run pytest with -n 0.",
+  "rca_of_issue": "Customer markup lines: results.tsx gates the subtotal/markup block on markupPct alone, and markupPct is the customer % in Customer mode. Transfer markup loss: the markups are copied inside the same `if items` guard used for prices."
+}

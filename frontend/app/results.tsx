@@ -43,13 +43,15 @@ export default function ResultsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
 
-  const { prices } = useTeamPrices();
+  const { prices, markups } = useTeamPrices();
   const hasPrices = !guest && Object.keys(prices).length > 0;
   const costAll = plan && hasPrices ? planCost(plan.groups, prices) : null;
   const cost = costAll && costAll.priced > 0 ? costAll : null; // nothing priced for this deck: no $0.00 quote
   // Dealer quote: line prices + total (in the office). Customer quote: total only, on screen and in the PDF.
   const [quote, setQuote] = useState<QuoteMode>("dealer");
   const showLines = hasPrices && quote === "dealer";
+  const markupPct = quote === "dealer" ? markups.dealer : markups.customer;
+  const quoteTotal = cost ? Math.round(cost.total * (1 + markupPct / 100) * 100) / 100 : 0;
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/planner"));
 
@@ -63,7 +65,7 @@ export default function ResultsScreen() {
     if (!plan || exporting) return;
     setExporting(true);
     try {
-      await exportBlueprintPdf(plan, colors, customer || undefined, cost ? prices : undefined, quote);
+      await exportBlueprintPdf(plan, colors, customer || undefined, cost ? prices : undefined, quote, markupPct);
     } catch {
       flash("Could not create PDF. Try again.");
     } finally {
@@ -187,8 +189,20 @@ export default function ResultsScreen() {
                 onChange={setQuote}
               />
               <Text style={s.totalNote}>{quote === "dealer" ? "Line prices and total, for the office." : "Total only. Export PDF to give the customer a quote without line prices."}</Text>
-              <Text style={s.totalLabel}>{quote === "dealer" ? "Estimated material cost" : "Estimated total"}</Text>
-              <Text style={s.totalValue} testID="materials-total-value">{money(cost.total)}</Text>
+              {quote === "dealer" && markupPct > 0 && (
+                <>
+                  <View style={s.totalLine}>
+                    <Text style={s.totalNote}>Material cost</Text>
+                    <Text style={s.totalNote} testID="materials-subtotal">{money(cost.total)}</Text>
+                  </View>
+                  <View style={s.totalLine}>
+                    <Text style={s.totalNote}>Markup {markupPct}%</Text>
+                    <Text style={s.totalNote} testID="materials-markup">{money(quoteTotal - cost.total)}</Text>
+                  </View>
+                </>
+              )}
+              <Text style={s.totalLabel}>{quote === "dealer" ? (markupPct > 0 ? "Dealer total" : "Estimated material cost") : "Estimated total"}</Text>
+              <Text style={s.totalValue} testID="materials-total-value">{money(quoteTotal)}</Text>
               {cost.priced < cost.lines && (
                 <Text style={[s.totalNote, quote === "customer" && s.totalWarn]} testID="materials-unpriced-note">
                   {quote === "dealer"
@@ -257,6 +271,7 @@ const useStyles = makeStyles((c) => ({
   totalCard: { marginTop: 16, marginHorizontal: 16, padding: 16, borderRadius: 20, backgroundColor: c.brandTertiary, gap: 4 },
   totalLabel: { fontFamily: fonts.textBold, fontSize: 14, color: c.onBrandTertiary },
   totalValue: { fontFamily: fonts.mono, fontSize: 28, color: c.onBrandTertiary },
+  totalLine: { flexDirection: "row", justifyContent: "space-between" },
   totalWarn: { fontFamily: fonts.textBold, color: c.error },
   totalNote: { fontFamily: fonts.text, fontSize: 12, color: c.onBrandTertiary },
   rowUnit: { fontFamily: fonts.text, fontSize: 12, color: c.muted },

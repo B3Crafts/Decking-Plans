@@ -46,7 +46,8 @@ export default function PricingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { status, user, full, authFetch } = useSession();
-  const { prices, setPrices, canEdit, loaded } = useTeamPrices();
+  const { prices, setPrices, markups, setMarkups, canEdit, loaded } = useTeamPrices();
+  const [markupDraft, setMarkupDraft] = useState({ dealer: "", customer: "" });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [builds, setBuilds] = useState<Record<string, string>[]>([]);
   const [saving, setSaving] = useState(false);
@@ -60,6 +61,10 @@ export default function PricingScreen() {
       .then((list) => setBuilds(list.map((b) => b.params)))
       .catch(() => {});
   }, [status, full, authFetch]);
+
+  useEffect(() => {
+    setMarkupDraft({ dealer: markups.dealer ? String(markups.dealer) : "", customer: markups.customer ? String(markups.customer) : "" });
+  }, [markups]);
 
   // Drafts start from the saved prices.
   useEffect(() => {
@@ -110,6 +115,8 @@ export default function PricingScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   const priced = Object.values(drafts).filter((v) => Number(v) > 0).length;
 
+  const pct = (v: string) => Math.min(1000, Math.max(0, Math.round((Number(v) || 0) * 100) / 100));
+
   const save = async () => {
     if (saving) return;
     const out: Record<string, number> = {};
@@ -119,10 +126,11 @@ export default function PricingScreen() {
     }
     setSaving(true);
     try {
-      const r = await authFetch("/api/team/prices", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prices: out }) });
+      const r = await authFetch("/api/team/prices", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prices: out, dealer_markup: pct(markupDraft.dealer), customer_markup: pct(markupDraft.customer) }) });
       if (!r.ok) throw new Error();
       const d = await r.json();
       setPrices(d.prices ?? {});
+      setMarkups({ dealer: Number(d.dealer_markup) || 0, customer: Number(d.customer_markup) || 0 });
       setMsg("Prices saved");
     } catch {
       setMsg("Could not save prices. Try again.");
@@ -175,6 +183,31 @@ export default function PricingScreen() {
         <ActivityIndicator style={s.loading} color={colors.brand} />
       ) : (
         <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: 24 }} bottomOffset={24} keyboardShouldPersistTaps="handled">
+          <View style={s.group} testID="pricing-markups">
+            <Text style={s.groupTitle}>Markup</Text>
+            {(["dealer", "customer"] as const).map((k, i) => (
+              <View key={k} style={[s.row, i > 0 && s.rowDivider]}>
+                <View style={s.rowLeft}>
+                  <Text style={s.rowName}>{k === "dealer" ? "Dealer markup" : "Customer markup"}</Text>
+                  <Text style={s.rowSpec}>{k === "dealer" ? "Added to the Dealer quote total" : "Added to the Customer quote total"}</Text>
+                </View>
+                <View style={s.priceBox}>
+                  <TextInput
+                    testID={`markup-input-${k}`}
+                    value={markupDraft[k]}
+                    onChangeText={(v) => setMarkupDraft((d) => ({ ...d, [k]: v.replace(/[^0-9.]/g, "") }))}
+                    placeholder="0"
+                    placeholderTextColor={colors.muted}
+                    keyboardType="decimal-pad"
+                    style={s.priceInput}
+                    maxLength={6}
+                  />
+                  <Text style={s.dollar}>%</Text>
+                </View>
+                <Text style={s.unit}>of cost</Text>
+              </View>
+            ))}
+          </View>
           {shown.length === 0 && (
             <Text style={s.empty} testID="pricing-search-empty">
               {unpricedOnly && !query.trim() ? "Every item has a price. Nice work!" : `No ${unpricedOnly ? "unpriced " : ""}items match “${query.trim()}”.`}
@@ -236,7 +269,7 @@ const useStyles = makeStyles((c) => ({
   rowSpec: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 2 },
   priceBox: { flexDirection: "row", alignItems: "center", width: 104, minHeight: 44, borderRadius: 12, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surface, paddingHorizontal: 8 },
   dollar: { fontFamily: fonts.mono, fontSize: 16, color: c.muted },
-  priceInput: { flex: 1, fontFamily: fonts.mono, fontSize: 16, color: c.onSurface, paddingVertical: 8, paddingLeft: 2 },
+  priceInput: { flex: 1, minWidth: 0, fontFamily: fonts.mono, fontSize: 16, color: c.onSurface, paddingVertical: 8, paddingLeft: 2 },
   unit: { width: 52, fontFamily: fonts.text, fontSize: 12, color: c.muted },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
   msg: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface, textAlign: "center" },

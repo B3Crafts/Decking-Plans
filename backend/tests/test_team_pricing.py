@@ -15,6 +15,7 @@ RUN = uuid.uuid4().hex[:6]
 CREATED = []
 JOIST = "Joists|2x10 x 12'"
 SCREWS = 'Deck screws|2-1/2" exterior screws'
+Z = {"dealer_markup": 0, "customer_markup": 0}  # markups default to 0
 
 
 def H(tok):
@@ -55,7 +56,7 @@ def ctx():
 def test_leader_empty_initially(ctx):
     r = requests.get(f"{API}/team/prices", headers=H(ctx["lt"]))
     assert r.status_code == 200
-    assert r.json() == {"prices": {}, "can_edit": True}
+    assert r.json() == {"prices": {}, "can_edit": True, **Z}
 
 
 def test_leader_put_and_get(ctx):
@@ -72,7 +73,7 @@ def test_leader_put_and_get(ctx):
 def test_member_sees_leader_prices_readonly(ctx):
     g = requests.get(f"{API}/team/prices", headers=H(ctx["mt"]))
     assert g.status_code == 200
-    assert g.json() == {"prices": {JOIST: 24.5, SCREWS: 40.0}, "can_edit": False}
+    assert g.json() == {"prices": {JOIST: 24.5, SCREWS: 40.0}, "can_edit": False, **Z}
 
 
 def test_member_cannot_put(ctx):
@@ -83,13 +84,13 @@ def test_member_cannot_put(ctx):
 
 def test_other_leader_isolated(ctx):
     g = requests.get(f"{API}/team/prices", headers=H(ctx["l2t"])).json()
-    assert g == {"prices": {}, "can_edit": True}
+    assert g == {"prices": {}, "can_edit": True, **Z}
 
 
 def test_solo_member_sees_nothing(ctx):
     g = requests.get(f"{API}/team/prices", headers=H(ctx["st"]))
     assert g.status_code == 200
-    assert g.json() == {"prices": {}, "can_edit": False}
+    assert g.json() == {"prices": {}, "can_edit": False, **Z}
     assert requests.put(f"{API}/team/prices", json={"prices": {JOIST: 1}}, headers=H(ctx["st"])).status_code == 403
 
 
@@ -158,3 +159,69 @@ def test_deleted_leader_prices_not_inherited(ctx):
         assert g["prices"] == {}, f"new account inherited deleted Leader's prices: {g}"
     finally:
         requests.post(f"{API}/auth/delete-account", json={"password": "secret123"}, headers=H(t2))
+
+
+# ---- Dealer / customer markup % (stored with the team's price list) ----
+def _team(tag):
+    ld, lt = register("leader", f"m{tag}l")
+    mb, mt = register("member", f"m{tag}m")
+    assert requests.post(f"{API}/team/invite", json={"username": mb}, headers=H(lt)).status_code == 200
+    assert requests.post(f"{API}/team/accept", headers=H(mt)).status_code == 200
+    return ld, lt, mb, mt
+
+
+def _drop(*toks):
+    for t in toks:
+        requests.post(f"{API}/auth/delete-account", json={"password": "secret123"}, headers=H(t))
+
+
+def test_markups_put_get_member_and_validation(ctx):
+    ld, lt, mb, mt = _team("a")
+    try:
+        r = requests.put(f"{API}/team/prices", json={"prices": {JOIST: 10}, "dealer_markup": 25, "customer_markup": 40.5}, headers=H(lt))
+        assert r.status_code == 200, r.text
+        assert r.json()["dealer_markup"] == 25 and r.json()["customer_markup"] == 40.5
+        for t, edit in ((lt, True), (mt, False)):
+            g = requests.get(f"{API}/team/prices", headers=H(t)).json()
+            assert g == {"prices": {JOIST: 10}, "can_edit": edit, "dealer_markup": 25, "customer_markup": 40.5}
+        # rounding to 2 decimals, boundaries 0 / 1000
+        r = requests.put(f"{API}/team/prices", json={"prices": {JOIST: 10}, "dealer_markup": 12.3456, "customer_markup": 1000}, headers=H(lt))
+        assert r.status_code == 200 and r.json()["dealer_markup"] == 12.35 and r.json()["customer_markup"] == 1000
+        for bad in ({"dealer_markup": -1}, {"customer_markup": -0.01}, {"dealer_markup": 1000.01}, {"customer_markup": "abc"}):
+            r = requests.put(f"{API}/team/prices", json={"prices": {JOIST: 10}, **bad}, headers=H(lt))
+            assert r.status_code == 422, (bad, r.status_code)
+        g = requests.get(f"{API}/team/prices", headers=H(lt)).json()
+        assert g["dealer_markup"] == 12.35 and g["customer_markup"] == 1000, "invalid PUT changed stored markups"
+        # Members can't set markups
+        assert requests.put(f"{API}/team/prices", json={"prices": {}, "dealer_markup": 5}, headers=H(mt)).status_code == 403
+        # omitting markups resets them to 0 (full replace)
+        r = requests.put(f"{API}/team/prices", json={"prices": {JOIST: 10}}, headers=H(lt))
+        assert r.json()["dealer_markup"] == 0 and r.json()["customer_markup"] == 0
+    finally:
+        _drop(mt, lt)
+
+
+def test_markups_follow_transfer(ctx):
+    ld, lt, mb, mt = _team("b")
+    try:
+        requests.put(f"{API}/team/prices", json={"prices": {JOIST: 11}, "dealer_markup": 15, "customer_markup": 30}, headers=H(lt))
+        r = requests.post(f"{API}/team/transfer", json={"username": mb}, headers=H(lt))
+        assert r.status_code == 200, r.text
+        g = requests.get(f"{API}/team/prices", headers=H(mt)).json()
+        assert g == {"prices": {JOIST: 11}, "can_edit": True, "dealer_markup": 15, "customer_markup": 30}, g
+        o = requests.get(f"{API}/team/prices", headers=H(lt)).json()  # old Leader is now a Member of the team
+        assert o == {"prices": {JOIST: 11}, "can_edit": False, "dealer_markup": 15, "customer_markup": 30}, o
+    finally:
+        _drop(mt, lt)
+
+
+# Edge: markups set but no item prices yet - do they still follow the Leader role?
+def test_markups_without_prices_follow_transfer(ctx):
+    ld, lt, mb, mt = _team("c")
+    try:
+        requests.put(f"{API}/team/prices", json={"prices": {}, "dealer_markup": 20, "customer_markup": 35}, headers=H(lt))
+        assert requests.post(f"{API}/team/transfer", json={"username": mb}, headers=H(lt)).status_code == 200
+        g = requests.get(f"{API}/team/prices", headers=H(mt)).json()
+        assert g["dealer_markup"] == 20 and g["customer_markup"] == 35, f"markups lost on transfer when no items priced: {g}"
+    finally:
+        _drop(mt, lt)

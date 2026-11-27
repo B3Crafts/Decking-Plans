@@ -15,9 +15,11 @@ const LOGO_SVG = (bg: string) =>
 
 // quote "dealer": every line with unit price and cost plus the total; "customer": material list and the total only.
 export type QuoteMode = "dealer" | "customer";
-export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer") {
+export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer", markup = 0) {
   const total = prices ? planCost(plan.groups, prices) : null;
   const lines = !!prices && quote === "dealer";
+  // Markup is never shown as its own line to the customer: it is folded into their total.
+  const grand = total ? Math.round(total.total * (1 + markup / 100) * 100) / 100 : 0;
   const i = plan.input;
   const date = new Date().toLocaleDateString();
   const sheet = (layer: Layer, title: string) => `
@@ -110,16 +112,19 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
     .join("")}${
     total
       ? lines
-        ? `<tr><th class="group" colspan="4">ESTIMATED MATERIAL COST${total.priced < total.lines ? ` (${total.lines - total.priced} items unpriced)` : ""}</th><th class="group qty">${money(total.total)}</th></tr>`
-        : `<tr><th class="group" colspan="2">ESTIMATED TOTAL</th><th class="group qty">${money(total.total)}</th></tr>`
+        ? `<tr><th class="group" colspan="4">${markup ? "MATERIAL COST" : "ESTIMATED MATERIAL COST"}${total.priced < total.lines ? ` (${total.lines - total.priced} items unpriced)` : ""}</th><th class="group qty">${money(total.total)}</th></tr>` +
+          (markup
+            ? `<tr><td colspan="4">Markup ${markup}%</td><td class="qty">${money(grand - total.total)}</td></tr><tr><th class="group" colspan="4">DEALER TOTAL</th><th class="group qty">${money(grand)}</th></tr>`
+            : "")
+        : `<tr><th class="group" colspan="2">ESTIMATED TOTAL</th><th class="group qty">${money(grand)}</th></tr>`
       : ""
   }</table>
   <div class="disclaimer">Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</div>
   </body></html>`;
 }
 
-export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer") {
-  const html = blueprintHtml(plan, c, customer, prices, quote);
+export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer", markup = 0) {
+  const html = blueprintHtml(plan, c, customer, prices, quote, markup);
   if (Platform.OS === "web") {
     // expo-print on web only prints the current page, so print our HTML from a hidden iframe.
     const frame = document.createElement("iframe");

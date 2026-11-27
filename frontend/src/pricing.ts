@@ -11,6 +11,8 @@ export type Prices = Record<string, number>;
 export const priceKey = (it: Pick<MaterialItem, "name" | "spec">) =>
   `${it.name}|${it.spec.replace(/\s*\([^)]*\)/g, "").replace(/\s*·\s*\d+ rows across [^·]*/g, "").replace(/\s*@\s*\d+" OC/g, "").replace(/\s*·\s*\d+'[^·]* x \d+'[^·]*/g, "").trim()}`;
 
+export type Markups = { dealer: number; customer: number }; // percent on top of material cost
+
 export const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 // Cost of a material list with the team's prices (only priced lines count toward the total).
@@ -35,6 +37,7 @@ export function useTeamPrices() {
   const { authFetch, full, status } = useSession();
   const [prices, setPrices] = useState<Prices>({});
   const [canEdit, setCanEdit] = useState(false);
+  const [markups, setMarkups] = useState<Markups>({ dealer: 0, customer: 0 });
   const [loaded, setLoaded] = useState(false);
   const reload = useCallback(async () => {
     if (status !== "user" || !full) return setLoaded(true);
@@ -44,6 +47,7 @@ export function useTeamPrices() {
         const d = await r.json();
         setPrices(d.prices ?? {});
         setCanEdit(!!d.can_edit);
+        setMarkups({ dealer: Number(d.dealer_markup) || 0, customer: Number(d.customer_markup) || 0 });
       }
     } finally {
       setLoaded(true);
@@ -54,5 +58,5 @@ export function useTeamPrices() {
       reload();
     }, [reload]),
   );
-  return { prices, setPrices, canEdit, loaded, reload };
+  return { prices, setPrices, markups, setMarkups, canEdit, loaded, reload };
 }
