@@ -1,0 +1,42 @@
+{
+  "summary": "Team Pricing feature tested end-to-end. Backend: 11/13 pytest pass. All the access rules work: Leader can edit, Member of the team reads the price list (can_edit=false), a Member with no team or another Leader sees an empty list, Member/solo PUT returns 403, guest 403, no token 401, blank/zero/negative values are dropped, keys with quotes and dots save correctly, too many items gives 400 and a bad value gives 422. 2 data-lifecycle bugs found: (1) a deleted Leader's team_prices doc is never removed, so a new signup with the same username inherits it; (2) after POST /team/transfer the new Leader and the team lose the price list. Frontend (375x667 web preview) all pass: Menu shows Pricing for Leaders (test leaders + admin bbengtson) and not for Members or guests. /pricing shows 6 groups (framing, decking, railing, stairs, hardware, footings) with 63 inputs for a new leader and 107 for admin. Save shows 'Prices saved (3)' and the values persist after reload. On the Blueprint the Leader and same-team Member both see the line costs: Joists $318.50 @ $24.50, boards $522.00 @ $18.00, screws $119.97 @ $39.99. The total card shows $960.47 and '33 of 36 items have no price yet'. Leader2 of another team sees no costs and no total. Members and guests opening /pricing are redirected to Home. PDF: Leader's print iframe has 5 columns per row (Unit, Cost) and the 'ESTIMATED MATERIAL COST (33 items unpriced) $960.47' row; the other team's PDF is unchanged (3 columns, no total row). Regression: Save build gave toast 'Saved for TEST_PricingCust', Export PDF works and the Menu items are intact. No deprecated Expo packages were seen in the files reviewed.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/delete-account (and admin delete user)", "issue": "team_prices doc keyed by username (_id=leader) is not deleted when the Leader deletes the account. The username is freed (renamed to '#deleted-…'), so a NEW account registering the same username inherits the old price list. Reproduced in test_deleted_leader_prices_not_inherited: the new account got {\"Joists|2x10 x 12'\": 99.0}. Also verified the orphan doc stayed after deleting a UI test leader.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/team/transfer", "issue": "Prices are keyed by the old Leader's username and are not moved on transfer. The new Leader GET returns prices={} and the whole team loses its costs; the old doc is orphaned. Seen in test_prices_follow_transfer. Fix: in transfer_leadership, rename the team_prices doc (_id old->new), or decide on purpose to keep it and document that."},
+      {"endpoint": "PUT /api/team/prices", "issue": "Negative or >1,000,000 values are dropped silently with 200 and no feedback (acceptable, but the UI never tells the Leader an item was ignored)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Pricing screen load failure", "issue": "pricing.tsx:113 shows the ActivityIndicator while !loaded || !canEdit. If GET /api/team/prices fails (network/5xx), loaded=true but canEdit stays false, so the spinner shows forever with no error or retry.", "affected_testIDs": ["pricing-save-button"]}
+    ],
+    "design_issues": [
+      {"screen": "PDF material list", "issues": ["The extra Unit price and Cost columns have no header labels. The group header just spans colspan=5, so the PDF shows two unlabeled dollar columns next to Qty (src/pdf.ts:97-102). Add a header row (Item | Spec | Qty | Unit | Cost) when prices exist."]},
+      {"screen": "Pricing", "issues": ["The item list comes only from the team's saved builds plus 3 sample decks. A size or length the team has never saved (e.g. Joists 2x10 x 14', 2x6 joists, other beam lengths) can't be priced until a build using it is saved. Consider a 'Price items from this blueprint' entry from Results, or a full catalogue."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_team_pricing.py", "/app/test_reports/pytest/pytest_pricing.xml"],
+  "action_items": [
+    "HIGH: Delete db.team_prices {_id: username} when a Leader account is deleted (self delete-account and admin delete), so a reused username doesn't inherit prices.",
+    "Move the price list on POST /team/transfer (copy/rename team_prices _id old leader -> new leader) so the team keeps its prices.",
+    "pricing.tsx: show an error and retry state when GET /api/team/prices fails, instead of an endless spinner.",
+    "pdf.ts: add a column header row (Qty / Unit / Cost) to the material table when prices exist."
+  ],
+  "critical_code_review_comments": [
+    "server.py get_prices/put_prices: storing items as a [{k,v}] list to avoid Mongo dotted field names is correct; keys with ' \" . / work.",
+    "server.py: the team_prices lifecycle is not tied to account deletion or leadership transfer (see backend issues).",
+    "pricing.tsx: input strips non [0-9.] characters, but '1.2.3' becomes NaN and is silently dropped on save; no per-field validation message."
+  ],
+  "updated_files": ["/app/backend/tests/test_team_pricing.py (new regression test)"],
+  "success_rate": {"backend": "85% (11/13; the 2 failures are the lifecycle bugs above)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Throwaway users test_pr*_<run> (pytest) and test_pu*_b4ad7 (UI) were created and then deleted via delete-account plus Mongo cleanup by exact username. Their team_prices docs and 1 TEST_PricingCust build were removed. Admin bbengtson prices were never set and are confirmed empty. No helper scripts left in /app/backend/tests.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/test_team_pricing.py -n0. It self-registers users with promo KrummBoys and cleans up by run id. test_prices_follow_transfer and test_deleted_leader_prices_not_inherited should pass once fixed. UI: the menu isn't on Home; open it from /planner or /results. Results URL used: /results?w=192&d=144&h=36&sp=16&js=2x10&bt=wood&rl=wood&ft=concrete&ss=front&spos=center&sw=48&at=1&sh=rect. Price input selector: [data-testid=\"price-input-Joists|2x10 x 12'\"] (escape quotes in the key).",
+  "rca_of_issue": "Prices are stored under db.team_prices with _id = Leader username. Account deletion renames the user (frees the username) but never touches team_prices, and transfer_leadership changes the team key (leader username) without moving the price doc."
+}

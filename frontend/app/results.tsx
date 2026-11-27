@@ -14,6 +14,7 @@ import { ftIn } from "@/src/deck";
 import { buildSummary, planFromParams, saveParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
 import { exportBlueprintPdf } from "@/src/pdf";
+import { money, planCost, priceKey, useTeamPrices } from "@/src/pricing";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -42,6 +43,10 @@ export default function ResultsScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
 
+  const { prices } = useTeamPrices();
+  const hasPrices = !guest && Object.keys(prices).length > 0;
+  const cost = plan && hasPrices ? planCost(plan.groups, prices) : null;
+
   const back = () => (router.canGoBack() ? router.back() : router.replace("/planner"));
 
   const flash = (msg: string) => {
@@ -54,7 +59,7 @@ export default function ResultsScreen() {
     if (!plan || exporting) return;
     setExporting(true);
     try {
-      await exportBlueprintPdf(plan, colors, customer || undefined);
+      await exportBlueprintPdf(plan, colors, customer || undefined, hasPrices ? prices : undefined);
     } catch {
       flash("Could not create PDF. Try again.");
     } finally {
@@ -148,14 +153,29 @@ export default function ResultsScreen() {
                     <Text style={s.rowName}>{it.name}</Text>
                     <Text style={s.rowSpec}>{it.spec}</Text>
                   </View>
-                  <Text style={s.rowQty} testID={`material-${it.key}-qty`}>
-                    {it.qty}
-                    <Text style={s.rowUnit}> {it.unit}</Text>
-                  </Text>
+                  <View style={s.rowRight}>
+                    <Text style={s.rowQty} testID={`material-${it.key}-qty`}>
+                      {it.qty}
+                      <Text style={s.rowUnit}> {it.unit}</Text>
+                    </Text>
+                    {hasPrices && !!prices[priceKey(it)] && (
+                      <Text style={s.rowCost} testID={`material-${it.key}-cost`}>
+                        {money(prices[priceKey(it)] * it.qty)}
+                        <Text style={s.rowUnit}> @ {money(prices[priceKey(it)])}</Text>
+                      </Text>
+                    )}
+                  </View>
                 </View>
               ))}
             </View>
             ))
+          )}
+          {cost && (
+            <View style={s.totalCard} testID="materials-total">
+              <Text style={s.totalLabel}>Estimated material cost</Text>
+              <Text style={s.totalValue} testID="materials-total-value">{money(cost.total)}</Text>
+              {cost.priced < cost.lines && <Text style={s.totalNote}>{cost.lines - cost.priced} of {cost.lines} items have no price yet</Text>}
+            </View>
           )}
           <Text style={s.disclaimer}>Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</Text>
         </ScrollView>
@@ -211,6 +231,12 @@ const useStyles = makeStyles((c) => ({
   rowName: { fontFamily: fonts.textBold, fontSize: 15, color: c.onSurface },
   rowSpec: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 2 },
   rowQty: { fontFamily: fonts.mono, fontSize: 20, color: c.brand },
+  rowRight: { alignItems: "flex-end" },
+  rowCost: { fontFamily: fonts.mono, fontSize: 13, color: c.onSurface, marginTop: 2 },
+  totalCard: { marginTop: 16, marginHorizontal: 16, padding: 16, borderRadius: 20, backgroundColor: c.brandTertiary, gap: 4 },
+  totalLabel: { fontFamily: fonts.textBold, fontSize: 14, color: c.onBrandTertiary },
+  totalValue: { fontFamily: fonts.mono, fontSize: 28, color: c.onBrandTertiary },
+  totalNote: { fontFamily: fonts.text, fontSize: 12, color: c.onBrandTertiary },
   rowUnit: { fontFamily: fonts.text, fontSize: 12, color: c.muted },
   disclaimer: { fontFamily: fonts.text, fontSize: 12, color: c.muted, padding: 20, lineHeight: 18 },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },

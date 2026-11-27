@@ -54,6 +54,7 @@ export function AppMenu({ extra = [] }: { extra?: MenuItem[] }) {
     ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", path: "/notifications", onPress: () => router.push("/notifications") }] : []),
     ...(needsPayment || (!guest && !isAdmin && !user?.fee_exempt) ? [{ key: "subscribe", label: needsPayment ? "Subscribe" : "Subscription", icon: "credit-card-outline", testID: "menu-subscribe-button", path: "/subscribe", onPress: () => router.push("/subscribe") }] : []),
     ...(canUpgrade ? [{ key: "upgrade", label: "Get full access", icon: "lock-open-variant-outline", testID: "menu-upgrade-button", path: "/upgrade", onPress: () => router.push("/upgrade") }] : []),
+    ...(!guest && user?.level === "leader" ? [{ key: "pricing", label: "Pricing", icon: "currency-usd", testID: "menu-pricing-button", path: "/pricing", onPress: () => router.push("/pricing") }] : []),
     ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", path: "/team", onPress: () => router.push("/team") }] : []),
     ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", path: "/saved", onPress: () => router.push("/saved") }] : []),
     { key: "terms", label: "Terms of Use", icon: "file-document-outline", testID: "menu-terms-button", path: "/legal?doc=terms", onPress: () => router.push({ pathname: "/legal", params: { doc: "terms" } }) },

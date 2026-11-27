@@ -1,0 +1,172 @@
+import { Redirect, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { TopBar } from "@/src/components/AppMenu";
+import { BackButton } from "@/src/components/BackButton";
+import { ScreenTitle } from "@/src/components/ScreenTitle";
+import { BigButton } from "@/src/components/ui";
+import { listBuilds } from "@/src/builds";
+import { planFromParams } from "@/src/deck-params";
+import { fonts } from "@/src/fonts";
+import { priceKey, useTeamPrices } from "@/src/pricing";
+import { useSession } from "@/src/session";
+import { makeStyles, useTheme } from "@/src/theme";
+
+type Row = { key: string; name: string; spec: string; unit: string };
+
+// Common decks so the list has the usual items even before the team has saved builds.
+const BASE = { w: "192", d: "144", h: "36", sp: "16", js: "2x10", ft: "concrete", spos: "center", sw: "48", at: "1", sh: "rect" };
+const SAMPLES = [
+  { ...BASE, bt: "wood", rl: "wood", ss: "front" },
+  { ...BASE, bt: "composite", rl: "aluminum", ss: "front", js: "2x8" },
+  { ...BASE, bt: "wood", rl: "none", ss: "none", js: "2x12", ft: "diamond" },
+];
+
+// Leader-only price list: one price per material item, shown with costs on the team's blueprints and PDFs.
+export default function PricingScreen() {
+  const s = useStyles();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { status, user, full, authFetch } = useSession();
+  const { prices, setPrices, canEdit, loaded } = useTeamPrices();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [builds, setBuilds] = useState<Record<string, string>[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (status !== "user" || !full) return;
+    listBuilds(authFetch)
+      .then((list) => setBuilds(list.map((b) => b.params)))
+      .catch(() => {});
+  }, [status, full, authFetch]);
+
+  // Drafts start from the saved prices.
+  useEffect(() => {
+    setDrafts(Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, v.toFixed(2)])));
+  }, [prices]);
+
+  // Every material item from the team's saved builds plus the common samples, grouped like the material list.
+  const groups = useMemo(() => {
+    const out = new Map<string, Map<string, Row>>();
+    for (const p of [...builds, ...SAMPLES]) {
+      const plan = planFromParams(p, false);
+      plan?.groups.forEach((g) => {
+        const rows = out.get(g.title) ?? new Map<string, Row>();
+        g.items.forEach((it) => {
+          const key = priceKey(it);
+          if (!rows.has(key)) rows.set(key, { key, name: it.name, spec: key.split("|")[1], unit: it.unit === "pcs" ? "each" : `per ${it.unit}` });
+        });
+        out.set(g.title, rows);
+      });
+    }
+    return [...out.entries()].map(([title, rows]) => ({ title, rows: [...rows.values()].sort((a, b) => a.name.localeCompare(b.name) || a.spec.localeCompare(b.spec, undefined, { numeric: true })) }));
+  }, [builds]);
+
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(null), 2500);
+    return () => clearTimeout(t);
+  }, [msg]);
+
+  if (status === "loading") return <View style={s.root} />;
+  if (status === "signedOut") return <Redirect href="/login" />;
+  if (user?.level !== "leader" || !full) return <Redirect href="/" />;
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const priced = Object.values(drafts).filter((v) => Number(v) > 0).length;
+
+  const save = async () => {
+    if (saving) return;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(drafts)) {
+      const n = Number(v.replace(/[$,\s]/g, ""));
+      if (n > 0) out[k] = Math.round(n * 100) / 100;
+    }
+    setSaving(true);
+    try {
+      const r = await authFetch("/api/team/prices", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prices: out }) });
+      if (!r.ok) throw new Error();
+      const d = await r.json();
+      setPrices(d.prices ?? {});
+      setMsg("Prices saved");
+    } catch {
+      setMsg("Could not save prices. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={s.root}>
+      <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <TopBar>
+          <BackButton testID="pricing-back-button" onPress={back} />
+        </TopBar>
+        <ScreenTitle testID="pricing-title">PRICING</ScreenTitle>
+        <Text style={s.sub}>Set a price per item. Your team sees costs on blueprints and PDFs. Leave blank to skip an item.</Text>
+      </View>
+      {!loaded || !canEdit ? (
+        <ActivityIndicator style={s.loading} color={colors.brand} />
+      ) : (
+        <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: 24 }} bottomOffset={24} keyboardShouldPersistTaps="handled">
+          {groups.map((g) => (
+            <View key={g.title} style={s.group} testID={`pricing-group-${g.title.toLowerCase()}`}>
+              <Text style={s.groupTitle}>{g.title.charAt(0) + g.title.slice(1).toLowerCase()}</Text>
+              {g.rows.map((r, i) => (
+                <View key={r.key} style={[s.row, i > 0 && s.rowDivider]}>
+                  <View style={s.rowLeft}>
+                    <Text style={s.rowName}>{r.name}</Text>
+                    <Text style={s.rowSpec}>{r.spec}</Text>
+                  </View>
+                  <View style={s.priceBox}>
+                    <Text style={s.dollar}>$</Text>
+                    <TextInput
+                      testID={`price-input-${r.key}`}
+                      value={drafts[r.key] ?? ""}
+                      onChangeText={(v) => setDrafts((d) => ({ ...d, [r.key]: v.replace(/[^0-9.]/g, "") }))}
+                      placeholder="0.00"
+                      placeholderTextColor={colors.muted}
+                      keyboardType="decimal-pad"
+                      style={s.priceInput}
+                      maxLength={9}
+                    />
+                  </View>
+                  <Text style={s.unit}>{r.unit}</Text>
+                </View>
+              ))}
+            </View>
+          ))}
+        </KeyboardAwareScrollView>
+      )}
+      <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
+        {!!msg && <Text style={s.msg} testID="pricing-message">{msg}</Text>}
+        <BigButton testID="pricing-save-button" label={saving ? "Saving…" : `Save prices${priced ? ` (${priced})` : ""}`} variant="info" onPress={save} />
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => ({
+  root: { flex: 1, backgroundColor: c.surface },
+  header: { paddingHorizontal: 16, paddingBottom: 8 },
+  sub: { fontFamily: fonts.text, fontSize: 14, lineHeight: 19, color: c.muted, marginTop: 4 },
+  loading: { marginTop: 48 },
+  group: { marginTop: 16, marginHorizontal: 16, borderRadius: 20, backgroundColor: c.surfaceSecondary, paddingTop: 12, overflow: "hidden" },
+  groupTitle: { fontFamily: fonts.display, fontSize: 17, color: c.onSurface, paddingHorizontal: 16, paddingBottom: 4 },
+  row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
+  rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  rowLeft: { flex: 1 },
+  rowName: { fontFamily: fonts.textBold, fontSize: 15, color: c.onSurface },
+  rowSpec: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 2 },
+  priceBox: { flexDirection: "row", alignItems: "center", width: 104, minHeight: 44, borderRadius: 12, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surface, paddingHorizontal: 8 },
+  dollar: { fontFamily: fonts.mono, fontSize: 16, color: c.muted },
+  priceInput: { flex: 1, fontFamily: fonts.mono, fontSize: 16, color: c.onSurface, paddingVertical: 8, paddingLeft: 2 },
+  unit: { width: 52, fontFamily: fonts.text, fontSize: 12, color: c.muted },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
+  msg: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface, textAlign: "center" },
+}));

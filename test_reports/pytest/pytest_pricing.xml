@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="13" time="7.769" timestamp="2026-11-27T13:58:08.581878+00:00" hostname="agent-env-cbe31f1b-23a8-4868-b323-17e124035fb9"><testcase classname="tests.test_team_pricing" name="test_leader_empty_initially" time="1.562" /><testcase classname="tests.test_team_pricing" name="test_leader_put_and_get" time="0.273" /><testcase classname="tests.test_team_pricing" name="test_member_sees_leader_prices_readonly" time="0.135" /><testcase classname="tests.test_team_pricing" name="test_member_cannot_put" time="0.295" /><testcase classname="tests.test_team_pricing" name="test_other_leader_isolated" time="0.142" /><testcase classname="tests.test_team_pricing" name="test_solo_member_sees_nothing" time="0.261" /><testcase classname="tests.test_team_pricing" name="test_guest_forbidden" time="0.257" /><testcase classname="tests.test_team_pricing" name="test_unauthenticated" time="0.128" /><testcase classname="tests.test_team_pricing" name="test_invalid_payload" time="0.401" /><testcase classname="tests.test_team_pricing" name="test_clear_prices" time="0.297" /><testcase classname="tests.test_team_pricing" name="test_member_loses_prices_after_leaving" time="0.398" /><testcase classname="tests.test_team_pricing" name="test_prices_follow_transfer" time="1.467"><failure message="AssertionError: new Leader lost the team's prices: {'prices': {}, 'can_edit': True}&#10;assert {} == {&quot;Joists|2x10 x 12'&quot;: 11}&#10;  &#10;  Right contains 1 more item:&#10;  {&quot;Joists|2x10 x 12'&quot;: 11}&#10;  &#10;  Full diff: (-: missing in left side, +: extra in left side)&#10;  + {}&#10;  - {&#10;  -     &quot;Joists|2x10 x 12'&quot;: 11,&#10;  - }">tests/test_team_pricing.py:140: in test_prices_follow_transfer
+    assert g["prices"] == {JOIST: 11}, f"new Leader lost the team's prices: {g}"
+E   AssertionError: new Leader lost the team's prices: {'prices': {}, 'can_edit': True}
+E   assert {} == {"Joists|2x10 x 12'": 11}
+E     
+E     Right contains 1 more item:
+E     {"Joists|2x10 x 12'": 11}
+E     
+E     Full diff: (-: missing in left side, +: extra in left side)
+E     + {}
+E     - {
+E     -     "Joists|2x10 x 12'": 11,
+E     - }</failure></testcase><testcase classname="tests.test_team_pricing" name="test_deleted_leader_prices_not_inherited" time="1.978"><failure message="AssertionError: new account inherited deleted Leader's prices: {'prices': {&quot;Joists|2x10 x 12'&quot;: 99.0}, 'can_edit': True}&#10;assert {&quot;Joists|2x10 x 12'&quot;: 99.0} == {}&#10;  &#10;  Left contains 1 more item:&#10;  {&quot;Joists|2x10 x 12'&quot;: 99.0}&#10;  &#10;  Full diff: (-: missing in left side, +: extra in left side)&#10;  - {}&#10;  + {&#10;  +     &quot;Joists|2x10 x 12'&quot;: 99.0,&#10;  + }">tests/test_team_pricing.py:158: in test_deleted_leader_prices_not_inherited
+    assert g["prices"] == {}, f"new account inherited deleted Leader's prices: {g}"
+E   AssertionError: new account inherited deleted Leader's prices: {'prices': {"Joists|2x10 x 12'": 99.0}, 'can_edit': True}
+E   assert {"Joists|2x10 x 12'": 99.0} == {}
+E     
+E     Left contains 1 more item:
+E     {"Joists|2x10 x 12'": 99.0}
+E     
+E     Full diff: (-: missing in left side, +: extra in left side)
+E     - {}
+E     + {
+E     +     "Joists|2x10 x 12'": 99.0,
+E     + }</failure></testcase></testsuite></testsuites>

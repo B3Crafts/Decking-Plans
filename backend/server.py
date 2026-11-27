@@ -478,6 +478,8 @@ async def soft_delete_user(username: str, scrub: bool = False) -> bool:
     # Drop team links in both directions.
     await db.users.update_many({"team": username}, {"$set": {"team": ""}})
     await db.users.update_many({"team_invite": username}, {"$set": {"team_invite": ""}})
+    # Their team price list is keyed by username: empty it so a new account with this name starts clean.
+    await db.team_prices.update_one({"_id": username}, {"$set": {"items": [], "cleared_for": renamed}})
     if scrub:  # customer names in their builds are personal data too
         await db.builds.update_many({"owner": renamed}, {"$set": {"customer": "", "deleted": True}})
     return True
@@ -844,7 +846,17 @@ async def transfer_leadership(body: InviteIn, user: PublicUser = Depends(leader_
     # Other Members move over and get a one-time "your team has a new Leader" notice on Home.
     await db.users.update_many({"team": user.username, "username": {"$ne": user.username}}, {"$set": {"team": username, "team_notice": username}})
     await db.users.update_one({"username": username}, {"$set": {"team_notice": ""}})
+    # The team's price list follows the Leader role.
+    old_prices = await db.team_prices.find_one({"_id": user.username})
+    if old_prices and old_prices.get("items"):
+        await db.team_prices.update_one({"_id": username}, {"$set": {"items": old_prices["items"], "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+        await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": []}})
     await db.users.update_many({"team_invite": user.username}, {"$set": {"team_invite": username}})
+    # The team's price list follows the Leader role.
+    old_prices = await db.team_prices.find_one({"_id": user.username})
+    if old_prices and old_prices.get("items"):
+        await db.team_prices.update_one({"_id": username}, {"$set": {"items": old_prices["items"], "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+        await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": []}})
     return TeamPerson(username=username, name=target.get("name", ""))
 
 
@@ -894,6 +906,48 @@ async def team_owners(user: PublicUser) -> List[str]:
         return [user.username]
     members = await db.users.find({"team": leader, "tier": "full", **ACTIVE}, {"_id": 0, "username": 1}).to_list(1000)
     return list({user.username, leader, *(m["username"] for m in members)})
+
+
+# --- Team pricing: the Leader sets a price per material item; the whole team sees costs. ---
+class PricesIn(BaseModel):
+    prices: dict[str, float] = Field(default_factory=dict)
+
+
+class PricesOut(BaseModel):
+    prices: dict[str, float]
+    can_edit: bool
+
+
+async def pricing_leader(user: PublicUser) -> str | None:
+    # The team whose price list this user sees: their own as Leader, or their Leader's.
+    leader = user.username if user.level == "leader" else user.team
+    if not leader:
+        return None
+    if leader != user.username and not await db.users.find_one({"username": leader, **FULL_LEADER, **ACTIVE}, {"_id": 1}):
+        return None
+    return leader
+
+
+@api_router.get("/team/prices", response_model=PricesOut)
+async def get_prices(user: PublicUser = Depends(full_user)):
+    leader = await pricing_leader(user)
+    doc = await db.team_prices.find_one({"_id": leader}) if leader else None
+    # Stored as a list: item keys contain dots and quotes, which Mongo field names don't like.
+    return PricesOut(prices={x["k"]: x["v"] for x in (doc or {}).get("items", [])}, can_edit=user.level == "leader")
+
+
+@api_router.put("/team/prices", response_model=PricesOut)
+async def put_prices(body: PricesIn, user: PublicUser = Depends(leader_user)):
+    if len(body.prices) > 2000:
+        raise HTTPException(status_code=400, detail="Too many items")
+    clean: dict[str, float] = {}
+    for k, v in body.prices.items():
+        k = k.strip()[:200]
+        if not k or not (0 < v <= 1_000_000):
+            continue  # blank / zero clears that item's price
+        clean[k] = round(float(v), 2)
+    await db.team_prices.update_one({"_id": user.username}, {"$set": {"items": [{"k": k, "v": v} for k, v in clean.items()], "updated_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+    return PricesOut(prices=clean, can_edit=True)
 
 
 async def team_owner_ok(user: PublicUser, owner: str) -> bool:
