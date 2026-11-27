@@ -447,6 +447,7 @@ export default function InputScreen() {
           )}
           <DimInput testID="input-width" label={hasWing ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
           <DimInput testID="input-depth" label={hasWing ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
+          <DimInput testID="input-height" label="Height · above grade" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
           {isL && (
             <>
               <Segmented
@@ -505,7 +506,6 @@ export default function InputScreen() {
                   error={toIn(corners[o.idx].ft, corners[o.idx].in) > o.maxIn}
                 />
               ))}
-          <DimInput testID="input-height" label="Height · above grade" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
           <View style={s.area}>
             <Text style={s.areaLabel}>Area</Text>
             <Text style={s.areaValue} testID="area-value">{outlineArea.toFixed(1)} sq ft</Text>
