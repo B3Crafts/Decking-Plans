@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend test of the unsaved-changes warning on the planner, run in the web preview at 390x844 as admin bbengtson, using 2 TEST_ builds created and then deleted through the API. CRITICAL BUG: when the dialog was opened by Back or Menu -> Home page, 'Leave without saving' never leaves. The dialog closes and opens again straight away (tested 3 times in a row), so the user is stuck on the planner. The only ways out are Save, Save and leave, or New build -> Leave without saving. These all work as expected: dialog shows on Back, Menu -> Home and New build (also for Build name changes); Keep editing keeps the edits; Save and leave updates the build in place (Saved builds shows the new size and name, no duplicate); blue Save clears the warning; New build + Leave without saving resets the fields; Generate opens the blueprint with no dialog; Save changes on the blueprint clears the warning, and without it the dialog shows again; Save and leave with an empty name shows 'Enter a name for this build.' and stays; leaving with no changes and fresh builds never show the dialog. Guest behaviour was checked in the code only, not in the UI. A second problem: you can lose edits with no warning by going Menu -> Saved builds -> EDIT on another build. No deprecated Expo packages in the files reviewed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "UnsavedDialog - Leave without saving (Back / Menu Home / hardware back)", "issue": "Tapping 'Leave without saving' closes the dialog, but it opens again at once and the user stays on the planner. Every retry does the same thing. The console warns: '`repeat` or `disablePrevention` from `usePreventRemove` was called, but `preventRemove` is still `true`'. The saved build itself is not changed. 'Leave without saving' from New build works because it never calls repeat.", "testID": "unsaved-discard-button", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Edited planner -> Menu -> Saved builds -> EDIT another (or the same) build", "issue": "No warning, and the unsaved edits are thrown away. saved.tsx edit() calls router.dismissTo('/planner'), which keeps the same planner screen open, so nothing is removed and usePreventRemove never fires. The ep.bid effect then fills every field from the other build. Verified: width 27 ft (not saved) on TEST_UnsavedA was silently replaced by TEST_UnsavedB's data.", "affected_testIDs": ["open-saved-builds-button", "edit-build-{id}", "edit-build-name-input"]},
+      {"flow": "Edited planner -> Generate -> Menu -> Home page on the blueprint", "issue": "The planner's dialog opens on top of the BLUEPRINT screen, because dismissTo('/') also removes the planner. This is acceptable, but 'Leave without saving' there has the same loop bug.", "affected_testIDs": ["menu-home-button", "unsaved-dialog"]}
+    ],
+    "design_issues": [
+      {"screen": "Planner (Save and leave with empty name)", "issues": ["The 'Enter a name for this build.' message only shows in the footer for 2.5 s. The empty Build name input gets no error border and is not focused or scrolled to."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "CRITICAL: fix the 'Leave without saving' loop in app/planner.tsx, around lines 306-320. Cause: the allowLeave effect calls go() (repeat) and then setAllowLeave(false) straight away. preventRemove goes back to true (dirty && !allowLeave) before the navigator's removal-prevention state, which is held in React state in expo-router's removalPrevention, has turned off, so the dispatched action is blocked again and the dialog reopens. Checked by testing: with setAllowLeave(false) removed, Back -> Leave without saving goes to Home correctly (experiment reverted). Suggested fix: when leaving through repeat, keep the guard off. For example, set a 'discarded' flag, or set baselineRef/allowLeave so dirty stays false, and do not reset it after go(). Only reset allowLeave for the New-build path, or when a new build is loaded through ep.bid.",
+    "Guard the 'EDIT another build while dirty' path. Either check dirty when new ep.bid params arrive and show the dialog before replacing the fields, or make the menu 'Saved builds' push go through the same confirmation.",
+    "Optional: when Save and leave fails because the name is empty, highlight or focus edit-build-name-input."
+  ],
+  "critical_code_review_comments": [
+    "planner.tsx is 646 lines, close to the 700-line limit. The unsaved-guard logic (snapshot/baseline/pendingLeave/allowLeave) could move into a hook such as useUnsavedGuard.",
+    "The pendingLeave state holds a function, set with setPendingLeave(() => repeat). This works, but it is easy to get wrong. A ref plus a boolean visible flag would be clearer.",
+    "A console 429 'Failed to load resource' showed up once during the test runs and could not be reproduced. It may be a rate-limited asset or API call; worth a look."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "~83% (15/18 scenarios passed; failed: Back+Leave without saving, Menu Home+Leave without saving, EDIT-another-build data loss)"},
+  "seed_data_creation": "Created TEST_UnsavedA (cb23dba79f5f4f5d8e5f99e791014bbf) and TEST_UnsavedB (4ffc1db18c154f35a2b5eabd734cb77c) via API as bbengtson; both deleted by id afterwards (200). No other data touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login trick: get a token via POST /api/auth/login (form, X-Device-Id header), then in the browser run localStorage.setItem('auth_token', JSON.stringify(token)) and reload. Home has no Menu button; use home-saved-builds-button. Use ':visible' locators. The planner URL keeps the old w/d params after editing; ignore it. Watch the console for the usePreventRemove 'still true' warning.",
+  "rca_of_issue": "Repro: Saved builds -> EDIT -> change width ft -> Back -> Leave without saving. The dialog reappears and you stay on the planner. Cause: leave() sets allowLeave=true, and the effect then calls repeat() and immediately setAllowLeave(false). Since dirty is still true, preventRemove goes back to true in the same tick, before the navigator has processed the change. expo-router keeps prevented routes in useState, so the action dispatched by repeat() is blocked again and the removePrevented callback reopens the dialog. Fix: keep prevention off for good once the user chooses discard."
+}

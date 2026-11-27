@@ -1,4 +1,4 @@
-import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardAwareScrollViewRef, KeyboardStickyView } from "react-native-keyboard-controller";
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { TopBar } from "@/src/components/AppMenu";
+import { UnsavedDialog } from "@/src/components/UnsavedDialog";
 import { defaultLandings, fromLandings, LandingFields, landingError, LandingsForm, toLandings } from "@/src/components/LandingFields";
 import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
 import { deckShape, encodeCorners, encodeLandings, ftIn, parseCorners, NO_LANDINGS, parseLandings } from "@/src/deck";
@@ -83,6 +84,11 @@ export default function InputScreen() {
   const [wing2W, setWing2W] = useState(DEFAULTS.wing2W); // U / wrap: right wing
   const [wing2D, setWing2D] = useState(DEFAULTS.wing2D);
   const [showErrors, setShowErrors] = useState(false);
+  const baselineRef = useRef<string | null>(null);
+  const dirtyRef = useRef(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const [allowLeave, setAllowLeave] = useState(false);
+  const captureBaseline = useRef(false);
   const [editing, setEditing] = useState<{ id: string; customer: string } | null>(null);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
 
@@ -90,14 +96,16 @@ export default function InputScreen() {
   useFocusEffect(
     useCallback(() => {
       const saved = takeSave();
-      if (saved) setEditing((cur) => (cur && (saved.prevId === cur.id || saved.id === cur.id) ? { id: saved.id, customer: saved.customer } : cur));
+      if (saved) {
+        setEditing((cur) => (cur && (saved.prevId === cur.id || saved.id === cur.id) ? { id: saved.id, customer: saved.customer } : cur));
+        captureBaseline.current = true; // the blueprint just saved these same fields
+      }
     }, []),
   );
 
   // A saved build opened with EDIT arrives here with its params: prefill every field.
   const ep = useLocalSearchParams<Record<string, string>>();
-  useEffect(() => {
-    if (!ep.bid) return;
+  const applyEdit = (ep: Record<string, string>) => {
     const split = (v: string | undefined) => {
       const n = Number(v) || 0;
       return { ft: String(Math.floor(n / 12)), in: String(Math.round((n % 12) * 100) / 100) };
@@ -128,8 +136,17 @@ export default function InputScreen() {
     }
     setCorners(Object.fromEntries(Object.entries(parseCorners(ep.ch)).map(([k, v]) => [k, split(String(v))])));
     setEditing({ id: ep.bid, customer: ep.cn ?? "" });
+    captureBaseline.current = true;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
+    setAllowLeave(false); // guard is active again for the newly loaded build
+  };
+  useEffect(() => {
+    if (!ep.bid) return;
+    const incoming = { ...ep };
     router.setParams({ bid: undefined, cn: undefined });
+    // Opening another saved build while this one has unsaved edits: ask first.
+    if (dirtyRef.current) setPendingLeave(() => () => applyEdit(incoming));
+    else applyEdit(incoming);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ep.bid]);
 
@@ -252,26 +269,65 @@ export default function InputScreen() {
   // SAVE while editing: update the saved build in place with the current fields and name.
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
-  const saveEdit = async () => {
-    if (!editing || saving) return;
-    if (currentError) return setShowErrors(true);
+  const saveEdit = async (): Promise<boolean> => {
+    if (!editing || saving) return false;
+    if (currentError) {
+      setShowErrors(true);
+      return false;
+    }
     const name = editing.customer.trim();
-    if (!name) return setSaveMsg("Enter a name for this build.");
+    if (!name) {
+      setSaveMsg("Enter a name for this build.");
+      return false;
+    }
     const params = currentParams();
     const plan = planFromParams(params, guest);
-    if (!plan) return setShowErrors(true);
+    if (!plan) {
+      setShowErrors(true);
+      return false;
+    }
     setShowErrors(false);
     setSaving(true);
     try {
       const saved = await saveBuild(authFetch, { customer: name, summary: buildSummary(plan), params: saveParams(params, plan) }, editing.id);
       setEditing({ id: saved.id, customer: saved.customer });
+      baselineRef.current = JSON.stringify({ p: params, n: saved.customer.trim() });
       setSaveMsg(`Saved · ${saved.customer}`);
+      return true;
     } catch {
       setSaveMsg("Could not save. Try again.");
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  // Unsaved-changes guard: compare the current fields + name with what was last loaded or saved.
+  const snapshot = editing && !guest ? JSON.stringify({ p: currentParams(), n: editing.customer.trim() }) : null;
+  useEffect(() => {
+    if (captureBaseline.current && snapshot) {
+      baselineRef.current = snapshot;
+      captureBaseline.current = false;
+    }
+  });
+  const dirty = !!snapshot && baselineRef.current !== null && !captureBaseline.current && snapshot !== baselineRef.current;
+  // Leaving the screen (Back, Menu → Home, swipe/hardware back) is held while there are unsaved edits.
+  const leaveRef = useRef<(() => void) | null>(null);
+  dirtyRef.current = dirty && !allowLeave;
+  usePreventRemove(dirty && !allowLeave, ({ repeat }) => setPendingLeave(() => repeat));
+  const leave = (go: () => void) => {
+    leaveRef.current = go;
+    setPendingLeave(null);
+    setAllowLeave(true); // re-render without the guard first, then go
+  };
+  useEffect(() => {
+    if (!allowLeave || !leaveRef.current) return;
+    const go = leaveRef.current;
+    leaveRef.current = null;
+    go(); // stays unguarded: the screen is leaving, or a new build load re-arms the guard
+  }, [allowLeave]);
+  const onNewBuild = () => (dirty ? setPendingLeave(() => startNewBuild) : startNewBuild());
+
   useEffect(() => {
     if (!saveMsg) return;
     const t = setTimeout(() => setSaveMsg(null), 2500);
@@ -332,7 +388,7 @@ export default function InputScreen() {
           <View style={s.editCard} testID="editing-banner">
             <View style={s.editRow}>
               <Text style={s.editLabel}>EDITING SAVED BUILD</Text>
-              <Pressable testID="stop-editing-button" onPress={startNewBuild} style={({ pressed }) => [s.bannerBtn, pressed && s.pressed]} hitSlop={8}>
+              <Pressable testID="stop-editing-button" onPress={onNewBuild} style={({ pressed }) => [s.bannerBtn, pressed && s.pressed]} hitSlop={8}>
                 <Text style={s.bannerBtnText}>New build</Text>
               </Pressable>
             </View>
@@ -523,6 +579,17 @@ export default function InputScreen() {
           )}
         </View>
       </KeyboardStickyView>
+      <UnsavedDialog
+        visible={!!pendingLeave}
+        saving={saving}
+        onCancel={() => setPendingLeave(null)}
+        onDiscard={() => pendingLeave && leave(pendingLeave)}
+        onSave={async () => {
+          const go = pendingLeave;
+          if (go && (await saveEdit())) leave(go);
+          else setPendingLeave(null);
+        }}
+      />
     </View>
   );
 }
