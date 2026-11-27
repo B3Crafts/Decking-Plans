@@ -139,6 +139,7 @@ export default function InputScreen() {
     captureBaseline.current = true;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     setAllowLeave(false); // guard is active again for the newly loaded build
+    setNameError(false);
   };
   useEffect(() => {
     if (!ep.bid) return;
@@ -174,6 +175,7 @@ export default function InputScreen() {
     setWing2W(DEFAULTS.wing2W);
     setWing2D(DEFAULTS.wing2D);
     setShowErrors(false);
+    setNameError(false);
     setEditing(null);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
@@ -269,6 +271,7 @@ export default function InputScreen() {
   // SAVE while editing: update the saved build in place with the current fields and name.
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [nameError, setNameError] = useState(false);
   const saveEdit = async (): Promise<boolean> => {
     if (!editing || saving) return false;
     if (currentError) {
@@ -277,7 +280,8 @@ export default function InputScreen() {
     }
     const name = editing.customer.trim();
     if (!name) {
-      setSaveMsg("Enter a name for this build.");
+      setNameError(true);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
       return false;
     }
     const params = currentParams();
@@ -396,13 +400,19 @@ export default function InputScreen() {
             <TextInput
               testID="edit-build-name-input"
               value={editing.customer}
-              onChangeText={(v) => setEditing({ ...editing, customer: v })}
+              onChangeText={(v) => {
+                setEditing({ ...editing, customer: v });
+                setNameError(false);
+              }}
               placeholder="Customer or job name"
               placeholderTextColor={colors.muted}
               maxLength={60}
-              style={s.editInput}
+              style={[s.editInput, nameError && s.editInputError]}
               returnKeyType="done"
             />
+            {nameError && (
+              <Text style={s.editError} testID="edit-build-name-error">Enter a name for this build.</Text>
+            )}
           </View>
         )}
 
@@ -649,6 +659,8 @@ const useStyles = makeStyles((c) => ({
   editFieldLabel: { fontFamily: fonts.textBold, fontSize: 13, color: c.onSurface },
   editInput: { minHeight: 48, borderRadius: 12, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, paddingHorizontal: 12, fontFamily: fonts.textBold, fontSize: 17, color: c.onSurface },
   btnRow: { flexDirection: "row", gap: 12 },
+  editInputError: { borderColor: c.error, backgroundColor: c.errorSoft },
+  editError: { fontFamily: fonts.textBold, fontSize: 14, color: c.error },
   saveMsg: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface, textAlign: "center", marginBottom: 8 },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, backgroundColor: c.surface },
 }));
