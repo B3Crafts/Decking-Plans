@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the team leadership transfer (POST /api/team/transfer plus the Team screen 'Make leader' flow). Backend: 18/18 pytest pass. Covered the guards (Member 403, admin 403, non-member/pending invitee/other team/self 404, empty username 422), the happy path (levels in /api/auth/me, other members and pending invites move to the new leader, the other team is untouched, builds stay shared, old leader loses leader actions, new leader can invite/remove, and the transfer works back again). Frontend at 375x667, all passing: Leader invites Member via UI, Member accepts via UI; Make leader -> Cancel closes the modal with no change; Confirm shows the success text and switches to Member view; new leader sees Leader view with the old leader listed, can invite (error for an unknown user) and remove; home and planner role tags update in-session and after reload; admin Team page with a member shows Remove but no Make leader. Found a race in transfer (two leaders, reproduced 1 in 3 runs) and a pre-existing bug where Members can't join the admin's team.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/team/transfer", "issue": "Not atomic: it does 4 separate writes with no guard. Two concurrent transfers by the same Leader (to Members A and B) can both return 200, leaving A and B both level=leader with team='' (two Leaders from one team; the old leader ends on one of them). Reproduced 1 of 3 runs with parallel requests. Fix: claim the caller first with a conditional update, e.g. find_one_and_update({username: caller, level:'leader'}, {$set:{level:'member', team: target}}) and abort if no match, or use a conditional update on the target ({team: caller}) and check modified_count before moving the members."},
+      {"endpoint": "POST /api/team/accept (pre-existing)", "issue": "Members can never join the admin's (bbengtson) team. The admin user doc has no 'tier' field (to_public derives full for admin), but answer_invite checks db.users.find_one({username: leader, tier:'full'}). So accepting an admin invite returns 404 'That Leader no longer has full access' and clears the invite. team_owners() has the same check (lead lookup with tier:'full'), so build sharing on the admin team would also fail. Fix: accept role=='admin' in both checks (e.g. {$or:[{tier:'full'},{role:'admin'}]})."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Team (Leader view, member row)", "issues": ["At 375px the 'Make leader' (105px) and 'Remove' (80px) buttons leave about 50px for the name and username, so both show as 'TEST ...' / '@test_...'. Leaders can't tell members apart in the list. Consider stacking the actions under the name, using an overflow menu, or making the buttons compact."]},
+      {"screen": "Team (Make leader button)", "issues": ["The Make leader button shows no busy label or spinner while the transfer runs (busy key team-promote-x never matches actionTestID). Only Remove shows '...'. Minor."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_team_transfer.py", "/app/test_reports/pytest/pytest_team_transfer.xml"],
+  "action_items": [
+    "Make /api/team/transfer race-safe (conditional or atomic claim of the caller's leader status) so concurrent transfers can't create two Leaders.",
+    "Fix the admin team (pre-existing): the answer_invite accept check and team_owners() require tier:'full' in the DB, but the admin doc has no tier. Members can't accept bbengtson's invites.",
+    "Improve the member row layout on narrow screens so names and usernames aren't truncated to a few characters.",
+    "Optional: show a busy state on the Make leader button during the transfer.",
+    "Note: /app/backend/tests/test_team_builds.py still logs in as bbengtson with the old 'Krummdeck' password, which no longer works. Update it to use os.environ['ADMIN_PASSWORD']."
+  ],
+  "critical_code_review_comments": [
+    "transfer_leadership: the target query doesn't check level=='member'. That's fine in practice, since only Members can have team set.",
+    "Business note: the old Leader becomes a Member and the new Leader a Leader regardless of which subscription tier each paid for (promo accounts are unaffected). Confirm this is intended for RevenueCat-paid accounts.",
+    "server.py is 975 lines (>700). Consider splitting the team/builds routers into modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_team_transfer.py (new regression test)"],
+  "success_rate": {"backend": "100% (18/18). Race condition and admin-accept bug found via extra probes", "frontend": "100% (all requested flows passed)"},
+  "seed_data_creation": "Created throwaway test_tr*/test_race*/test_ui* users (promo KrummBoys) and 1 build 'TEST_transfer_build'. All were deleted via /api/auth/delete-account and DELETE /api/builds/{id}. No active test users remain. For the admin UI check, one test member's team was set to bbengtson directly in the DB (only that test user was changed); it was then removed via the UI and deleted. bbengtson was not modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Register users with promo 'KrummBoys' to skip payment. Usernames are lowercased on register. Run test_team_transfer.py with -n 0 (pytest.ini enables xdist and the tests are order-dependent). UI login: localStorage.setItem('auth_token', JSON.stringify(token)), then page.goto(BASE + '/team') using the absolute base URL (page.url may be /login). Use ':visible' locators.",
+  "rca_of_issue": "Race repro: Leader with Members A and B fires POST /team/transfer {A} and {B} in parallel. Both find_one(team==L) succeed before either write, so both get level=leader. The update_many calls then move the members to whichever runs last."
+}

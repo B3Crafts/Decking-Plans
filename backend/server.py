@@ -761,6 +761,10 @@ class InviteIn(BaseModel):
     username: str = Field(min_length=1, max_length=40)
 
 
+# A team Leader with full access: a full-tier account, or the admin (whose record has no tier).
+FULL_LEADER = {"$or": [{"tier": "full"}, {"role": "admin"}]}
+
+
 async def person(username: str) -> TeamPerson | None:
     if not username:
         return None
@@ -815,6 +819,25 @@ async def remove_member(username: str, user: PublicUser = Depends(leader_user)):
     return {"ok": True}
 
 
+@api_router.post("/team/transfer", response_model=TeamPerson)
+async def transfer_leadership(body: InviteIn, user: PublicUser = Depends(leader_user)):
+    # Only one Leader per team: promoting a Member hands the team to them and makes the old Leader a Member of it.
+    if user.role == "admin":
+        raise HTTPException(status_code=403, detail="The admin account can't hand over its team")
+    username = body.username.strip().lower()
+    target = await db.users.find_one({"username": username, "team": user.username, "tier": "full", **ACTIVE}, {"_id": 0, "username": 1, "name": 1})
+    if not target:
+        raise HTTPException(status_code=404, detail="Not on your team")
+    # Step down first, conditionally, so two transfers sent at once can't both succeed (two Leaders).
+    res = await db.users.update_one({"username": user.username, "level": "leader"}, {"$set": {"level": "member", "team": username, "team_invite": ""}})
+    if res.modified_count == 0:
+        raise HTTPException(status_code=409, detail="You're no longer the team Leader")
+    await db.users.update_one({"username": username}, {"$set": {"level": "leader", "team": "", "team_invite": ""}})
+    await db.users.update_many({"team": user.username, "username": {"$ne": user.username}}, {"$set": {"team": username}})
+    await db.users.update_many({"team_invite": user.username}, {"$set": {"team_invite": username}})
+    return TeamPerson(username=username, name=target.get("name", ""))
+
+
 @api_router.post("/team/{decision}")
 async def answer_invite(decision: str, user: PublicUser = Depends(member_user)):
     if decision == "leave":
@@ -828,7 +851,7 @@ async def answer_invite(decision: str, user: PublicUser = Depends(member_user)):
         raise HTTPException(status_code=404, detail="No pending invite")
     update = {"team_invite": ""}
     if decision == "accept":
-        if not await db.users.find_one({"username": leader, "tier": "full", **ACTIVE}):
+        if not await db.users.find_one({"username": leader, **FULL_LEADER, **ACTIVE}):
             await db.users.update_one({"username": user.username}, {"$set": update})
             raise HTTPException(status_code=404, detail="That Leader no longer has full access")
         update["team"] = leader
@@ -855,7 +878,7 @@ async def team_owners(user: PublicUser) -> List[str]:
     leader = user.username if user.level == "leader" else user.team
     if not leader:
         return [user.username]
-    lead = await db.users.find_one({"username": leader, "tier": "full", **ACTIVE}, {"_id": 0, "username": 1})
+    lead = await db.users.find_one({"username": leader, **FULL_LEADER, **ACTIVE}, {"_id": 0, "username": 1})
     if not lead:
         return [user.username]
     members = await db.users.find({"team": leader, "tier": "full", **ACTIVE}, {"_id": 0, "username": 1}).to_list(1000)

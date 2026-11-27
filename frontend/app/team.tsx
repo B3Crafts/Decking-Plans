@@ -1,6 +1,6 @@
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TopBar } from "@/src/components/AppMenu";
@@ -28,13 +28,21 @@ function TeamView() {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { authFetch, refresh } = useSession();
+  const { authFetch, refresh, user } = useSession();
   const [team, setTeam] = useState<Team | null>(null);
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [promoteTo, setPromoteTo] = useState<Person | null>(null);
+  const isAdmin = user?.role === "admin";
+  // Hand the team to a Member: they become the Leader and you become a Member of their team.
+  const promote = async () => {
+    const m = promoteTo;
+    setPromoteTo(null);
+    if (m) await act(`team-promote-${m.username}`, "/api/team/transfer", "POST", `@${m.username} is now the team Leader. You're a Member of their team.`, { username: m.username });
+  };
 
   const load = useCallback(async () => {
     try {
@@ -82,20 +90,37 @@ function TeamView() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-  const row = (p: Person, testID: string, action: string, actionTestID: string, onPress: () => void, sub?: string) => (
-    <View style={s.row} key={p.username} testID={testID}>
-      <View style={s.avatar}>
-        <Text style={s.avatarText}>{(p.name || p.username).charAt(0).toUpperCase()}</Text>
-      </View>
-      <View style={s.flex1}>
-        <Text style={s.name} numberOfLines={1}>{p.name || p.username}</Text>
-        <Text style={s.meta} numberOfLines={1}>@{p.username}{sub ? ` · ${sub}` : ""}</Text>
-      </View>
+  const row = (p: Person, testID: string, action: string, actionTestID: string, onPress: () => void, sub?: string, promote?: () => void) => {
+    const removeBtn = (
       <Pressable testID={actionTestID} disabled={!!busy} onPress={onPress} style={({ pressed }) => [s.rowBtn, pressed && s.pressed]} hitSlop={6}>
         <Text style={s.rowBtnText}>{busy === actionTestID ? "..." : action}</Text>
       </Pressable>
-    </View>
-  );
+    );
+    const promoteID = `team-promote-${p.username}`;
+    return (
+      <View style={[s.row, promote && s.rowStack]} key={p.username} testID={testID}>
+        <View style={s.rowMain}>
+          <View style={s.avatar}>
+            <Text style={s.avatarText}>{(p.name || p.username).charAt(0).toUpperCase()}</Text>
+          </View>
+          <View style={s.flex1}>
+            <Text style={s.name} numberOfLines={1}>{p.name || p.username}</Text>
+            <Text style={s.meta} numberOfLines={1}>@{p.username}{sub ? ` · ${sub}` : ""}</Text>
+          </View>
+          {!promote && removeBtn}
+        </View>
+        {promote && (
+          // Two actions go on their own line so the name stays readable on small phones.
+          <View style={s.rowActions}>
+            <Pressable testID={promoteID} disabled={!!busy} onPress={promote} style={({ pressed }) => [s.rowBtn, s.rowBtnBrand, pressed && s.pressed]} hitSlop={6}>
+              <Text style={[s.rowBtnText, s.rowBtnBrandText]}>{busy === promoteID ? "..." : "Make leader"}</Text>
+            </Pressable>
+            {removeBtn}
+          </View>
+        )}
+      </View>
+    );
+  };
 
   return (
     <View style={s.root}>
@@ -166,7 +191,7 @@ function TeamView() {
                 <Text style={s.emptyText} testID="team-members-empty">No members yet.</Text>
               ) : (
                 team.members.map((m) =>
-                  row(m, `team-member-${m.username}`, "Remove", `team-remove-${m.username}`, () => act(`team-remove-${m.username}`, `/api/team/members/${encodeURIComponent(m.username)}`, "DELETE", `@${m.username} removed from your team`)),
+                  row(m, `team-member-${m.username}`, "Remove", `team-remove-${m.username}`, () => act(`team-remove-${m.username}`, `/api/team/members/${encodeURIComponent(m.username)}`, "DELETE", `@${m.username} removed from your team`), undefined, isAdmin ? undefined : () => setPromoteTo(m)),
                 )
               )}
             </Card>
@@ -215,6 +240,22 @@ function TeamView() {
           </>
         )}
       </ScrollView>
+      <Modal visible={!!promoteTo} transparent animationType="fade" onRequestClose={() => setPromoteTo(null)}>
+        <View style={s.backdrop}>
+          <View style={s.modal} testID="team-promote-modal">
+            <Text style={s.modalTitle}>Make @{promoteTo?.username} the Leader?</Text>
+            <Text style={s.modalBody}>A team has only one Leader. {promoteTo?.name || `@${promoteTo?.username}`} will lead the team and you&apos;ll become a Member of it. Your team&apos;s saved builds stay shared.</Text>
+            <View style={s.modalRow}>
+              <Pressable testID="team-promote-cancel" onPress={() => setPromoteTo(null)} style={({ pressed }) => [s.modalBtn, pressed && s.pressed]}>
+                <Text style={s.modalBtnText}>Cancel</Text>
+              </Pressable>
+              <Pressable testID="team-promote-confirm" onPress={promote} style={({ pressed }) => [s.modalBtn, s.modalBtnPrimary, pressed && s.pressed]}>
+                <Text style={[s.modalBtnText, s.modalBtnPrimaryText]}>Make leader</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -238,6 +279,20 @@ const useStyles = makeStyles((c) => ({
   meta: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2 },
   rowBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: c.surfaceTertiary },
   rowBtnText: { fontFamily: fonts.textBold, fontSize: 13, color: c.onSurface },
+  rowBtnBrand: { backgroundColor: c.brand },
+  rowStack: { flexDirection: "column", alignItems: "stretch", gap: 10 },
+  rowMain: { flexDirection: "row", alignItems: "center", gap: 12 },
+  rowActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+  rowBtnBrandText: { color: c.onBrand },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", alignItems: "center", justifyContent: "center", padding: 24 },
+  modal: { width: "100%", maxWidth: 380, borderRadius: 20, backgroundColor: c.surface, padding: 20, gap: 12 },
+  modalTitle: { fontFamily: fonts.display, fontSize: 20, fontWeight: "900", color: c.onSurface },
+  modalBody: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21, color: c.onSurface },
+  modalRow: { flexDirection: "row", gap: 12, marginTop: 4 },
+  modalBtn: { flex: 1, minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary },
+  modalBtnPrimary: { backgroundColor: c.brand },
+  modalBtnText: { fontFamily: fonts.textBold, fontSize: 16, color: c.onSurface },
+  modalBtnPrimaryText: { color: c.onBrand },
   emptyText: { fontFamily: fonts.text, fontSize: 14, color: c.muted, padding: 16, lineHeight: 20 },
   inviteCard: { marginHorizontal: 16, padding: 16, borderRadius: 20, backgroundColor: c.brandTertiary, gap: 8 },
   inviteTitle: { fontFamily: fonts.display, fontSize: 16, color: c.onBrandTertiary },

@@ -29,7 +29,7 @@ def H(tok):
 
 @pytest.fixture(scope="module")
 def admin():
-    r = requests.post(f"{API}/auth/login", data={"username": "bbengtson", "password": "Krummdeck"})
+    r = requests.post(f"{API}/auth/login", data={"username": "bbengtson", "password": os.environ["ADMIN_PASSWORD"]})
     assert r.status_code == 200
     return r.json()["access_token"]
 
