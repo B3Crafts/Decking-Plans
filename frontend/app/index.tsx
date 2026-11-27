@@ -35,11 +35,15 @@ export default function HomeScreen() {
   // While the subscription is still being confirmed, a paying user mustn't see locks or be sent to upgrade.
   const unlock = () => router.push(!user ? "/signup" : needsPayment ? "/subscribe" : "/upgrade");
   const locked = guest && !paymentChecking;
-  const gated = (path: "/saved" | "/team") => () => (paymentChecking ? undefined : guest ? unlock() : router.push(path));
+  const gated = (path: "/saved" | "/team" | "/pricing") => () => (paymentChecking ? undefined : guest ? unlock() : router.push(path));
   const tiles: Tile[] = [
     { key: "new", label: "Create new deck", icon: "plus-box-outline", testID: "home-new-deck-button", locked: false, onPress: () => router.push("/planner") },
     { key: "saved", label: "Saved builds", icon: "folder-outline", testID: "home-saved-builds-button", locked, onPress: gated("/saved") },
     { key: "team", label: "Teams", icon: "account-group-outline", testID: "home-team-button", locked, onPress: gated("/team") },
+    // Pricing fills the 4th spot for team Leaders (the only ones who can set prices).
+    ...(!guest && user?.level === "leader"
+      ? [{ key: "pricing", label: "Pricing", icon: "currency-usd", testID: "home-pricing-button", locked: false, onPress: gated("/pricing") }]
+      : []),
   ];
 
   // One-time notice after the team's Leader handed the team to someone else.
@@ -96,8 +100,8 @@ export default function HomeScreen() {
               )}
             </Pressable>
           ))}
-          {/* Empty 4th cell keeps the 2x2 grid even. */}
-          <View style={[s.tile, s.tileEmpty]} />
+          {/* Empty 4th cell keeps the 2x2 grid even when there are only 3 buttons. */}
+          {tiles.length % 2 === 1 && <View style={[s.tile, s.tileEmpty]} />}
         </View>
 
         <View style={s.flex1} />
