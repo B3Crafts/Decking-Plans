@@ -13,9 +13,10 @@ type Props = {
   canUpdate: boolean;
   onClose: () => void;
   onSave: (name: string, asNew: boolean) => void;
+  saving?: boolean;
 };
 
-export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSave }: Props) {
+export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSave, saving = false }: Props) {
   const s = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -23,6 +24,7 @@ export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSav
   const [error, setError] = useState(false);
 
   const submit = (asNew: boolean) => {
+    if (saving) return;
     if (!name.trim()) return setError(true);
     onSave(name.trim(), asNew);
   };
@@ -57,7 +59,7 @@ export function SaveBuildSheet({ visible, initialName, canUpdate, onClose, onSav
                 <BigButton testID="save-build-cancel-button" label="Cancel" variant="dark" onPress={onClose} />
               </View>
               <View style={s.flex1}>
-                <BigButton testID="save-build-confirm-button" label={canUpdate ? "Update" : "Save"} onPress={() => submit(false)} />
+                <BigButton testID="save-build-confirm-button" label={saving ? "Saving…" : canUpdate ? "Update" : "Save"} onPress={() => submit(false)} />
               </View>
             </View>
             {canUpdate && <BigButton testID="save-build-as-new-button" label="Save as new" variant="dark" onPress={() => submit(true)} />}

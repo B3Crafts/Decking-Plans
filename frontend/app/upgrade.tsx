@@ -18,7 +18,7 @@ export default function UpgradeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { upgrade, status, needsFirstPayment } = useSession();
+  const { upgrade, status, needsFirstPayment, paymentChecking } = useSession();
   const [level, setLevel] = useState<"leader" | "member">("leader");
   const [promo, setPromo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +41,8 @@ export default function UpgradeScreen() {
     }
   };
 
+  // Wait for the session and payment check so an unpaid Leader never sees the form flash.
+  if (status === "loading" || paymentChecking) return <View style={s.root} testID="upgrade-loading" />;
   if (status === "signedOut") return <Redirect href="/login" />;
   if (needsFirstPayment) return <Redirect href="/subscribe" />;
 
