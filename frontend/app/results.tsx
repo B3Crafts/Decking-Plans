@@ -105,7 +105,8 @@ export default function ResultsScreen() {
           extra={
             plan && !guest
               ? [
-                  { key: "save", label: buildId ? "Update build" : "Save build", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true },
+                  // Updating an existing build is done with the blue Save button at the bottom.
+                  ...(buildId ? [] : [{ key: "save", label: "Save build", icon: "content-save-outline", testID: "save-build-button", onPress: () => setSheetOpen(true), accent: true }]),
                   { key: "pdf", label: exporting ? "Creating PDF..." : "Export PDF", icon: "file-pdf-box", testID: "export-pdf-button", onPress: onExport },
                 ]
               : []
