@@ -1,6 +1,7 @@
 import { Redirect, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from "react-native";
+import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -50,6 +51,7 @@ export default function PricingScreen() {
   const [builds, setBuilds] = useState<Record<string, string>[]>([]);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (status !== "user" || !full) return;
@@ -79,6 +81,15 @@ export default function PricingScreen() {
     }
     return [...out.entries()].map(([title, rows]) => ({ title, rows: [...rows.values()].sort((a, b) => a.name.localeCompare(b.name) || a.spec.localeCompare(b.spec, undefined, { numeric: true })) }));
   }, [builds]);
+
+  // Search: every typed word must appear in the item name, size/spec or group (e.g. "2x10 12" or "screws").
+  const shown = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return groups;
+    return groups
+      .map((g) => ({ ...g, rows: g.rows.filter((r) => words.every((w) => `${r.name} ${r.spec} ${g.title}`.toLowerCase().includes(w))) }))
+      .filter((g) => g.rows.length);
+  }, [groups, query]);
 
   useEffect(() => {
     if (!msg) return;
@@ -122,12 +133,35 @@ export default function PricingScreen() {
         </TopBar>
         <ScreenTitle testID="pricing-title">PRICING</ScreenTitle>
         <Text style={s.sub}>Set a price per item. Your team sees costs on blueprints and PDFs. Leave blank to skip an item.</Text>
+        <View style={s.search}>
+          <MaterialDesignIcons name="magnify" size={22} color={colors.muted} />
+          <TextInput
+            testID="pricing-search-input"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search items, e.g. 2x10 12 or screws"
+            placeholderTextColor={colors.muted}
+            style={s.searchInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            clearButtonMode="never"
+          />
+          {!!query && (
+            <Pressable testID="pricing-search-clear" onPress={() => setQuery("")} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear search">
+              <MaterialDesignIcons name="close-circle" size={20} color={colors.muted} />
+            </Pressable>
+          )}
+        </View>
       </View>
       {!loaded || !canEdit ? (
         <ActivityIndicator style={s.loading} color={colors.brand} />
       ) : (
         <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: 24 }} bottomOffset={24} keyboardShouldPersistTaps="handled">
-          {groups.map((g) => (
+          {shown.length === 0 && (
+            <Text style={s.empty} testID="pricing-search-empty">No items match “{query.trim()}”.</Text>
+          )}
+          {shown.map((g) => (
             <View key={g.title} style={s.group} testID={`pricing-group-${g.title.toLowerCase()}`}>
               <Text style={s.groupTitle}>{g.title.charAt(0) + g.title.slice(1).toLowerCase()}</Text>
               {g.rows.map((r, i) => (
@@ -169,6 +203,9 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: 16, paddingBottom: 8 },
   sub: { fontFamily: fonts.text, fontSize: 14, lineHeight: 19, color: c.muted, marginTop: 4 },
   loading: { marginTop: 48 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, minHeight: 48, borderRadius: 14, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surfaceSecondary, paddingHorizontal: 12 },
+  searchInput: { flex: 1, fontFamily: fonts.text, fontSize: 16, color: c.onSurface, paddingVertical: 10 },
+  empty: { fontFamily: fonts.text, fontSize: 15, color: c.muted, textAlign: "center", marginTop: 32, paddingHorizontal: 24 },
   group: { marginTop: 16, marginHorizontal: 16, borderRadius: 20, backgroundColor: c.surfaceSecondary, paddingTop: 12, overflow: "hidden" },
   groupTitle: { fontFamily: fonts.display, fontSize: 17, color: c.onSurface, paddingHorizontal: 16, paddingBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
