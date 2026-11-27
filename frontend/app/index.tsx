@@ -1,6 +1,6 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,7 +17,8 @@ export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { guest, needsPayment, needsFirstPayment, paymentChecking, status, user, logout, refresh } = useSession();
+  const { guest, needsPayment, needsFirstPayment, paymentChecking, status, user, logout, refresh, authFetch } = useSession();
+  const [hiddenNotice, setHiddenNotice] = useState("");
 
   useFocusEffect(
     useCallback(() => {
@@ -41,6 +42,13 @@ export default function HomeScreen() {
     { key: "team", label: "Teams", icon: "account-group-outline", testID: "home-team-button", locked, onPress: gated("/team") },
   ];
 
+  // One-time notice after the team's Leader handed the team to someone else.
+  const dismissTeamNotice = async () => {
+    setHiddenNotice(user?.team_notice ?? "");
+    await authFetch("/api/auth/team-notice/ack", { method: "POST" }).catch(() => {});
+    refresh();
+  };
+
   const signOut = async () => {
     await logout();
     router.replace("/login");
@@ -54,6 +62,19 @@ export default function HomeScreen() {
           {user ? `@${user.username}${user.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}` : "Guest"}
           {guest && user ? " · Guest features" : ""}
         </Text>
+
+        {!!user?.team_notice && user.team_notice !== hiddenNotice && (
+          <View style={s.notice} testID="team-notice">
+            <MaterialDesignIcons name="account-switch-outline" size={28} color={colors.onBrandTertiary} />
+            <View style={s.noticeBody}>
+              <Text style={s.noticeTitle}>New team Leader</Text>
+              <Text style={s.noticeText}>@{user.team_notice} now leads your team. Your saved builds are still shared.</Text>
+            </View>
+            <Pressable testID="team-notice-dismiss" onPress={dismissTeamNotice} style={({ pressed }) => [s.noticeBtn, pressed && s.pressed]} hitSlop={8} accessibilityRole="button">
+              <Text style={s.noticeBtnText}>Got it</Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={s.grid} testID="home-grid">
           {tiles.map((t) => (
@@ -109,6 +130,12 @@ const useStyles = makeStyles((c) => ({
   lockRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   lockText: { fontFamily: fonts.text, fontSize: 12, color: c.muted },
   pressed: { opacity: 0.7 },
+  notice: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 20, padding: 14, borderRadius: 16, backgroundColor: c.brandTertiary },
+  noticeBody: { flex: 1, gap: 2 },
+  noticeTitle: { fontFamily: fonts.textBold, fontSize: 16, color: c.onBrandTertiary },
+  noticeText: { fontFamily: fonts.text, fontSize: 14, lineHeight: 19, color: c.onBrandTertiary },
+  noticeBtn: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: c.brand },
+  noticeBtnText: { fontFamily: fonts.textBold, fontSize: 14, color: c.onBrand },
   flex1: { flex: 1, minHeight: 32 },
   logout: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: 32, borderRadius: 999, backgroundColor: c.error },
   logoutText: { fontFamily: fonts.textBold, fontSize: 16, color: c.onError, letterSpacing: 1 },

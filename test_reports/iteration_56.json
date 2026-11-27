@@ -1,0 +1,34 @@
+{
+  "summary": "Tested Team Change Alerts (team_notice). Backend: 10 of 11 new tests in test_team_notice.py pass, and all 18 in test_team_transfer.py still pass when run serially (-n 0). After a transfer, the other Members (M2, M3) get team_notice set to the new Leader. The new Leader, old Leader, pending invitee and an unrelated user get ''. Logging in again returns the notice. Ack clears it only for the caller, a second ack also returns 200, and ack without auth returns 401. Transferring back gives the remaining Members a notice naming the newest Leader. One edge case fails: a Member removed from the team keeps a stale notice. Frontend at 375x667, all passing: L does Make leader on M1 through the UI and sees no card (tag changes to Member). M2 sees the card 'Your team has a new Leader / @M1 now leads your team...'. Got it hides the card, and it stays hidden after a reload and after logging in again. M1 sees no card. The Home tiles (New deck -> /planner, Saved -> /saved, Teams shows M1 as leader) and Log out still work. No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/team/members/{username}, POST /api/team/leave, POST /api/team/accept", "issue": "These don't clear team_notice. A Member who is removed or leaves after a transfer (before tapping Got it) still sees '@X now leads your team' on Home even though they're no longer on that team. It can also show after they join another team. Reproduced in test_team_notice.py::test_removed_member_keeps_stale_notice (team='' but team_notice='test_tnl_...')."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home (team-notice card)", "issues": ["At 375px the title 'Your team has a new Leader' wraps onto 2 lines ('Leader' alone on line 2) next to the Got it pill. Cosmetic: consider a shorter title or putting the button below the text."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_team_notice.py", "/app/test_reports/pytest/pytest_team_notice.xml"],
+  "action_items": [
+    "Clear team_notice (set '') in remove_member, the 'leave' branch of answer_invite, and on accept, so ex-members don't see a stale 'new Leader' card.",
+    "Optional: in app/index.tsx, reset teamNoticeHidden when user.team_notice changes. Right now, if Home stays mounted and a second transfer happens, the new notice stays hidden until Home remounts."
+  ],
+  "critical_code_review_comments": [
+    "transfer_leadership: the update_many at line 845 doesn't filter on ACTIVE or tier, so soft-deleted users or users without full access whose team field points to the old leader also get team_notice. Harmless but untidy.",
+    "index.tsx dismissTeamNotice hides the card optimistically and swallows ack errors. If the ack fails, the card comes back on the next mount, which is acceptable.",
+    "Test infra: pytest.ini addopts '-n 2 --dist loadscope' splits test_team_transfer.py's two classes across workers or runs them out of order. When run together with another file, 4 guard tests failed with 403/200 instead of 404/422 because HappyPath had already transferred the team. All pass with -n 0. Consider giving each class its own fixture."
+  ],
+  "updated_files": ["/app/backend/tests/test_team_notice.py"],
+  "success_rate": {"backend": "96% (28/29, incl. transfer regression)", "frontend": "100%"},
+  "seed_data_creation": "Throwaway test_tn*/test_tr*/test_ui* users created with promo KrummBoys and all deleted afterwards via /api/auth/delete-account (200). No seed or admin data touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run backend tests serially: pytest -n 0 tests/test_team_notice.py tests/test_team_transfer.py. Do not use -p no:xdist, it conflicts with addopts. test_removed_member_keeps_stale_notice is expected to fail until stale notices are cleared on remove/leave. In the web preview, use ':visible' locators. Team page testIDs: team-promote-<username>, team-promote-confirm, team-done.",
+  "rca_of_issue": "Stale notice: team_notice is only ever cleared by /auth/team-notice/ack and for the new Leader in transfer. Team-membership exits (remove/leave) and joins (accept) leave it untouched."
+}

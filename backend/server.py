@@ -94,6 +94,7 @@ class PublicUser(BaseModel):
     tier: str  # "full" or "guest"
     access_request: str  # "none" | "pending" | "approved" | "denied" | "revoked"
     notice: str = ""  # "granted" until the user dismisses the "you now have full access" banner
+    team_notice: str = ""  # new team Leader's username until the Member dismisses the "new Leader" notice
     fee_exempt: bool = False  # admin and promo-code accounts skip the monthly fee
     pending_payment: bool = False  # signed up / upgraded but hasn't made the first payment yet
     level: str = ""  # "leader" | "member" ("" for guest accounts)
@@ -110,6 +111,7 @@ def to_public(u: dict) -> PublicUser:
         tier="full" if admin else u.get("tier", "guest"),
         access_request=u.get("access_request", "none"),
         notice=u.get("notice", ""),
+        team_notice=u.get("team_notice", ""),
         fee_exempt=admin or bool(u.get("promo")),
         pending_payment=bool(u.get("pending_payment")) and not admin and not u.get("promo"),
         level=level_of(u),
@@ -533,6 +535,12 @@ async def cancel_signup(user: PublicUser = Depends(current_user)):
     return {"deleted": True}
 
 
+@api_router.post("/auth/team-notice/ack", response_model=PublicUser)
+async def ack_team_notice(user: PublicUser = Depends(current_user)):
+    await db.users.update_one({"username": user.username}, {"$set": {"team_notice": ""}})
+    return user.model_copy(update={"team_notice": ""})
+
+
 @api_router.post("/auth/notice/ack", response_model=PublicUser)
 async def ack_notice(user: PublicUser = Depends(current_user)):
     await db.users.update_one({"username": user.username}, {"$set": {"notice": ""}})
@@ -813,7 +821,7 @@ async def cancel_invite(username: str, user: PublicUser = Depends(leader_user)):
 
 @api_router.delete("/team/members/{username}")
 async def remove_member(username: str, user: PublicUser = Depends(leader_user)):
-    res = await db.users.update_one({"username": username.strip().lower(), "team": user.username}, {"$set": {"team": ""}})
+    res = await db.users.update_one({"username": username.strip().lower(), "team": user.username}, {"$set": {"team": "", "team_notice": ""}})
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="Not on your team")
     return {"ok": True}
@@ -833,7 +841,9 @@ async def transfer_leadership(body: InviteIn, user: PublicUser = Depends(leader_
     if res.modified_count == 0:
         raise HTTPException(status_code=409, detail="You're no longer the team Leader")
     await db.users.update_one({"username": username}, {"$set": {"level": "leader", "team": "", "team_invite": ""}})
-    await db.users.update_many({"team": user.username, "username": {"$ne": user.username}}, {"$set": {"team": username}})
+    # Other Members move over and get a one-time "your team has a new Leader" notice on Home.
+    await db.users.update_many({"team": user.username, "username": {"$ne": user.username}}, {"$set": {"team": username, "team_notice": username}})
+    await db.users.update_one({"username": username}, {"$set": {"team_notice": ""}})
     await db.users.update_many({"team_invite": user.username}, {"$set": {"team_invite": username}})
     return TeamPerson(username=username, name=target.get("name", ""))
 
@@ -841,7 +851,7 @@ async def transfer_leadership(body: InviteIn, user: PublicUser = Depends(leader_
 @api_router.post("/team/{decision}")
 async def answer_invite(decision: str, user: PublicUser = Depends(member_user)):
     if decision == "leave":
-        await db.users.update_one({"username": user.username}, {"$set": {"team": ""}})
+        await db.users.update_one({"username": user.username}, {"$set": {"team": "", "team_notice": ""}})
         return {"ok": True}
     if decision not in ("accept", "decline"):
         raise HTTPException(status_code=404, detail="Unknown action")
@@ -855,6 +865,7 @@ async def answer_invite(decision: str, user: PublicUser = Depends(member_user)):
             await db.users.update_one({"username": user.username}, {"$set": update})
             raise HTTPException(status_code=404, detail="That Leader no longer has full access")
         update["team"] = leader
+        update["team_notice"] = ""  # joined a different team: the old "new Leader" notice no longer applies
     await db.users.update_one({"username": user.username}, {"$set": update})
     return {"ok": True, "team": update.get("team", "")}
 

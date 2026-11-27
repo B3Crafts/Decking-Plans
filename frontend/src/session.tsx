@@ -21,7 +21,7 @@ async function deviceId(): Promise<string> {
   return id;
 }
 
-export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; fee_exempt?: boolean; pending_payment?: boolean; level?: string; team?: string; invite?: string; uid?: string };
+export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; team_notice?: string; fee_exempt?: boolean; pending_payment?: boolean; level?: string; team?: string; invite?: string; uid?: string };
 type Status = "loading" | "signedOut" | "guest" | "user";
 export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member"; promo?: string };
 type Session = {
@@ -134,7 +134,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await storage.secureSet(TOKEN_KEY, data.access_token);
     await storage.removeItem(GUEST_KEY);
     noticeAcked.current = false;
-    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "", fee_exempt: !!data.fee_exempt, pending_payment: !!data.pending_payment, level: data.level ?? "", team: data.team ?? "", invite: data.invite ?? "", uid: data.uid ?? "" };
+    const u = { username: data.username, role: data.role, tier: data.tier, access_request: data.access_request, notice: data.notice ?? "", team_notice: data.team_notice ?? "", fee_exempt: !!data.fee_exempt, pending_payment: !!data.pending_payment, level: data.level ?? "", team: data.team ?? "", invite: data.invite ?? "", uid: data.uid ?? "" };
     setUser(u);
     setStatus("user");
     return u;
