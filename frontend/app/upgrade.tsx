@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
@@ -18,7 +18,7 @@ export default function UpgradeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { upgrade } = useSession();
+  const { upgrade, status, needsFirstPayment } = useSession();
   const [level, setLevel] = useState<"leader" | "member">("leader");
   const [promo, setPromo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +40,9 @@ export default function UpgradeScreen() {
       setBusy(false);
     }
   };
+
+  if (status === "signedOut") return <Redirect href="/login" />;
+  if (needsFirstPayment) return <Redirect href="/subscribe" />;
 
   return (
     <View style={s.root}>

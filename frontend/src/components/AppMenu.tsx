@@ -1,10 +1,14 @@
 import { useFocusEffect, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { HeaderMenu, MenuItem } from "@/src/components/HeaderMenu";
 import { useSession } from "@/src/session";
 import { makeStyles } from "@/src/theme";
+
+// Screens that change the pending-request list (Notifications) push the new count to every Menu badge.
+const badgeListeners = new Set<(n: number) => void>();
+export const setPendingBadge = (n: number) => badgeListeners.forEach((l) => l(n));
 
 // The standard Menu dropdown shown at the top-right of every screen except Home.
 // `extra` items (e.g. Save / Export PDF on the blueprint) go right after "Home page".
@@ -17,6 +21,13 @@ export function AppMenu({ extra = [] }: { extra?: MenuItem[] }) {
   const [pending, setPending] = useState(0);
   const isAdmin = user?.role === "admin";
   const canUpgrade = guest && !!user && (user.access_request === "none" || user.access_request === "denied");
+
+  useEffect(() => {
+    badgeListeners.add(setPending);
+    return () => {
+      badgeListeners.delete(setPending);
+    };
+  }, []);
 
   // Admin: keep the pending-request count fresh for the badge.
   useFocusEffect(

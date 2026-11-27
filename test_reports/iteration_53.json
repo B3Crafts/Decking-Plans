@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the 3 fixes plus a regression check, using 5 Playwright runs at 375x667 as admin bbengtson and throwaway users (test_g53 guest, test_p53a/test_p53b set to pending in Mongo, test_l53 Leader sign-up with no promo). ALL 3 FIXES PASS. (1) For the results Save button, I delayed POST/PUT by 2.5s with a route. In the new-deck flow, results-save-button showed 'Saving…' during the POST, then the toast 'Saved for TEST_Iter53' and the label 'Save changes'. A direct tap then showed 'Saving…' with no sheet, sent a PUT to the same id and showed 'Updated for TEST_Iter53'. A double tap during the save sent only 1 PUT. (2) For the admin badge, the planner Menu badge showed 2 and the item read 'Notifications (2)'. On Notifications, Approve on test_p53a dropped the badge to 1 at once (tab REQUESTS (1)) with no navigation. Deny on test_p53b cleared the badge, and the empty state showed. Back on the planner there was still no badge. (3) For the pending-payment Leader, sign-up landed on /subscribe. Deep links to /results?w=192&d=144&h=36&sp=16&js=2x10, /upgrade, /planner and /saved all redirected to /subscribe. The guest test_g53 can still open /results (locked material list) and /upgrade normally. (4) Regression: edit mode Save/Generate sit side by side (165.5px each, y603, h52). The Menu shows on saved, planner, team, legal and notifications. The Home grid shows 3 tiles (New deck / Saved builds / Teams). No page errors. Two minor UX issues were found (see below).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "upgrade.tsx (pending-payment Leader)", "issue": "On a deep link or reload of /upgrade, the GET FULL ACCESS form (upgrade-title) shows for about 100-200ms before the redirect to /subscribe. Cause: upgrade.tsx has no guard for status==='loading' or paymentChecking, so needsFirstPayment is still false while the session loads. results.tsx has the loading guard and did not flash. Reference: /app/frontend/app/upgrade.tsx:44-45", "testID": "upgrade-title", "priority": "LOW"},
+      {"component": "SaveBuildSheet during new-deck save", "issue": "For a new deck, saving happens while the sheet is still open. The sheet's confirm button still says 'Save' and has no busy state. The footer 'Saving…' is hidden behind the sheet, so the user sees no progress during the request. Reference: /app/frontend/src/components/SaveBuildSheet.tsx:60, /app/frontend/app/results.tsx:177", "testID": "save-build-confirm-button", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: in upgrade.tsx, return null (or a loading view) while status==='loading' or paymentChecking, so a pending-payment Leader never sees the upgrade form flash.",
+    "Optional: pass a `saving` prop to SaveBuildSheet so its Save/Update button shows 'Saving…' and is disabled during the request."
+  ],
+  "critical_code_review_comments": [
+    "AppMenu: setPendingBadge is a module-level listener set. Every mounted AppMenu (including hidden stack screens) updates, which is the intended behaviour. An in-flight focus fetch could in theory overwrite a newer count, but this was not seen."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested flows (2 minor UX notes)"},
+  "seed_data_creation": "Created test_g53, test_p53a, test_p53b, test_l53 and build TEST_Iter53 (id baf6a621...). All were deleted by username/id. Pending requests list is empty, as it was before the test. No helper scripts were left in /app/backend/tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Admin password is in the backend process env (/proc/<pid>/environ ADMIN_PASSWORD). Loop over the python PIDs because the first uvicorn PID may be the reloader without it. Use ':visible' locators. To test 'Saving…', delay POST/PUT on **/api/builds** with page.route. The Notifications menu item is hidden on the Notifications screen itself (by design), so check the label from another screen. Segmented option testIDs are `${testID}-${value}` (e.g. signup-access-type-leader)."
+}

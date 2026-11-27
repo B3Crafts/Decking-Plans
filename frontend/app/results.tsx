@@ -22,13 +22,14 @@ export default function ResultsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; pat?: string; ch?: string; w2w?: string; w2d?: string; sh?: string; wp?: string; ww?: string; wd?: string; lt?: string; lm?: string; lb?: string; bid?: string; cn?: string }>();
-  const { status, full, authFetch } = useSession();
+  const { status, full, authFetch, needsFirstPayment } = useSession();
   const guest = !full; // only full-access accounts get every feature
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
   const [customer, setCustomer] = useState(p.cn ?? "");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [exporting, setExporting] = useState(false);
   const { colors } = useTheme();
@@ -67,6 +68,7 @@ export default function ResultsScreen() {
     const params = saveParams(p, plan);
     if (savingRef.current) return;
     savingRef.current = true;
+    setSaving(true);
     try {
       const saved = await saveBuild(authFetch, { customer, summary, params }, asNew ? undefined : buildId);
       noteSave({ prevId: buildId, id: saved.id, customer: saved.customer });
@@ -79,11 +81,13 @@ export default function ResultsScreen() {
       flash("Could not save. Try again.");
     } finally {
       savingRef.current = false;
+      setSaving(false);
     }
   };
 
   if (status === "loading") return <View style={s.root} testID="session-loading" />;
   if (status === "signedOut") return <Redirect href="/login" />;
+  if (needsFirstPayment) return <Redirect href="/subscribe" />;
 
   return (
     <View style={s.root}>
@@ -166,7 +170,7 @@ export default function ResultsScreen() {
           )}
           {plan && !guest && (
             // Same blue Save as the planner: updates an existing build in place, or asks for a name first.
-            <BigButton testID="results-save-button" label={buildId ? "Save changes" : "Save build"} variant="info" onPress={() => (buildId && customer ? onSave(customer, false) : setSheetOpen(true))} />
+            <BigButton testID="results-save-button" label={saving ? "Saving…" : buildId ? "Save changes" : "Save build"} variant="info" onPress={() => (buildId && customer ? onSave(customer, false) : setSheetOpen(true))} />
           )}
         </View>
       )}

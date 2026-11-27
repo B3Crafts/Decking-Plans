@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { TopBar } from "@/src/components/AppMenu";
+import { setPendingBadge, TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { BackButton } from "@/src/components/BackButton";
 import { Segmented } from "@/src/components/ui";
@@ -45,7 +45,9 @@ function AdminScreen() {
     try {
       const [r, u] = await Promise.all([authFetch("/api/admin/requests"), authFetch("/api/admin/users")]);
       if (!r.ok || !u.ok) throw new Error();
-      setRequests(await r.json());
+      const list = await r.json();
+      setRequests(list);
+      setPendingBadge(list.length);
       setUsers(await u.json());
       setError(null);
     } catch {
