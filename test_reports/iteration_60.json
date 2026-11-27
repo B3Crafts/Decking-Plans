@@ -1,0 +1,21 @@
+{
+  "summary": "Frontend test of the Home 'Team invite' banner (375x667 Expo web). Data was set up through the API with 6 throwaway promo accounts. All 10 checks passed: (1) a Member with a pending invite sees team-invite-notice with the text '@test_lead806090 invited you to join their team.' (2) Tapping team-invite-view opens /team and shows team-pending-invite with Accept and Decline. (3) After Accept, the banner is gone on Home. (4) A Member with no invite sees no banner. (5) If a Leader invites through the API while the Member is logged in, the banner shows up when Home regains focus. (6) After Decline, the banner is gone. (7) The existing 'New team Leader' team-notice still renders and the 'Got it' dismiss still works. The invite banner does not show for that user. The View button is 62x44, which meets the touch-target minimum.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_ui_invite_notice.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "The notification is only an in-app banner on Home. It updates through refresh() on focus. There is no push notification or email, so a Member only learns about an invite when they open the app. Consider push or email if the user wanted a real notification."
+  ],
+  "updated_files": ["/app/backend/tests/seed_ui_invite_notice.py (new seed and cleanup helper)"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100%"},
+  "seed_data_creation": "Created test_lead/mem/none/lead2/mema/memb806090 with promo KrummBoys. All 6 were deleted afterwards via POST /api/auth/delete-account (200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use 'python backend/tests/seed_ui_invite_notice.py setup|cleanup' with EXPO_PUBLIC_BACKEND_URL exported. Setup creates an invited Member (mem), a Member with no invite (none), and a Member with a team_notice (memb, after lead2 hands the team to mema). Password TestPass123!. The state is saved in /tmp/invite_notice_state.json."
+}

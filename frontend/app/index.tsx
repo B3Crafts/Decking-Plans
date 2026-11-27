@@ -67,6 +67,20 @@ export default function HomeScreen() {
           {guest && user ? " · Guest features" : ""}
         </Text>
 
+        {/* Stays until the Member accepts or declines the invite on the Teams screen. */}
+        {!!user?.invite && !guest && (
+          <View style={s.notice} testID="team-invite-notice">
+            <MaterialDesignIcons name="account-plus-outline" size={28} color={colors.onBrandTertiary} />
+            <View style={s.noticeBody}>
+              <Text style={s.noticeTitle}>Team invite</Text>
+              <Text style={s.noticeText}>@{user.invite} invited you to join their team.</Text>
+            </View>
+            <Pressable testID="team-invite-view" onPress={() => router.push("/team")} style={({ pressed }) => [s.noticeBtn, pressed && s.pressed]} hitSlop={8} accessibilityRole="button">
+              <Text style={s.noticeBtnText}>View</Text>
+            </Pressable>
+          </View>
+        )}
+
         {!!user?.team_notice && user.team_notice !== hiddenNotice && (
           <View style={s.notice} testID="team-notice">
             <MaterialDesignIcons name="account-switch-outline" size={28} color={colors.onBrandTertiary} />
