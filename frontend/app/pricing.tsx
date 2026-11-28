@@ -12,11 +12,11 @@ import { BigButton } from "@/src/components/ui";
 import { listBuilds } from "@/src/builds";
 import { planFromParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
-import { priceKey, useTeamPrices } from "@/src/pricing";
+import { legacyPriceKey, product, useTeamPrices } from "@/src/pricing";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
-type Row = { key: string; name: string; spec: string; unit: string };
+type Row = { key: string; name: string; spec: string; unit: string; legacy: string[] };
 
 // Common decks so every usual item and stock length can be priced, even before the team has saved builds:
 // every joist size across deck widths/depths of 6'-20', both board types, railings, stairs and several heights.
@@ -66,27 +66,60 @@ export default function PricingScreen() {
     setMarkupDraft({ dealer: markups.dealer ? String(markups.dealer) : "", customer: markups.customer ? String(markups.customer) : "" });
   }, [markups]);
 
-  // Drafts start from the saved prices.
-  useEffect(() => {
-    setDrafts(Object.fromEntries(Object.entries(prices).map(([k, v]) => [k, v.toFixed(2)])));
-  }, [prices]);
-
-  // Every material item from the team's saved builds plus the common samples, grouped like the material list.
+  // One row per real product (the same board or box is priced once), grouped where it is first used,
+  // with the material-list lines it covers, e.g. "2x8 x 16' lumber — Used for: Rim joists, Ledger board".
   const groups = useMemo(() => {
-    const out = new Map<string, Map<string, Row>>();
+    const out = new Map<string, Map<string, Row & { uses: Set<string> }>>();
+    const where = new Map<string, string>(); // product key -> group title
     for (const p of [...builds, ...SAMPLES]) {
       const plan = planFromParams(p, false);
       plan?.groups.forEach((g) => {
-        const rows = out.get(g.title) ?? new Map<string, Row>();
         g.items.forEach((it) => {
-          const key = priceKey(it);
-          if (!rows.has(key)) rows.set(key, { key, name: it.name, spec: key.split("|")[1], unit: it.unit === "pcs" ? "each" : `per ${it.unit}` });
+          const { key, label } = product(it);
+          const title = where.get(key) ?? g.title;
+          where.set(key, title);
+          const rows = out.get(title) ?? new Map();
+          const row = rows.get(key) ?? { key, name: label, spec: "", unit: it.unit === "pcs" ? "each" : `per ${it.unit}`, legacy: [], uses: new Set<string>() };
+          row.uses.add(it.name.replace(/^(Top|Middle|Bottom) landing /, "Landing "));
+          const old = legacyPriceKey(it);
+          if (old !== key && !row.legacy.includes(old)) row.legacy.push(old);
+          rows.set(key, row);
+          out.set(title, rows);
         });
-        out.set(g.title, rows);
       });
     }
-    return [...out.entries()].map(([title, rows]) => ({ title, rows: [...rows.values()].sort((a, b) => a.name.localeCompare(b.name) || a.spec.localeCompare(b.spec, undefined, { numeric: true })) }));
+    return [...out.entries()].map(([title, rows]) => ({
+      title,
+      rows: [...rows.values()]
+        .map(({ uses, ...r }) => ({ ...r, spec: `Used for: ${[...uses].join(", ")}` }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+    }));
   }, [builds]);
+
+  // Prices saved before products were merged: carry them over, and flag rows whose old lines had different prices.
+  const { start, conflicts } = useMemo(() => {
+    const start: Record<string, number> = {};
+    const conflicts = new Set<string>();
+    const merged = new Set<string>();
+    for (const g of groups)
+      for (const r of g.rows) {
+        r.legacy.forEach((k) => merged.add(k));
+        if (prices[r.key]) {
+          start[r.key] = prices[r.key];
+          continue;
+        }
+        const olds = [...new Set(r.legacy.map((k) => prices[k]).filter((v) => v > 0))];
+        if (olds.length) start[r.key] = Math.max(...olds);
+        if (olds.length > 1) conflicts.add(r.key);
+      }
+    // Keep any other saved prices (e.g. items only in deleted builds) untouched.
+    for (const [k, v] of Object.entries(prices)) if (!merged.has(k) && !(k in start)) start[k] = v;
+    return { start, conflicts };
+  }, [groups, prices]);
+
+  useEffect(() => {
+    setDrafts(Object.fromEntries(Object.entries(start).map(([k, v]) => [k, v.toFixed(2)])));
+  }, [start]);
 
   // Search: every typed word must appear in the item name, size/spec or group (e.g. "2x10 12" or "screws").
   const shown = useMemo(() => {
@@ -96,11 +129,11 @@ export default function PricingScreen() {
     return groups
       .map((g) => ({
         ...g,
-        rows: g.rows.filter((r) => (!unpricedOnly || !prices[r.key]) && words.every((w) => `${r.name} ${r.spec} ${g.title}`.toLowerCase().includes(w))),
+        rows: g.rows.filter((r) => (!unpricedOnly || !start[r.key]) && words.every((w) => `${r.name} ${r.spec} ${g.title}`.toLowerCase().includes(w))),
       }))
       .filter((g) => g.rows.length);
-  }, [groups, query, unpricedOnly, prices]);
-  const unpricedCount = useMemo(() => groups.reduce((n, g) => n + g.rows.filter((r) => !prices[r.key]).length, 0), [groups, prices]);
+  }, [groups, query, unpricedOnly, start]);
+  const unpricedCount = useMemo(() => groups.reduce((n, g) => n + g.rows.filter((r) => !start[r.key]).length, 0), [groups, start]);
 
   useEffect(() => {
     if (!msg) return;
@@ -221,6 +254,9 @@ export default function PricingScreen() {
                   <View style={s.rowLeft}>
                     <Text style={s.rowName}>{r.name}</Text>
                     <Text style={s.rowSpec}>{r.spec}</Text>
+                    {conflicts.has(r.key) && (
+                      <Text style={s.check} testID={`price-check-${r.key}`}>Check price: these lines had different prices</Text>
+                    )}
                   </View>
                   <View style={s.priceBox}>
                     <Text style={s.dollar}>$</Text>
@@ -267,6 +303,7 @@ const useStyles = makeStyles((c) => ({
   rowLeft: { flex: 1 },
   rowName: { fontFamily: fonts.textBold, fontSize: 15, color: c.onSurface },
   rowSpec: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 2 },
+  check: { fontFamily: fonts.textBold, fontSize: 12, color: c.error, marginTop: 4 },
   priceBox: { flexDirection: "row", alignItems: "center", width: 104, minHeight: 44, borderRadius: 12, borderWidth: 2, borderColor: c.muted, backgroundColor: c.surface, paddingHorizontal: 8 },
   dollar: { fontFamily: fonts.mono, fontSize: 16, color: c.muted },
   priceInput: { flex: 1, minWidth: 0, fontFamily: fonts.mono, fontSize: 16, color: c.onSurface, paddingVertical: 8, paddingLeft: 2 },

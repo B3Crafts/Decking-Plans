@@ -1,0 +1,28 @@
+{
+  "summary": "Tested product-merged pricing (frontend at 375x667, API used for setup) with a throwaway Leader (promo KrummBoys) seeded with legacy keys {'Rim joists|2x8 x 16'':20, 'Ledger board|2x8 x 16'':25, 'Deck screws|2-1/2\" exterior screws':40}. Pricing page: 71 product rows, 0 duplicate keys or names, 6 groups. '2x8 x 16' lumber' row shows 'Used for: Rim joists, Ledger board, Beam plies', is pre-filled at 25.00 (the highest old price) and shows the red 'Check price' note. 2-1/2\" exterior screws (Used for Deck/Baluster/Tread screws) shows 40.00. Search works ('2x8 16', 'ledger' matches through Used for, 'screws', and the no-match empty message). Unpriced only works (69 rows, priced rows hidden). Save with a new 2x10 x 16' price of 30 and markups of 10/20 shows 'Prices saved'. GET /api/team/prices then returns only {'lumber|2x8 x 16'':25, 'screws|exterior-2.5':40, 'lumber|2x10 x 16'':30}, so the old keys are dropped and the Check note is gone. The values survive a reload. Results page before re-save: dealer prices the legacy lines (Rim $20, Ledger $25, Deck screws $80, total $125). After save: Rim/Ledger $25, Beam plies $50, all three screw lines at $40 each. Order list totals 2x8 x 16' lumber at 4 pcs $100.00 and exterior screws at 4 box $160.00. Subtotal is $260 in both views. Dealer total is $286 (10%), Customer total is $312 (20%). Customer mode hides line costs in both views. The dealer PDF HTML includes the ORDER LIST table with Cost column and the totals MATERIAL COST $260 / DEALER TOTAL $286. No console errors. Throwaway account deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Legacy prices before Leader re-saves (results page / PDF / members)", "issue": "priceOf() falls back only to each line's OWN legacy key, not to the product's migrated price. Before re-save, the Pricing page shows 2x8 x 16' lumber at $25 (highest), but the blueprint charges Rim joists at $20, Ledger at $25 and leaves Beam plies (same product) unpriced. Baluster and Tread screws (same product as Deck screws $40) are also unpriced. The Order list then shows a mixed partial cost ('2x8 x 16' lumber 4 pcs $45.00', 'exterior screws 4 box $80.00') with nothing marking it as partial. This lasts until the Leader opens Pricing and saves, and Members cannot fix it. Reference: /app/frontend/src/pricing.ts:49", "affected_testIDs": ["material-rim", "material-beams", "material-rail-screws", "order-lumber|2x8 x 16'#pcs", "materials-total-value"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/seed_ui_product_pricing.py"],
+  "action_items": [
+    "Optional/minor: in priceOf (src/pricing.ts) resolve the product price from legacy keys the same way the Pricing page does: use the highest legacy price among all lines of that product, e.g. build a legacy->product map once per prices object. Then the blueprint, order list and PDF match the Pricing page before re-save, and Members are not stuck with mixed or partial prices.",
+    "Optional: testIDs built from product keys contain spaces, quotes and pipes (e.g. order-Carriage bolts|1/2\" x 8\" w/ nut#pcs). They work, but a slugified testID would be easier to select."
+  ],
+  "critical_code_review_comments": [
+    "pricing.tsx: drafts are reset from `start` every time `start` recomputes. That happens when builds load (async listBuilds) and when prices reload on focus, so anything typed before builds finish loading is lost. This was there before this change; low impact.",
+    "pricing.tsx normalizes 'Top/Middle/Bottom landing X' to 'Landing X' in Used for, but orderList's usedFor (results page and PDF) does not. Small wording difference between the screens.",
+    "Unmatched products fall back to the label 'Name · spec' (e.g. 'Post caps · 4x4 to 2x8'). Fine, but it reads differently from the merged product labels."
+  ],
+  "updated_files": ["/app/backend/tests/seed_ui_product_pricing.py (new setup/show/teardown helper)"],
+  "success_rate": {"backend": "N/A (unchanged; PUT/GET /api/team/prices verified)", "frontend": "100% of requested flows pass; 1 minor consistency issue before re-save"},
+  "seed_data_creation": "Throwaway Leader test_pp7453 created via register+promo, legacy prices seeded, account deleted afterwards via /api/auth/delete-account (200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use `python /app/backend/tests/seed_ui_product_pricing.py setup|show|teardown` (export EXPO_PUBLIC_BACKEND_URL from frontend/.env). State goes in /tmp/prod_pricing_state.json. Price inputs use testID price-input-<productKey>, e.g. price-input-lumber|2x8 x 16'. Order rows use order-<productKey>#<unit>. Export PDF on web writes an iframe [data-testid=pdf-print-frame], whose body HTML can be read. Results URL used: /results?w=144&d=120&h=36&sp=16&js=2x8&bt=wood&rl=wood&ft=concrete&ss=front&spos=center&sw=48&at=1&sh=rect"
+}

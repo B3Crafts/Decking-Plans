@@ -2,7 +2,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 
-import { money, planCost, priceKey, type Prices } from "@/src/pricing";
+import { money, orderList, planCost, priceOf, type Prices } from "@/src/pricing";
 import { DeckPlan, ftIn, PATTERN_LABEL } from "@/src/deck";
 import { buildDrawing, drawingToSvg, esc, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
@@ -103,7 +103,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
         `<tr><th class="group" colspan="${lines ? 5 : 3}">${g.title}</th></tr>` +
         g.items
           .map((it) => {
-            const p = prices?.[priceKey(it)];
+            const p = prices ? priceOf(prices, it) : undefined;
             const cost = lines ? `<td class="qty">${p ? money(p) : "-"}</td><td class="qty">${p ? money(p * it.qty) : "-"}</td>` : "";
             return `<tr><td><b>${esc(it.name)}</b></td><td>${esc(it.spec)}</td><td class="qty">${it.qty} ${it.unit}</td>${cost}</tr>`;
           })
@@ -119,6 +119,14 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
         : `<tr><th class="group" colspan="2">ESTIMATED TOTAL</th><th class="group qty">${money(grand)}</th></tr>`
       : ""
   }</table>
+  ${
+    quote === "dealer"
+      ? `<h2>ORDER LIST</h2><div class="note">Same products added up across every job above, ready to send to the yard.</div>
+  <table><tr><th>Product</th><th>Used for</th><th class="qty">Qty</th>${lines ? `<th class="qty">Cost</th>` : ""}</tr>${orderList(plan.groups, prices)
+    .map((o) => `<tr><td><b>${esc(o.label)}</b></td><td>${esc(o.usedFor.join(", "))}</td><td class="qty">${o.qty} ${o.unit}</td>${lines ? `<td class="qty">${o.cost ? money(o.cost) : "-"}</td>` : ""}</tr>`)
+    .join("")}</table>`
+      : ""
+  }
   <div class="disclaimer">Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</div>
   </body></html>`;
 }

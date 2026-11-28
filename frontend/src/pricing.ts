@@ -6,10 +6,85 @@ import { useSession } from "@/src/session";
 
 export type Prices = Record<string, number>;
 
-// One price per material item: name + spec without the changing counts/waste notes,
-// e.g. "Joists|2x10 x 12'" or "Deck screws|2-1/2" exterior screws".
-export const priceKey = (it: Pick<MaterialItem, "name" | "spec">) =>
-  `${it.name}|${it.spec.replace(/\s*\([^)]*\)/g, "").replace(/\s*·\s*\d+ rows across [^·]*/g, "").replace(/\s*@\s*\d+" OC/g, "").replace(/\s*·\s*\d+'[^·]* x \d+'[^·]*/g, "").trim()}`;
+type ItemRef = Pick<MaterialItem, "name" | "spec">;
+
+// Spec without the changing counts/waste/layout notes, e.g. "2x10 x 12' @ 16" OC · 12' x 10'" -> "2x10 x 12'".
+const baseSpec = (spec: string) =>
+  spec.replace(/\s*\([^)]*\)/g, "").replace(/\s*·\s*\d+ rows across [^·]*/g, "").replace(/\s*@\s*\d+" OC/g, "").replace(/\s*·\s*\d+'[^·]* x \d+'[^·]*/g, "").trim();
+
+// Older price lists stored one price per line name + spec, e.g. "Joists|2x10 x 12'".
+export const legacyPriceKey = (it: ItemRef) => `${it.name}|${baseSpec(it.spec)}`;
+
+// The real product a material line is bought as, so the same board/box is priced once
+// no matter which job it does (rim, ledger, stringer...). Lines that match no rule keep their own key.
+const PRODUCTS: { re: RegExp; key: (m: RegExpMatchArray) => string; label: (m: RegExpMatchArray) => string }[] = [
+  { re: /^(\d+x\d+) x (\d+)'$/, key: (m) => `lumber|${m[1]} x ${m[2]}'`, label: (m) => `${m[1]} x ${m[2]}' lumber` },
+  { re: /^5\/4x6 wood(?: deck board)? x (\d+)'/, key: (m) => `wood-deck|${m[1]}`, label: (m) => `5/4x6 wood deck board x ${m[1]}'` },
+  { re: /^(?:Composite field|Grooved-edge composite) x (\d+)'/, key: (m) => `comp-grooved|${m[1]}`, label: (m) => `Composite grooved-edge board x ${m[1]}'` },
+  { re: /^(?:Picture frame|Composite square-edge|Square-edge composite) x (\d+)'/, key: (m) => `comp-square|${m[1]}`, label: (m) => `Composite square-edge board x ${m[1]}'` },
+  { re: /^Composite fascia x (\d+)'/, key: (m) => `comp-fascia|${m[1]}`, label: (m) => `Composite fascia x ${m[1]}'` },
+  { re: /^(?:2-1\/2" exterior|Exterior 2-1\/2")/, key: () => "screws|exterior-2.5", label: () => '2-1/2" exterior screws' },
+  { re: /^(?:Composite 2-1\/2"|Square-edge face screws)/, key: () => "screws|composite", label: () => "Composite deck screws" },
+  { re: /^(?:Grooved-edge clips|Hidden clips)/, key: () => "clips|hidden", label: () => "Hidden deck clips" },
+  { re: /^(\d+x\d+) cut-offs$/, key: (m) => `cutoffs|${m[1]}`, label: (m) => `${m[1]} cut-offs (blocking)` },
+  { re: /^(\d+x\d+) face-mount$/, key: (m) => `hanger|${m[1]}`, label: (m) => `${m[1]} face-mount joist hanger` },
+  { re: /^2x2 x (\d+)"$/, key: (m) => `baluster|${m[1]}`, label: (m) => `2x2 baluster x ${m[1]}"` },
+  { re: /80 lb bag$/, key: () => "concrete|80lb", label: () => "Concrete mix, 80 lb bag" },
+  { re: /^36" x (.+) pre-assembled$/, key: (m) => `alu-section|${m[1]}`, label: (m) => `Aluminum rail section 36" x ${m[1]}` },
+  { re: /^3\/8" x 5" SS$/, key: () => "lag|3/8x5ss", label: () => '3/8" x 5" SS lag screws' },
+];
+
+export function product(it: ItemRef): { key: string; label: string } {
+  const s = baseSpec(it.spec);
+  for (const p of PRODUCTS) {
+    const m = s.match(p.re);
+    if (m) return { key: p.key(m), label: p.label(m) };
+  }
+  return { key: legacyPriceKey(it), label: `${it.name} · ${s}` };
+}
+
+export const priceKey = (it: ItemRef) => product(it).key;
+
+// Old per-line prices merged by product (highest wins, like the Pricing page), cached per price list.
+const legacyByProduct = new WeakMap<Prices, Map<string, number>>();
+function legacyProductPrices(prices: Prices) {
+  let m = legacyByProduct.get(prices);
+  if (!m) {
+    m = new Map();
+    for (const [k, v] of Object.entries(prices)) {
+      const i = k.indexOf("|");
+      if (i < 0 || !(v > 0)) continue;
+      const pk = product({ name: k.slice(0, i), spec: k.slice(i + 1) }).key;
+      if (pk !== k) m.set(pk, Math.max(m.get(pk) ?? 0, v));
+    }
+    legacyByProduct.set(prices, m);
+  }
+  return m;
+}
+
+// Price for a line: its product's price, or (until the Leader re-saves) the merged old per-line prices.
+export const priceOf = (prices: Prices, it: ItemRef): number | undefined => {
+  const key = priceKey(it);
+  return prices[key] || legacyProductPrices(prices).get(key) || prices[legacyPriceKey(it)] || undefined;
+};
+
+// Same products added up across every line, e.g. "2x8 x 16' lumber — 14 pcs", for ordering from the yard.
+export type OrderLine = { key: string; label: string; qty: number; unit: string; usedFor: string[]; cost: number };
+export function orderList(groups: { items: MaterialItem[] }[], prices: Prices = {}): OrderLine[] {
+  const out = new Map<string, OrderLine>();
+  for (const g of groups)
+    for (const it of g.items) {
+      const p = product(it);
+      const k = `${p.key}#${it.unit}`;
+      const line = out.get(k) ?? { key: k, label: p.label, qty: 0, unit: it.unit, usedFor: [], cost: 0 };
+      line.qty += it.qty;
+      line.cost += (priceOf(prices, it) ?? 0) * it.qty;
+      const used = it.name.replace(/^(Top|Middle|Bottom) landing /, "Landing ");
+      if (!line.usedFor.includes(used)) line.usedFor.push(used);
+      out.set(k, line);
+    }
+  return [...out.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+}
 
 export type Markups = { dealer: number; customer: number }; // percent on top of material cost
 
@@ -23,7 +98,7 @@ export function planCost(groups: { items: MaterialItem[] }[], prices: Prices) {
   for (const g of groups)
     for (const it of g.items) {
       lines++;
-      const p = prices[priceKey(it)];
+      const p = priceOf(prices, it);
       if (p) {
         total += p * it.qty;
         priced++;

@@ -14,7 +14,7 @@ import { ftIn } from "@/src/deck";
 import { buildSummary, planFromParams, saveParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
 import { exportBlueprintPdf, type QuoteMode } from "@/src/pdf";
-import { money, planCost, priceKey, useTeamPrices } from "@/src/pricing";
+import { money, orderList, planCost, priceOf, useTeamPrices } from "@/src/pricing";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -49,6 +49,7 @@ export default function ResultsScreen() {
   const cost = costAll && costAll.priced > 0 ? costAll : null; // nothing priced for this deck: no $0.00 quote
   // Dealer quote: line prices + total (in the office). Customer quote: total only, on screen and in the PDF.
   const [quote, setQuote] = useState<QuoteMode>("dealer");
+  const [listView, setListView] = useState<"job" | "order">("job");
   const showLines = hasPrices && quote === "dealer";
   const markupPct = quote === "dealer" ? markups.dealer : markups.customer;
   const quoteTotal = cost ? Math.round(cost.total * (1 + markupPct / 100) * 100) / 100 : 0;
@@ -147,6 +148,42 @@ export default function ResultsScreen() {
               <Text style={s.lockedText}>Full access unlocks the material list, saving builds and PDF export.</Text>
             </View>
           ) : (
+            <>
+            <View style={s.viewToggle}>
+              <Segmented
+                label="MATERIAL LIST"
+                testID="list-view-toggle"
+                options={[
+                  { label: "By job", value: "job" },
+                  { label: "Order list", value: "order" },
+                ]}
+                value={listView}
+                onChange={setListView}
+              />
+            </View>
+            {listView === "order" ? (
+              <View style={s.group} testID="order-list">
+                <View style={s.groupHead}>
+                  <Text style={s.groupTitle}>Order list</Text>
+                  <Text style={s.groupCount}>Qty</Text>
+                </View>
+                {orderList(plan.groups, prices).map((o, idx) => (
+                  <View key={o.key} style={[s.row, idx > 0 && s.rowDivider]} testID={`order-${o.key}`}>
+                    <View style={s.rowLeft}>
+                      <Text style={s.rowName}>{o.label}</Text>
+                      <Text style={s.rowSpec}>For: {o.usedFor.join(", ")}</Text>
+                    </View>
+                    <View style={s.rowRight}>
+                      <Text style={s.rowQty}>
+                        {o.qty}
+                        <Text style={s.rowUnit}> {o.unit}</Text>
+                      </Text>
+                      {showLines && o.cost > 0 && <Text style={s.rowCost}>{money(o.cost)}</Text>}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : (
             plan.groups.map((g) => (
             <View key={g.title} style={s.group} testID={`material-group-${g.title.toLowerCase()}`}>
               <View style={s.groupHead}>
@@ -164,10 +201,10 @@ export default function ResultsScreen() {
                       {it.qty}
                       <Text style={s.rowUnit}> {it.unit}</Text>
                     </Text>
-                    {showLines && !!prices[priceKey(it)] && (
+                    {showLines && !!priceOf(prices, it) && (
                       <Text style={s.rowCost} testID={`material-${it.key}-cost`}>
-                        {money(prices[priceKey(it)] * it.qty)}
-                        <Text style={s.rowUnit}> @ {money(prices[priceKey(it)])}</Text>
+                        {money(priceOf(prices, it)! * it.qty)}
+                        <Text style={s.rowUnit}> @ {money(priceOf(prices, it)!)}</Text>
                       </Text>
                     )}
                   </View>
@@ -175,6 +212,8 @@ export default function ResultsScreen() {
               ))}
             </View>
             ))
+            )}
+            </>
           )}
           {cost && (
             <View style={s.totalCard} testID="materials-total">
@@ -257,6 +296,7 @@ const useStyles = makeStyles((c) => ({
   warnBox: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: c.warningSoft, gap: 6 },
   warnText: { fontFamily: fonts.text, fontSize: 13, color: c.onSurface, lineHeight: 19 },
   group: { marginTop: 16, marginHorizontal: 16, borderRadius: 20, overflow: "hidden", backgroundColor: c.surfaceSecondary, shadowColor: c.shadow, shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  viewToggle: { marginTop: 16, marginHorizontal: 16 },
   groupHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
   groupTitle: { fontFamily: fonts.display, fontSize: 17, color: c.onSurface },
   groupCount: { fontFamily: fonts.text, fontSize: 12, color: c.muted },
