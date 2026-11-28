@@ -24,6 +24,7 @@ export default function ForgotScreen() {
   const [username, setUsername] = useState("");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,6 +55,7 @@ export default function ForgotScreen() {
     run(async () => {
       if (!/^\d{6}$/.test(code.trim())) throw new Error("ENTER THE 6-DIGIT CODE FROM THE EMAIL.");
       if (password.length < 6) throw new Error("PASSWORD MUST BE AT LEAST 6 CHARACTERS.");
+      if (password !== confirm) throw new Error("PASSWORDS DO NOT MATCH.");
       await resetPassword(username, code.trim(), password);
       if (router.canDismiss()) router.dismissAll();
       router.replace("/");
@@ -117,6 +119,17 @@ export default function ForgotScreen() {
                 setError(null);
               }}
               placeholder="At least 6 characters"
+              returnKeyType="next"
+            />
+            <Text style={s.label}>CONFIRM NEW PASSWORD</Text>
+            <PasswordInput
+              testID="forgot-confirm-password-input"
+              value={confirm}
+              onChangeText={(v) => {
+                setConfirm(v);
+                setError(null);
+              }}
+              placeholder="Type the password again"
               returnKeyType="done"
               onSubmitEditing={submitReset}
             />
