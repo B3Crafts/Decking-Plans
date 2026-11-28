@@ -202,7 +202,9 @@ function SavedList() {
                   )}
                 </View>
                 <Text style={s.summary} numberOfLines={2}>{item.summary}</Text>
-                <Text style={s.date}>{new Date(item.savedAt).toLocaleDateString()}</Text>
+                <Text style={s.date} testID={`build-activity-${item.id}`}>
+                  Last saved by {item.editedBy === user?.username ? "you" : `@${item.editedBy}`} · {new Date(item.savedAt).toLocaleDateString()}
+                </Text>
               </Pressable>
               {confirmId === item.id ? (
                 <View style={s.actions}>

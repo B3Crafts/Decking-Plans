@@ -9,14 +9,15 @@ export type SavedBuild = {
   summary: string;
   params: Record<string, string>;
   shared: boolean; // true when it belongs to the viewer's Leader
+  editedBy: string; // who last saved it
 };
 
 type AuthFetch = (path: string, init?: RequestInit) => Promise<Response>;
-type ApiBuild = { id: string; owner: string; customer: string; saved_at: string; summary: string; params: Record<string, string>; shared: boolean };
+type ApiBuild = { id: string; owner: string; customer: string; saved_at: string; summary: string; params: Record<string, string>; shared: boolean; edited_by?: string };
 
 const LOCAL_KEY = "saved_builds"; // older app versions kept builds on the device
 
-const fromApi = (b: ApiBuild): SavedBuild => ({ id: b.id, owner: b.owner, customer: b.customer, savedAt: b.saved_at, summary: b.summary, params: b.params, shared: b.shared });
+const fromApi = (b: ApiBuild): SavedBuild => ({ id: b.id, owner: b.owner, customer: b.customer, savedAt: b.saved_at, summary: b.summary, params: b.params, shared: b.shared, editedBy: b.edited_by || b.owner });
 
 const json = (body: object): RequestInit => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 

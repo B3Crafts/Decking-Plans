@@ -905,6 +905,7 @@ class BuildOut(BuildIn):
     owner: str
     saved_at: str
     shared: bool = False  # true when a teammate saved it
+    edited_by: str = ""  # who last saved changes (the owner until someone edits it)
 
 
 async def team_owners(user: PublicUser) -> List[str]:
@@ -971,7 +972,7 @@ async def team_owner_ok(user: PublicUser, owner: str) -> bool:
 
 
 def build_out(d: dict, me: str) -> BuildOut:
-    return BuildOut(**{k: d[k] for k in ("id", "owner", "customer", "summary", "params", "saved_at")}, shared=d["owner"] != me)
+    return BuildOut(**{k: d[k] for k in ("id", "owner", "customer", "summary", "params", "saved_at")}, shared=d["owner"] != me, edited_by=d.get("updated_by") or d["owner"])
 
 
 @api_router.get("/builds", response_model=List[BuildOut])
