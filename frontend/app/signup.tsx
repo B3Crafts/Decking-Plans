@@ -25,6 +25,7 @@ export default function SignupScreen() {
   const [business, setBusiness] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [access, setAccess] = useState<"guest" | "leader" | "member">("leader");
   const [promo, setPromo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export default function SignupScreen() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError("ENTER A VALID EMAIL ADDRESS.");
     if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username.trim())) return setError("USERNAME: 3+ LETTERS, NUMBERS, DOT, DASH OR UNDERSCORE.");
     if (password.length < 6) return setError("PASSWORD MUST BE AT LEAST 6 CHARACTERS.");
+    if (password !== confirm) return setError("PASSWORDS DO NOT MATCH.");
     setBusy(true);
     setError(null);
     try {
@@ -71,7 +73,9 @@ export default function SignupScreen() {
         {field("BUSINESS (OPTIONAL)", business, setBusiness, "signup-business-input", { placeholder: "Business name", autoCapitalize: "words", returnKeyType: "next" })}
         {field("USERNAME", username, setUsername, "signup-username-input", { placeholder: "Choose a username", autoCapitalize: "none", autoCorrect: false, returnKeyType: "next" })}
         <Text style={s.label}>PASSWORD</Text>
-        <PasswordInput testID="signup-password-input" value={password} onChangeText={setPassword} placeholder="Choose a password" returnKeyType="done" />
+        <PasswordInput testID="signup-password-input" value={password} onChangeText={setPassword} placeholder="Choose a password" returnKeyType="next" />
+        <Text style={s.label}>CONFIRM PASSWORD</Text>
+        <PasswordInput testID="signup-confirm-password-input" value={confirm} onChangeText={setConfirm} placeholder="Type the password again" returnKeyType="done" />
 
         <View style={s.segWrap}>
           <Segmented
