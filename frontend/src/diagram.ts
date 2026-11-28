@@ -241,7 +241,7 @@ export function legendEntries(plan: DeckPlan, layer: Layer, theme: ThemeColors):
   const f = plan.finish;
   if (f && layer === "decking") {
     out.push({ swatch: f.field.hex, label: `Boards: ${f.lineLabel ? `${f.lineLabel} ` : ""}${f.field.name}` });
-    if (f.line) out.push({ swatch: f.frame.hex, label: `Border, breakers & stairs: ${f.frame.name}` });
+    if (f.line) out.push({ swatch: f.frame.hex, label: `Picture-frame border, breakers & stairs: ${f.frame.name}` });
   }
   const breakers = plan.composite?.breakers.length ?? 0;
   if (layer === "footing") {
@@ -263,7 +263,7 @@ export function legendEntries(plan: DeckPlan, layer: Layer, theme: ThemeColors):
   } else {
     const pat = plan.input.pattern ?? "straight";
     if (plan.composite) {
-      out.push({ swatch: c.diagramFrame, label: "Square-edge picture frame" });
+      if (!f?.line) out.push({ swatch: c.diagramFrame, label: "Square-edge picture frame" }); // Trex finishes name the border above
       if (breakers) out.push({ swatch: c.brandPrimary, label: `Square-edge breaker (${breakers})` });
     }
     const landingSeams = pat === "herringbone" ? (plan.stairs?.landings ?? []).reduce((n, l) => n + landingPattern(l, !!plan.composite, pat).seams.length, 0) : 0;
