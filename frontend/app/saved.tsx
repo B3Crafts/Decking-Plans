@@ -1,6 +1,6 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,6 +11,7 @@ import { deleteBuild, listBuilds, SavedBuild, saveBuild } from "@/src/builds";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
+import { storage } from "@/src/utils/storage";
 
 export default function SavedScreen() {
   const { status, full } = useSession();
@@ -27,6 +28,8 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "name", label: "Name A–Z" },
 ];
 
+const PREFS_KEY = "saved_builds_prefs";
+
 function SavedList() {
   const s = useStyles();
   const { colors } = useTheme();
@@ -40,6 +43,26 @@ function SavedList() {
   const [sort, setSort] = useState<SortKey>("newest");
   const [mineOnly, setMineOnly] = useState(false);
   const onTeam = user?.level === "leader" || !!user?.team;
+
+  // Remember the sort order and "My builds only" choice between visits (per device).
+  useEffect(() => {
+    storage.getItem(PREFS_KEY, "{}").then((raw) => {
+      try {
+        const p = JSON.parse(String(raw));
+        if (SORTS.some((o) => o.key === p.sort)) setSort(p.sort);
+        if (typeof p.mineOnly === "boolean") setMineOnly(p.mineOnly);
+      } catch {}
+    });
+  }, []);
+  const savePrefs = (next: { sort: SortKey; mineOnly: boolean }) => storage.setItem(PREFS_KEY, JSON.stringify(next));
+  const pickSort = (k: SortKey) => {
+    setSort(k);
+    savePrefs({ sort: k, mineOnly });
+  };
+  const toggleMine = (v: boolean) => {
+    setMineOnly(v);
+    savePrefs({ sort, mineOnly: v });
+  };
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -112,7 +135,7 @@ function SavedList() {
             <Pressable
               key={o.key}
               testID={`saved-sort-${o.key}`}
-              onPress={() => setSort(o.key)}
+              onPress={() => pickSort(o.key)}
               style={({ pressed }) => [s.chip, sort === o.key && s.chipOn, pressed && s.pressed]}
               accessibilityRole="button"
               accessibilityState={{ selected: sort === o.key }}
@@ -127,7 +150,7 @@ function SavedList() {
             <Switch
               testID="saved-mine-toggle"
               value={mineOnly}
-              onValueChange={setMineOnly}
+              onValueChange={toggleMine}
               trackColor={{ false: colors.border, true: colors.brand }}
               thumbColor={colors.surface}
               accessibilityLabel="Show only my builds"
