@@ -121,7 +121,7 @@ function SwatchGrid({ title, list, value, onPick, testID }: { title: string; lis
               <View style={[s.ring, on && s.ringOn]}>
                 <View style={[s.swatch, { backgroundColor: c.hex }]}>{on && <MaterialDesignIcons name="check" size={22} color={colors.onBrand} />}</View>
               </View>
-              <Text style={[s.swatchName, on && s.swatchNameOn]} numberOfLines={2}>{c.name}</Text>
+              <Text style={[s.swatchName, on && s.swatchNameOn]} numberOfLines={3}>{c.name}</Text>
             </Pressable>
           );
         })}
