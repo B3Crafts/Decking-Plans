@@ -170,7 +170,7 @@ const useStyles = makeStyles((c) => ({
   btnDark: { backgroundColor: c.surfaceTertiary },
   btnInfo: { backgroundColor: c.info },
   btnPressed: { opacity: 0.8 },
-  btnText: { fontFamily: fonts.textBold, fontSize: 16, color: c.onBrandPrimary },
+  btnText: { fontFamily: fonts.textBold, fontSize: 16, color: c.onBrandPrimary, textAlign: "center" }, // a wrapped label (e.g. the → on narrow phones) stays centered
   btnTextDark: { color: c.onSurface },
   btnTextInfo: { color: c.onInfo },
 }));
