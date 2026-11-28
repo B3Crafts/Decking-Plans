@@ -582,12 +582,12 @@ export default function InputScreen() {
               <View style={s.flex1}>
                 <BigButton testID="edit-save-button" label={saving ? "Saving…" : "Save"} variant="info" onPress={saveEdit} />
               </View>
-              <View style={s.flex1}>
-                <BigButton testID="generate-blueprint-button" label="Generate" onPress={generate} />
+              <View style={s.flexWide}>
+                <BigButton testID="generate-blueprint-button" label="Color selection →" onPress={generate} />
               </View>
             </View>
           ) : (
-            <BigButton testID="generate-blueprint-button" label="Generate blueprint" onPress={generate} />
+            <BigButton testID="generate-blueprint-button" label="Color selection →" onPress={generate} />
           )}
         </View>
       </KeyboardStickyView>
@@ -645,6 +645,7 @@ const useStyles = makeStyles((c) => ({
   areaLabel: { fontFamily: fonts.textBold, fontSize: 14, color: c.muted },
   areaValue: { fontFamily: fonts.mono, fontSize: 18, color: c.brand },
   flex1: { flex: 1 },
+  flexWide: { flex: 1.6 }, // "Color selection →" needs more room than "Save"
   pressed: { opacity: 0.7 },
   banner: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: c.brandTertiary },
   bannerTitle: { fontFamily: fonts.textBold, fontSize: 15, color: c.onBrandTertiary },
