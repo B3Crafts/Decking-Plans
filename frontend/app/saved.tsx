@@ -1,7 +1,7 @@
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TopBar } from "@/src/components/AppMenu";
@@ -38,6 +38,8 @@ function SavedList() {
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("newest");
+  const [mineOnly, setMineOnly] = useState(false);
+  const onTeam = user?.level === "leader" || !!user?.team;
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -58,12 +60,14 @@ function SavedList() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = (builds ?? []).filter((b) => !q || [b.customer, b.summary, b.owner].some((t) => t.toLowerCase().includes(q)));
+    const list = (builds ?? [])
+      .filter((b) => !mineOnly || b.owner === user?.username)
+      .filter((b) => !q || [b.customer, b.summary, b.owner].some((t) => t.toLowerCase().includes(q)));
     const byName = (a: SavedBuild, b: SavedBuild) => a.customer.localeCompare(b.customer, undefined, { sensitivity: "base", numeric: true });
     return [...list].sort((a, b) =>
       sort === "name" ? byName(a, b) : sort === "oldest" ? a.savedAt.localeCompare(b.savedAt) : b.savedAt.localeCompare(a.savedAt),
     );
-  }, [builds, query, sort]);
+  }, [builds, query, sort, mineOnly, user?.username]);
 
   const edit = (b: SavedBuild) => router.dismissTo({ pathname: "/planner", params: { ...b.params, bid: b.id, cn: b.customer } });
 
@@ -117,6 +121,19 @@ function SavedList() {
             </Pressable>
           ))}
         </View>
+        {onTeam && (
+          <View style={s.toggleRow}>
+            <Text style={s.toggleText}>{mineOnly ? "Showing only my builds" : "Showing all team builds"}</Text>
+            <Switch
+              testID="saved-mine-toggle"
+              value={mineOnly}
+              onValueChange={setMineOnly}
+              trackColor={{ false: colors.border, true: colors.brand }}
+              thumbColor={colors.surface}
+              accessibilityLabel="Show only my builds"
+            />
+          </View>
+        )}
       </View>
 
       {error && (
@@ -205,6 +222,8 @@ const useStyles = makeStyles((c) => ({
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, borderRadius: 12, backgroundColor: c.surfaceTertiary, paddingHorizontal: 12 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: c.onSurface, fontFamily: fonts.text, fontSize: 15 },
+  toggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 10, minHeight: 44, paddingHorizontal: 4 },
+  toggleText: { flex: 1, fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface },
   sortRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 10 },
   sortLabel: { fontFamily: fonts.textBold, fontSize: 13, color: c.muted, marginRight: 2 },
   chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: c.surfaceTertiary },
