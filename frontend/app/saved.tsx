@@ -20,6 +20,13 @@ export default function SavedScreen() {
   return <SavedList />;
 }
 
+type SortKey = "newest" | "oldest" | "name";
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "newest", label: "Newest" },
+  { key: "oldest", label: "Oldest" },
+  { key: "name", label: "Name A–Z" },
+];
+
 function SavedList() {
   const s = useStyles();
   const { colors } = useTheme();
@@ -30,6 +37,7 @@ function SavedList() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("newest");
   const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -50,8 +58,12 @@ function SavedList() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (builds ?? []).filter((b) => !q || b.customer.toLowerCase().includes(q));
-  }, [builds, query]);
+    const list = (builds ?? []).filter((b) => !q || [b.customer, b.summary, b.owner].some((t) => t.toLowerCase().includes(q)));
+    const byName = (a: SavedBuild, b: SavedBuild) => a.customer.localeCompare(b.customer, undefined, { sensitivity: "base", numeric: true });
+    return [...list].sort((a, b) =>
+      sort === "name" ? byName(a, b) : sort === "oldest" ? a.savedAt.localeCompare(b.savedAt) : b.savedAt.localeCompare(a.savedAt),
+    );
+  }, [builds, query, sort]);
 
   const edit = (b: SavedBuild) => router.dismissTo({ pathname: "/planner", params: { ...b.params, bid: b.id, cn: b.customer } });
 
@@ -83,7 +95,27 @@ function SavedList() {
         <Text style={s.kicker}>{user?.level === "member" && !user?.team ? "Join a team to see your teammates' builds" : "Shared with everyone on your team"}</Text>
         <View style={s.search}>
           <MaterialDesignIcons name="magnify" size={20} color={colors.muted} />
-          <TextInput testID="saved-search-input" value={query} onChangeText={setQuery} placeholder="Search customer" placeholderTextColor={colors.muted} style={s.searchInput} />
+          <TextInput testID="saved-search-input" value={query} onChangeText={setQuery} placeholder="Search name, notes or teammate" placeholderTextColor={colors.muted} style={s.searchInput} />
+          {!!query && (
+            <Pressable testID="saved-search-clear" onPress={() => setQuery("")} hitSlop={10} accessibilityLabel="Clear search">
+              <MaterialDesignIcons name="close-circle" size={18} color={colors.muted} />
+            </Pressable>
+          )}
+        </View>
+        <View style={s.sortRow} testID="saved-sort">
+          <Text style={s.sortLabel}>Sort</Text>
+          {SORTS.map((o) => (
+            <Pressable
+              key={o.key}
+              testID={`saved-sort-${o.key}`}
+              onPress={() => setSort(o.key)}
+              style={({ pressed }) => [s.chip, sort === o.key && s.chipOn, pressed && s.pressed]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: sort === o.key }}
+            >
+              <Text style={[s.chipText, sort === o.key && s.chipTextOn]}>{o.label}</Text>
+            </Pressable>
+          ))}
         </View>
       </View>
 
@@ -173,6 +205,12 @@ const useStyles = makeStyles((c) => ({
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 12, borderRadius: 12, backgroundColor: c.surfaceTertiary, paddingHorizontal: 12 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: c.onSurface, fontFamily: fonts.text, fontSize: 15 },
+  sortRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  sortLabel: { fontFamily: fonts.textBold, fontSize: 13, color: c.muted, marginRight: 2 },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 999, justifyContent: "center", backgroundColor: c.surfaceTertiary },
+  chipOn: { backgroundColor: c.brand },
+  chipText: { fontFamily: fonts.textBold, fontSize: 13, color: c.onSurface },
+  chipTextOn: { color: c.onBrand },
   errorBox: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: c.errorSoft },
   errorText: { fontFamily: fonts.textBold, fontSize: 13, color: c.error },
   loader: { marginTop: 48 },
