@@ -22,7 +22,7 @@ export default function ResultsScreen() {
   const s = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; pat?: string; ch?: string; w2w?: string; w2d?: string; sh?: string; wp?: string; ww?: string; wd?: string; lt?: string; lm?: string; lb?: string; bid?: string; cn?: string }>();
+  const p = useLocalSearchParams<{ w: string; d: string; h: string; sp: string; js: string; bt: string; rl: string; ft: string; ss: string; spos: string; sw: string; at: string; pat?: string; ch?: string; w2w?: string; w2d?: string; sh?: string; wp?: string; ww?: string; wd?: string; lt?: string; lm?: string; lb?: string; dl?: string; dc?: string; fc?: string; bid?: string; cn?: string }>();
   const { status, full, authFetch, needsFirstPayment } = useSession();
   const guest = !full; // only full-access accounts get every feature
   const [buildId, setBuildId] = useState<string | undefined>(p.bid);
@@ -41,7 +41,7 @@ export default function ResultsScreen() {
 
   const plan = useMemo(() => planFromParams(p, guest),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, guest]);
+    [p.w, p.d, p.h, p.sp, p.js, p.bt, p.rl, p.ft, p.ss, p.spos, p.sw, p.at, p.sh, p.wp, p.ww, p.wd, p.w2w, p.w2d, p.lt, p.lm, p.lb, p.pat, p.ch, p.dl, p.dc, p.fc, guest]);
 
   const { prices, markups } = useTeamPrices();
   const hasPrices = !guest && Object.keys(prices).length > 0;

@@ -12,7 +12,7 @@ import { BigButton } from "@/src/components/ui";
 import { listBuilds } from "@/src/builds";
 import { planFromParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
-import { legacyPriceKey, product, useTeamPrices } from "@/src/pricing";
+import { fallbackPrice, legacyPriceKey, product, useTeamPrices } from "@/src/pricing";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -32,6 +32,7 @@ const SAMPLES = ["2x8", "2x10", "2x12"].flatMap((js, j) =>
       h: String([24, 36, 60, 96, 120][(a + b + j) % 5]),
       sp: ["12", "16", "24"][(a + j) % 3],
       bt: (a + b) % 2 ? "composite" : "wood",
+      dl: ["enhance", "select", "transcend"][(a + b + j) % 3],
       rl: ["none", "wood", "aluminum"][(a + b + j) % 3],
       ft: b % 2 ? "diamond" : "concrete",
       ss: ["none", "front", "left"][(a + 2 * b) % 3],
@@ -110,6 +111,10 @@ export default function PricingScreen() {
         }
         const olds = [...new Set(r.legacy.map((k) => prices[k]).filter((v) => v > 0))];
         if (olds.length) start[r.key] = Math.max(...olds);
+        else {
+          const fb = fallbackPrice(prices, r.key); // e.g. a composite board priced before Trex lines
+          if (fb) start[r.key] = fb;
+        }
         if (olds.length > 1) conflicts.add(r.key);
       }
     // Keep any other saved prices (e.g. items only in deleted builds) untouched.

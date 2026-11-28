@@ -10,6 +10,14 @@ export type Prim =
   | { t: "text"; x: number; y: number; text: string; size: number; fill: string; rotate?: number };
 export type LegendEntry = { swatch: string; label: string; thin?: boolean };
 
+// Decking layer painted in the chosen Trex colours / wood tone (boards, border, breakers, stair treads).
+const ROW_LINE = "rgba(0,0,0,0.35)"; // board edges on any board colour
+function finishColors(plan: DeckPlan, layer: Layer, c: ThemeColors): ThemeColors {
+  const f = plan.finish;
+  if (!f || layer !== "decking") return c;
+  return { ...c, diagramFill: f.field.hex, diagramFrame: f.frame.hex, brandPrimary: f.frame.hex, diagramStairs: f.frame.hex, diagramMuted: ROW_LINE };
+}
+
 const flightCorners = (f: NonNullable<DeckPlan["stairs"]>["flights"][number]): Pt[] => {
   const o = { x: f.out.x * f.runIn, y: f.out.y * f.runIn };
   return [f.a, f.b, { x: f.b.x + o.x, y: f.b.y + o.y }, { x: f.a.x + o.x, y: f.a.y + o.y }];
@@ -42,7 +50,8 @@ export function footingPoints(plan: DeckPlan): Footing[] {
   return [...seen.values()].sort((a, b) => a.y - b.y || a.x - b.x).map((f, i) => ({ ...f, n: i + 1 }));
 }
 
-export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
+export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
+  const c = finishColors(plan, layer, theme);
   const { totalW: W, totalD: D, outline, edges } = plan.shape;
   const { attached } = plan.input;
   const st = plan.stairs;
@@ -226,8 +235,14 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, c: ThemeColors) {
   return { vbW, vbH, prims: P };
 }
 
-export function legendEntries(plan: DeckPlan, layer: Layer, c: ThemeColors): LegendEntry[] {
+export function legendEntries(plan: DeckPlan, layer: Layer, theme: ThemeColors): LegendEntry[] {
+  const c = finishColors(plan, layer, theme);
   const out: LegendEntry[] = [];
+  const f = plan.finish;
+  if (f && layer === "decking") {
+    out.push({ swatch: f.field.hex, label: `Boards: ${f.lineLabel ? `${f.lineLabel} ` : ""}${f.field.name}` });
+    if (f.line) out.push({ swatch: f.frame.hex, label: `Border, breakers & stairs: ${f.frame.name}` });
+  }
   const breakers = plan.composite?.breakers.length ?? 0;
   if (layer === "footing") {
     const fs = footingPoints(plan);

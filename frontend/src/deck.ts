@@ -1,3 +1,4 @@
+import type { Finish } from "@/src/trex";
 // Deck framing + material calculator (imperial, rectangular & L-shaped decks).
 // Simplified prescriptive rules; always verify with local building codes.
 
@@ -387,6 +388,7 @@ export type DeckPlan = {
   areaSqFt: number;
   groups: MaterialGroup[];
   warnings: string[];
+  finish?: Finish; // decking line/colours picked on the colour page (drawing + material list)
 };
 
 // ---------- layout pieces ----------

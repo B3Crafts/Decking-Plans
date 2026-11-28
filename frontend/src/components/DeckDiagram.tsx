@@ -7,24 +7,26 @@ import { buildDrawing, footingCoord, footingPoints, Layer, legendEntries } from 
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
-export function DeckDiagram({ plan }: { plan: DeckPlan }) {
+export function DeckDiagram({ plan, initialLayer = "framing", layers = ["framing", "decking", "footing"] }: { plan: DeckPlan; initialLayer?: Layer; layers?: Layer[] }) {
   const s = useStyles();
   const { colors } = useTheme();
   const { width: screenW } = useWindowDimensions();
-  const [layer, setLayer] = useState<Layer>("framing");
+  const [layer, setLayer] = useState<Layer>(initialLayer);
   const { vbW, vbH, prims } = buildDrawing(plan, layer, colors);
   const svgW = Math.min(screenW, 600) - 36;
   const svgH = Math.min(svgW * (vbH / vbW), 520);
 
   return (
     <View style={s.wrap} testID="deck-diagram">
-      <View style={s.layerRow}>
-        {(["framing", "decking", "footing"] as Layer[]).map((l) => (
-          <Pressable key={l} testID={`diagram-layer-${l}`} onPress={() => setLayer(l)} style={[s.layerBtn, layer === l && s.layerActive]}>
-            <Text style={[s.layerText, layer === l && s.layerTextActive]}>{l === "footing" ? "Footings" : l.charAt(0).toUpperCase() + l.slice(1)}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {layers.length > 1 && (
+        <View style={s.layerRow}>
+          {layers.map((l) => (
+            <Pressable key={l} testID={`diagram-layer-${l}`} onPress={() => setLayer(l)} style={[s.layerBtn, layer === l && s.layerActive]}>
+              <Text style={[s.layerText, layer === l && s.layerTextActive]}>{l === "footing" ? "Footings" : l.charAt(0).toUpperCase() + l.slice(1)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <View style={s.canvas}>
         <Svg width={svgW} height={svgH} viewBox={`0 0 ${vbW} ${vbH}`}>
           {prims.map((p, i) => {

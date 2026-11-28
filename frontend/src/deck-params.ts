@@ -1,7 +1,20 @@
 import { calculateDeck, DeckInput, encodeLandings, ftIn, parseCorners, parseLandings, SHAPE_LABEL, StairSide, WingPos } from "@/src/deck";
+import { finishFromParams, finishLabel, type Finish } from "@/src/trex";
 
 export type DeckParams = Record<string, string | undefined>;
 type Plan = ReturnType<typeof calculateDeck>;
+
+// Composite boards that carry the chosen Trex line; grooved field boards take the board colour, the rest the border colour.
+const COMPOSITE_RE = /^(Composite field|Grooved-edge composite|Picture frame|Composite square-edge|Square-edge composite|Breaker board|Composite fascia)/;
+const FIELD_RE = /^(Composite field|Grooved-edge composite)/;
+function applyFinish(plan: Plan, f: Finish): Plan {
+  if (!f.line) return { ...plan, finish: f };
+  const groups = plan.groups.map((g) => ({
+    ...g,
+    items: g.items.map((it) => (COMPOSITE_RE.test(it.spec) ? { ...it, spec: `${f.lineLabel} (${(FIELD_RE.test(it.spec) ? f.field : f.frame).name}) ${it.spec}` } : it)),
+  }));
+  return { ...plan, groups, finish: f };
+}
 
 // Turn the planner's URL-style params into a calculated plan (null when the inputs are invalid).
 export function planFromParams(p: DeckParams, guest: boolean): Plan | null {
@@ -32,7 +45,10 @@ export function planFromParams(p: DeckParams, guest: boolean): Plan | null {
   const wingOk = input.shape === "rect" || (input.wingWidthIn > 0 && input.wingDepthIn > 0 && (front ? input.wingWidthIn < input.widthIn : input.wingDepthIn < input.depthIn));
   const valid =
     input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
-  return valid ? calculateDeck(input) : null;
+  if (!valid) return null;
+  const plan = calculateDeck(input);
+  const finish = finishFromParams(p);
+  return finish ? applyFinish(plan, finish) : plan;
 }
 
 // One-line description stored with a saved build.
@@ -40,7 +56,7 @@ export function buildSummary(plan: Plan): string {
   const i = plan.input;
   return [
     `${i.shape !== "rect" ? `${SHAPE_LABEL[i.shape]} ` : ""}${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)} @ ${ftIn(i.heightIn)} high`,
-    `${i.boardType === "composite" ? "composite" : "5/4 wood"}${i.pattern && i.pattern !== "straight" ? ` ${i.pattern}` : ""}`,
+    `${i.boardType === "composite" ? "composite" : "5/4 wood"}${i.pattern && i.pattern !== "straight" ? ` ${i.pattern}` : ""}${plan.finish ? ` (${finishLabel(plan.finish)})` : ""}`,
     i.railing === "none" ? "no railing" : `${i.railing} railing`,
     plan.stairs ? `${plan.stairs.label.toLowerCase()} stairs${plan.stairs.landings.length ? ` + ${plan.stairs.landings.length} landing${plan.stairs.landings.length > 1 ? "s" : ""}` : ""}` : "no stairs",
   ].join(" · ");
@@ -52,5 +68,6 @@ export function saveParams(p: DeckParams, plan: Plan): Record<string, string> {
   return {
     w: p.w ?? "", d: p.d ?? "", h: p.h ?? "", sp: p.sp ?? "", js: p.js ?? "", bt: p.bt ?? "", rl: p.rl ?? "", ft: p.ft ?? "", ss: p.ss ?? "", spos: p.spos ?? "", sw: p.sw ?? "", at: p.at ?? "",
     pat: i.pattern ?? "straight", ch: p.ch ?? "", w2w: p.w2w ?? "", w2d: p.w2d ?? "", sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0", ...encodeLandings(i.landings),
+    dl: p.dl ?? "", dc: p.dc ?? "", fc: p.fc ?? "",
   };
 }

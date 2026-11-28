@@ -6,6 +6,7 @@ import { money, orderList, planCost, priceOf, type Prices } from "@/src/pricing"
 import { DeckPlan, ftIn, PATTERN_LABEL } from "@/src/deck";
 import { buildDrawing, drawingToSvg, esc, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
+import { finishLabel } from "@/src/trex";
 
 // Print-friendly blueprint: both diagram layers, legend, material list, warnings.
 // Deck-It "D" with a stair-step notch (same artwork as the app icon), inline so the PDF needs no image files.
@@ -44,6 +45,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
     ["Joists", `${plan.joistSize} @ ${i.joistSpacing}" OC, span ${ftIn(plan.joistSpanIn)}`],
     ...(plan.shape.cuts.length ? [["Angled corners", plan.shape.cuts.map((t) => `${t.label} ${ftIn(t.c)}`).join(", ")]] : []),
     ["Decking", `${i.boardType === "composite" ? "Composite (picture framed)" : "5/4 wood"}${i.pattern && i.pattern !== "straight" ? ` · ${PATTERN_LABEL[i.pattern]}` : ""}`],
+    ...(plan.finish ? [["Colors", finishLabel(plan.finish)]] : []),
     ["Railing", i.railing === "none" ? "None" : i.railing === "wood" ? "Wood" : "Aluminum"],
     ["Footings", i.footing === "diamond" ? "Diamond Pier" : "Concrete"],
     ["Stairs", plan.stairs ? `${plan.stairs.label.toLowerCase()}, ${ftIn(plan.stairs.widthIn)} wide, ${plan.stairs.risers} risers` : "None"],

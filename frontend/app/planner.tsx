@@ -257,13 +257,15 @@ export default function InputScreen() {
     ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
     sh: hasWing ? shape : "rect", wp: wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
     ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
+    // Colours chosen on the colour page travel with a saved build being edited.
+    ...(editing ? { dl: ep.dl ?? "", dc: ep.dc ?? "", fc: ep.fc ?? "" } : {}),
   });
 
   const generate = () => {
     if (currentError) return setShowErrors(true);
     setShowErrors(false);
     router.push({
-      pathname: "/results",
+      pathname: "/colors",
       params: { ...currentParams(), ...(editing ? { bid: editing.id, cn: editing.customer } : {}) },
     });
   };
