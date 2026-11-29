@@ -15,10 +15,10 @@ const LOGO_SVG = (bg: string) =>
 
 
 // quote "dealer": every line with unit price and cost plus the total; "customer": material list and the total only.
-export type QuoteMode = "dealer" | "customer";
+export type QuoteMode = "dealer" | "customer" | "supplier";
 export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer", markup = 0) {
   const total = prices ? planCost(plan.groups, prices) : null;
-  const lines = !!prices && quote === "dealer";
+  const lines = !!prices && quote !== "customer";
   // Markup is never shown as its own line to the customer: it is folded into their total.
   const grand = total ? Math.round(total.total * (1 + markup / 100) * 100) / 100 : 0;
   const i = plan.input;
@@ -97,9 +97,9 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
   <div class="note">All measurements are to post centers from the ${origin}. X runs left to right along the back edge; Y runs out toward the front. Negative X is left of the corner. Snap a string line on the 0,0 corner and square it (3-4-5) before staking.</div>
   <table class="footings"><tr><th>#</th><th>Type</th><th>X (from left)</th><th>Y (from back)</th></tr>${footingRows}</table>
   <div class="page-break"></div>
-  <h2>MATERIAL LIST</h2>
+  <h2>${quote === "supplier" ? "SUPPLIER QUOTE" : "MATERIAL LIST"}</h2>
   ${plan.warnings.map((w) => `<div class="warn">! ${esc(w)}</div>`).join("")}
-  <table>${lines ? `<tr><th>Item</th><th>Size / spec</th><th class="qty">Qty</th><th class="qty">Unit price</th><th class="qty">Cost</th></tr>` : ""}${plan.groups
+  ${quote === "supplier" ? supplierTable(plan, prices, total) : `<table>${lines ? `<tr><th>Item</th><th>Size / spec</th><th class="qty">Qty</th><th class="qty">Unit price</th><th class="qty">Cost</th></tr>` : ""}${plan.groups
     .map(
       (g) =>
         `<tr><th class="group" colspan="${lines ? 5 : 3}">${g.title}</th></tr>` +
@@ -120,7 +120,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
             : "")
         : `<tr><th class="group" colspan="2">ESTIMATED TOTAL</th><th class="group qty">${money(grand)}</th></tr>`
       : ""
-  }</table>
+  }</table>`}
   ${
     quote === "dealer"
       ? `<h2>ORDER LIST</h2><div class="note">Same products added up across every job above, ready to send to the yard.</div>
@@ -131,6 +131,22 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
   }
   <div class="disclaimer">Estimates only. Spans assume #2 pressure-treated pine, 40 psf live load. Verify with local building codes before purchase.</div>
   </body></html>`;
+}
+
+// Supplier quote: like products collapsed into one line each (e.g. all 2x8 x 16' boards), unit price, cost and total, no markup.
+function supplierTable(plan: DeckPlan, prices: Prices | undefined, total: ReturnType<typeof planCost> | null) {
+  const priced = !!prices;
+  const rows = orderList(plan.groups, prices)
+    .map((o) => {
+      const unit = o.cost && o.qty ? o.cost / o.qty : 0;
+      return `<tr><td><b>${esc(o.label)}</b></td><td class="qty">${o.qty} ${o.unit}</td>${priced ? `<td class="qty">${unit ? money(unit) : "-"}</td><td class="qty">${o.cost ? money(o.cost) : "-"}</td>` : ""}</tr>`;
+    })
+    .join("");
+  const head = `<tr><th>Product</th><th class="qty">Qty</th>${priced ? `<th class="qty">Unit price</th><th class="qty">Cost</th>` : ""}</tr>`;
+  const foot = total
+    ? `<tr><th class="group" colspan="3">SUPPLIER TOTAL${total.priced < total.lines ? ` (${total.lines - total.priced} items unpriced)` : ""}</th><th class="group qty">${money(total.total)}</th></tr>`
+    : "";
+  return `<table>${head}${rows}${foot}</table>`;
 }
 
 export async function exportBlueprintPdf(plan: DeckPlan, c: ThemeColors, customer?: string, prices?: Prices, quote: QuoteMode = "dealer", markup = 0) {

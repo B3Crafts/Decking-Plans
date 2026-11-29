@@ -47,11 +47,12 @@ export default function ResultsScreen() {
   const hasPrices = !guest && Object.keys(prices).length > 0;
   const costAll = plan && hasPrices ? planCost(plan.groups, prices) : null;
   const cost = costAll && costAll.priced > 0 ? costAll : null; // nothing priced for this deck: no $0.00 quote
-  // Dealer quote: line prices + total (in the office). Customer quote: total only, on screen and in the PDF.
+  // Dealer: line prices + total (office). Customer: total only. Supplier: like boards collapsed into one line each, at cost (no markup).
   const [quote, setQuote] = useState<QuoteMode>("dealer");
-  const [listView, setListView] = useState<"job" | "order">("job");
-  const showLines = hasPrices && quote === "dealer";
-  const markupPct = quote === "dealer" ? markups.dealer : markups.customer;
+  const [pickedView, setListView] = useState<"job" | "order">("job");
+  const listView = quote === "supplier" ? "order" : pickedView;
+  const showLines = hasPrices && quote !== "customer";
+  const markupPct = quote === "dealer" ? markups.dealer : quote === "customer" ? markups.customer : 0;
   const quoteTotal = cost ? Math.round(cost.total * (1 + markupPct / 100) * 100) / 100 : 0;
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/planner"));
@@ -149,6 +150,7 @@ export default function ResultsScreen() {
             </View>
           ) : (
             <>
+            {quote !== "supplier" && (
             <View style={s.viewToggle}>
               <Segmented
                 label="MATERIAL LIST"
@@ -161,10 +163,11 @@ export default function ResultsScreen() {
                 onChange={setListView}
               />
             </View>
+            )}
             {listView === "order" ? (
               <View style={s.group} testID="order-list">
                 <View style={s.groupHead}>
-                  <Text style={s.groupTitle}>Order list</Text>
+                  <Text style={s.groupTitle}>{quote === "supplier" ? "Supplier quote" : "Order list"}</Text>
                   <Text style={s.groupCount}>Qty</Text>
                 </View>
                 {orderList(plan.groups, prices).map((o, idx) => (
@@ -178,7 +181,12 @@ export default function ResultsScreen() {
                         {o.qty}
                         <Text style={s.rowUnit}> {o.unit}</Text>
                       </Text>
-                      {showLines && o.cost > 0 && <Text style={s.rowCost}>{money(o.cost)}</Text>}
+                      {showLines && o.cost > 0 && (
+                        <Text style={s.rowCost}>
+                          {money(o.cost)}
+                          {quote === "supplier" && <Text style={s.rowUnit}> @ {money(o.cost / o.qty)}</Text>}
+                        </Text>
+                      )}
                     </View>
                   </View>
                 ))}
@@ -223,11 +231,18 @@ export default function ResultsScreen() {
                 options={[
                   { label: "Dealer", value: "dealer" },
                   { label: "Customer", value: "customer" },
+                  { label: "Supplier", value: "supplier" },
                 ]}
                 value={quote}
                 onChange={setQuote}
               />
-              <Text style={s.totalNote}>{quote === "dealer" ? "Line prices and total, for the office." : "Total only. Export PDF to give the customer a quote without line prices."}</Text>
+              <Text style={s.totalNote} testID="quote-note">
+                {quote === "dealer"
+                  ? "Line prices and total, for the office."
+                  : quote === "customer"
+                    ? "Total only. Export PDF to give the customer a quote without line prices."
+                    : "Like boards combined into one line each, at cost with no markup. Export PDF to send to your supplier."}
+              </Text>
               {quote === "dealer" && markupPct > 0 && (
                 <>
                   <View style={s.totalLine}>
@@ -240,11 +255,11 @@ export default function ResultsScreen() {
                   </View>
                 </>
               )}
-              <Text style={s.totalLabel}>{quote === "dealer" ? (markupPct > 0 ? "Dealer total" : "Estimated material cost") : "Estimated total"}</Text>
+              <Text style={s.totalLabel}>{quote === "dealer" ? (markupPct > 0 ? "Dealer total" : "Estimated material cost") : quote === "supplier" ? "Supplier total" : "Estimated total"}</Text>
               <Text style={s.totalValue} testID="materials-total-value">{money(quoteTotal)}</Text>
               {cost.priced < cost.lines && (
                 <Text style={[s.totalNote, quote === "customer" && s.totalWarn]} testID="materials-unpriced-note">
-                  {quote === "dealer"
+                  {quote !== "customer"
                     ? `${cost.lines - cost.priced} of ${cost.lines} items have no price yet`
                     : `Heads up: ${cost.lines - cost.priced} of ${cost.lines} items have no price, so this total is low. Add them in Pricing before sending.`}
                 </Text>
