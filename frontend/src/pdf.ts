@@ -97,6 +97,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
   ${sheet("footing", "FOOTING LAYOUT")}
   <div class="note">All measurements are to post centers from the ${origin}. X runs left to right along the back edge; Y runs out toward the front. Negative X is left of the corner. Snap a string line on the 0,0 corner and square it (3-4-5) before staking.</div>
   <table class="footings"><tr><th>#</th><th>Type</th><th>X (from left)</th><th>Y (from back)</th></tr>${footingRows}</table>
+  ${i.rainEscape ? `<div class="page-break"></div>${sheet("drainage", "UNDER-DECK DRAINAGE PLAN (TREX RAINESCAPE)")}<div class="note">Install troughs shiny side up in every joist bay, sloped 1/4" per foot toward the low edge. Seal seams and edges with butyl tape over the trough (never directly on wood) and butyl caulk at the house wall. Each trough drains through a downspout into a gutter along the low edge.</div>` : ""}
   <div class="page-break"></div>
   <h2>${quote === "supplier" ? "SUPPLIER QUOTE" : "MATERIAL LIST"}</h2>
   ${plan.warnings.map((w) => `<div class="warn">! ${esc(w)}</div>`).join("")}

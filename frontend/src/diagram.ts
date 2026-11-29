@@ -2,7 +2,9 @@
 import { clipSegs, cutsAt, cutTri, DeckPlan, ftIn, landingPattern, subtract, PATTERN_LABEL, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
-export type Layer = "framing" | "decking" | "footing";
+export type Layer = "framing" | "decking" | "footing" | "drainage";
+const WATER = "rgba(37,99,235,0.22)"; // RainEscape trough fill, same on light/dark backgrounds
+const WATER_LINE = "#2563EB"; // flow arrows, downspouts, gutter
 export type Prim =
   | { t: "line"; x1: number; y1: number; x2: number; y2: number; stroke: string; w: number; dash?: string }
   | { t: "rect"; x: number; y: number; w: number; h: number; fill: string; stroke?: string; sw?: number }
@@ -182,6 +184,32 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
   } else if (layer === "footing") {
     // Beam lines faint for reference; numbered footings on top.
     for (const f of plan.frames) f.beamYs.forEach((y) => subtract([[f.s.x, f.s.x + f.s.w]], cutsAt(tris, true, y)).forEach(([a, b]) => line(a, y, b, y, c.diagramMuted, u * 0.5, dash)));
+  } else if (layer === "drainage") {
+    // Trex RainEscape: a trough in every joist bay sloping away from the support, draining to a downspout + gutter at the low edge.
+    for (const f of plan.frames) {
+      const y0 = f.s.y;
+      const y1 = f.s.y + f.s.d;
+      for (let k = 0; k + 1 < f.joistXs.length; k++) {
+        const xa = f.joistXs[k];
+        const xb = f.joistXs[k + 1];
+        const cx = (xa + xb) / 2;
+        const bay = Math.max(0, xb - xa - 1.5);
+        clipSegs([{ x0: cx, y0, x1: cx, y1 }], tris).forEach((g) => {
+          line(g.x0, g.y0, g.x1, g.y1, WATER, bay);
+          // Flow arrow down the bay, head at the low end.
+          const len = g.y1 - g.y0;
+          const ah = Math.min(bay * 0.45, len * 0.12, u * 3);
+          line(cx, g.y0 + len * 0.18, cx, g.y1 - len * 0.18, WATER_LINE, u * 0.7);
+          poly([{ x: cx - ah, y: g.y1 - len * 0.18 - ah * 1.4 }, { x: cx + ah, y: g.y1 - len * 0.18 - ah * 1.4 }, { x: cx, y: g.y1 - len * 0.18 }], WATER_LINE);
+          // Downspout where the trough drains.
+          rect(cx - bay * 0.3, g.y1 - u * 2.6, bay * 0.6, u * 2.2, WATER_LINE, c.onDiagram, u * 0.2);
+        });
+      }
+      f.joistXs.forEach((x) => clipSegs([{ x0: x, y0, x1: x, y1 }], tris).forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.onDiagram, u * 0.4)));
+      // Gutter (by others) along the low edge.
+      subtract([[f.s.x, f.s.x + f.s.w]], cutsAt(tris, true, y1 - 0.5)).forEach(([a, b]) => line(a, y1 + u * 1.6, b, y1 + u * 1.6, WATER_LINE, u * 1.6));
+      if (f.s.d > u * 20) text(f.s.x + f.s.w / 2, y0 + f.s.d * 0.5, `SLOPE 1/4" PER FT`, u * 3.4);
+    }
   } else {
     st?.landings.forEach(landingJoists);
     // Doubled joists under seams / breakers first so beams and posts stay visible on top.
@@ -254,6 +282,17 @@ export function legendEntries(plan: DeckPlan, layer: Layer, theme: ThemeColors):
   if (f && layer === "decking") {
     out.push({ swatch: f.field.hex, label: `Boards: ${f.lineLabel ? `${f.lineLabel} ` : ""}${f.field.name}` });
     if (f.line) out.push({ swatch: f.frame.hex, label: `Picture-frame border, breakers & stairs: ${f.frame.name}` });
+  }
+  if (layer === "drainage") {
+    const bays = plan.frames.reduce((n, fr) => n + Math.max(0, fr.joistXs.length - 1), 0);
+    out.push(
+      { swatch: WATER, label: `Trex RainEscape trough in each joist bay (${bays})` },
+      { swatch: WATER_LINE, thin: true, label: "Water flow: slope 1/4\" per foot away from the house" },
+      { swatch: WATER_LINE, label: `Downspout at the low end of each trough (${bays})` },
+      { swatch: WATER_LINE, label: "Gutter along the low edge (by others)" },
+      { swatch: c.onDiagram, thin: true, label: `Joist @ ${plan.input.joistSpacing}" OC` },
+    );
+    return out;
   }
   const breakers = plan.composite?.breakers.length ?? 0;
   if (layer === "footing") {

@@ -7,7 +7,8 @@ import { buildDrawing, footingCoord, footingPoints, Layer, legendEntries } from 
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
-export function DeckDiagram({ plan, initialLayer = "framing", layers = ["framing", "decking", "footing"] }: { plan: DeckPlan; initialLayer?: Layer; layers?: Layer[] }) {
+export function DeckDiagram({ plan, initialLayer = "framing", layers: only }: { plan: DeckPlan; initialLayer?: Layer; layers?: Layer[] }) {
+  const layers: Layer[] = only ?? ["framing", "decking", "footing", ...(plan.input.rainEscape ? (["drainage"] as Layer[]) : [])];
   const s = useStyles();
   const { colors } = useTheme();
   const { width: screenW } = useWindowDimensions();
