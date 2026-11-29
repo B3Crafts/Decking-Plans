@@ -144,6 +144,18 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
       }
       const fc = flightCorners(f);
       poly(fc, c.diagramStairs, c.onDiagram, u * 0.6);
+      if (plan.input.stairFrame) {
+        // Picture-framed treads: field board inside a nosing + two side boards (frame = stair color).
+        const F = 5.5;
+        const len = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y) || 1;
+        const ax = { x: (f.b.x - f.a.x) / len, y: (f.b.y - f.a.y) / len };
+        const at = (s0: number, d: number): Pt => ({ x: f.a.x + ax.x * s0 + f.out.x * d, y: f.a.y + ax.y * s0 + f.out.y * d });
+        for (let k = 0; k < f.treads; k++) {
+          const d0 = k * TREAD_RUN_IN;
+          const d1 = (k + 1) * TREAD_RUN_IN - F;
+          poly([at(F, d0), at(len - F, d0), at(len - F, d1), at(F, d1)], c.diagramFill, c.onDiagram, u * 0.25);
+        }
+      }
       for (let i = 1; i < f.treads; i++) {
         const d = i * TREAD_RUN_IN;
         line(f.a.x + f.out.x * d, f.a.y + f.out.y * d, f.b.x + f.out.x * d, f.b.y + f.out.y * d, c.onDiagram, u * 0.3);

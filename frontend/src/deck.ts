@@ -104,6 +104,7 @@ export type DeckInput = ShapeInput & {
   stairSide: StairSide;
   stairPos: "start" | "center" | "end"; // horizontal edges: left→right; vertical edges: back(house)→front
   stairWidth: 36 | 48 | 60;
+  stairFrame?: boolean; // picture-frame each tread on 3 sides (nosing + both ends)
   landings: StairLandings;
   pattern?: Pattern; // decking layout; default straight
 };
@@ -924,8 +925,21 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       const stringerFt = lumberLen(Math.hypot(f.riseIn, f.runIn + TREAD_RUN_IN) / 12 + 1);
       stairItems.push({ key: `stringers${multi ? `-${i + 1}` : ""}`, name: `Stair stringers${multi ? ` · flight ${i + 1}` : ""}`, spec: `2x12 x ${stringerFt}' (${f.risers} risers @ ${stairs.riserIn.toFixed(2)}")`, qty: stringers, unit: "pcs" });
     });
+    const TREAD_FRAME_IN = 5.5; // one board: nosing across the front, one each side
+    const framedTreads = input.stairFrame
+      ? (() => {
+          const fieldLen = sw - 2 * TREAD_FRAME_IN;
+          const sideLen = TREAD_RUN_IN + 0.5; // full tread depth (two 5-1/2" boards)
+          const frameQty = Math.ceil(treads / perStock) + Math.ceil((treads * 2) / Math.floor(192 / sideLen));
+          const fieldQty = Math.ceil(treads / Math.max(1, Math.floor(192 / fieldLen)));
+          return [
+            { key: "tread-frame", name: "Tread frame boards", spec: `${comp ? "Composite square-edge" : "5/4x6 wood"} x 16' (nosing + 2 sides per tread, ${treads} treads)`, qty: frameQty, unit: "pcs" },
+            { key: "tread-field", name: "Tread field boards", spec: `${comp ? "Composite field" : "5/4x6 wood deck board"} x 16' (1 per tread, cut to ${ftIn(fieldLen)})`, qty: fieldQty, unit: "pcs" },
+          ];
+        })()
+      : [{ key: "treads", name: "Tread boards", spec: `${comp ? "Composite square-edge" : "5/4x6 wood"} x 16' (2 per tread, ${treads} treads)`, qty: Math.ceil((treads * 2) / perStock), unit: "pcs" }];
     stairItems.push(
-      { key: "treads", name: "Tread boards", spec: `${comp ? "Composite square-edge" : "5/4x6 wood"} x 16' (2 per tread, ${treads} treads)`, qty: Math.ceil((treads * 2) / perStock), unit: "pcs" },
+      ...framedTreads,
       { key: "risers", name: "Riser boards", spec: comp ? "Composite fascia x 16'" : "1x8 x 16'", qty: Math.ceil(risers / perStock), unit: "pcs" },
       { key: "stringer-hangers", name: "Stringer connectors", spec: "Galv. stair stringer hanger", qty: stringers * flights.filter((f) => f.treads).length, unit: "pcs" },
       { key: "tread-screws", name: "Tread screws", spec: `${comp ? "Composite" : "Exterior"} 2-1/2" (${treadScrews} ct)`, qty: Math.ceil(treadScrews / 350), unit: "box" },

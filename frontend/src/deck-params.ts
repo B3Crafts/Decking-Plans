@@ -36,6 +36,7 @@ export function planFromParams(p: DeckParams, guest: boolean): Plan | null {
     wingDepthIn: Number(p.wd) || 0,
     stairPos: p.spos === "start" || p.spos === "end" ? p.spos : "center",
     stairWidth: ([36, 48, 60].includes(Number(p.sw)) ? Number(p.sw) : 48) as DeckInput["stairWidth"],
+    stairFrame: p.stf === "1",
     attached: p.at === "1",
     landings: parseLandings(p.lt, p.lm, p.lb),
     corners: guest ? {} : parseCorners(p.ch),
@@ -66,7 +67,7 @@ export function buildSummary(plan: Plan): string {
 export function saveParams(p: DeckParams, plan: Plan): Record<string, string> {
   const i = plan.input;
   return {
-    w: p.w ?? "", d: p.d ?? "", h: p.h ?? "", sp: p.sp ?? "", js: p.js ?? "", bt: p.bt ?? "", rl: p.rl ?? "", ft: p.ft ?? "", ss: p.ss ?? "", spos: p.spos ?? "", sw: p.sw ?? "", at: p.at ?? "",
+    w: p.w ?? "", d: p.d ?? "", h: p.h ?? "", sp: p.sp ?? "", js: p.js ?? "", bt: p.bt ?? "", rl: p.rl ?? "", ft: p.ft ?? "", ss: p.ss ?? "", spos: p.spos ?? "", sw: p.sw ?? "", stf: p.stf ?? "", at: p.at ?? "",
     pat: i.pattern ?? "straight", ch: p.ch ?? "", w2w: p.w2w ?? "", w2d: p.w2d ?? "", sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0", ...encodeLandings(i.landings),
     dl: p.dl ?? "", dc: p.dc ?? "", fc: p.fc ?? "",
   };

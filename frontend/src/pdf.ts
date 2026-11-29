@@ -48,7 +48,7 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
     ...(plan.finish ? [["Colors", finishLabel(plan.finish)]] : []),
     ["Railing", i.railing === "none" ? "None" : i.railing === "wood" ? "Wood" : "Aluminum"],
     ["Footings", i.footing === "diamond" ? "Diamond Pier" : "Concrete"],
-    ["Stairs", plan.stairs ? `${plan.stairs.label.toLowerCase()}, ${ftIn(plan.stairs.widthIn)} wide, ${plan.stairs.risers} risers` : "None"],
+    ["Stairs", plan.stairs ? `${plan.stairs.label.toLowerCase()}, ${ftIn(plan.stairs.widthIn)} wide, ${plan.stairs.risers} risers${i.stairFrame ? ", picture-framed treads" : ""}` : "None"],
     ...(plan.stairs?.landings.length
       ? [["Landings", plan.stairs.landings.map((l) => `${l.kind === "mid" ? "middle" : l.kind}${l.turn && l.turn !== "straight" ? (l.kind === "top" ? ` (stairs off ${l.turn} side)` : ` (turn ${l.turn})`) : ""} ${ftIn(l.lenIn)} x ${ftIn(l.depthIn)}`).join(", ")]]
       : []),

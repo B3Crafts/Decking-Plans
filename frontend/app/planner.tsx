@@ -36,6 +36,7 @@ const DEFAULTS = {
   stairSide: "none" as StairSide,
   stairPos: "center" as "start" | "center" | "end",
   stairWidth: 48 as 36 | 48 | 60,
+  stairFrame: false,
   attached: true,
   shape: "rect" as Shape,
   wingPos: "front-left" as WingPos,
@@ -62,6 +63,7 @@ export default function InputScreen() {
   const [stairSide, setStairSide] = useState(DEFAULTS.stairSide);
   const [stairPos, setStairPos] = useState(DEFAULTS.stairPos);
   const [stairWidth, setStairWidth] = useState(DEFAULTS.stairWidth);
+  const [stairFrame, setStairFrame] = useState(DEFAULTS.stairFrame);
   const [landings, setLandings] = useState<LandingsForm>(defaultLandings);
   const [attached, setAttached] = useState(DEFAULTS.attached);
   const [shape, setShape] = useState(DEFAULTS.shape);
@@ -122,6 +124,7 @@ export default function InputScreen() {
     setStairSide((ep.ss || "none") as StairSide);
     setStairPos(ep.spos === "start" || ep.spos === "end" ? ep.spos : "center");
     if (["36", "48", "60"].includes(ep.sw)) setStairWidth(Number(ep.sw) as 36 | 48 | 60);
+    setStairFrame(ep.stf === "1");
     setLandings(fromLandings(parseLandings(ep.lt, ep.lm, ep.lb)));
     setAttached(ep.at === "1");
     setShape(ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" ? ep.sh : "rect");
@@ -165,6 +168,7 @@ export default function InputScreen() {
     setStairSide(DEFAULTS.stairSide);
     setStairPos(DEFAULTS.stairPos);
     setStairWidth(DEFAULTS.stairWidth);
+    setStairFrame(DEFAULTS.stairFrame);
     setLandings(defaultLandings());
     setAttached(DEFAULTS.attached);
     setShape(DEFAULTS.shape);
@@ -254,7 +258,7 @@ export default function InputScreen() {
 
   const currentParams = (): Record<string, string> => ({
     w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
-    ss: stairValue, spos: stairPos, sw: String(stairWidth), at: attached ? "1" : "0",
+    ss: stairValue, spos: stairPos, sw: String(stairWidth), stf: activeStair && stairFrame ? "1" : "0", at: attached ? "1" : "0",
     sh: hasWing ? shape : "rect", wp: wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
     ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
     // Colours chosen on the colour page travel with a saved build being edited.
@@ -558,6 +562,16 @@ export default function InputScreen() {
                 }
               />
               <Segmented testID="seg-stair-width" label="Stair width" value={stairWidth} onChange={setStairWidth} options={[{ label: "3'", value: 36 }, { label: "4'", value: 48 }, { label: "5'", value: 60 }]} />
+              <Segmented
+                testID="seg-stair-frame"
+                label="Tread style"
+                value={stairFrame}
+                onChange={setStairFrame}
+                options={[
+                  { label: "Plain", value: false },
+                  { label: "Picture frame (3 sides)", value: true },
+                ]}
+              />
               {stairEdgeLen < stairWidth - 0.5 && (
                 <Text style={s.stairWarn} testID="stair-width-warning">{`Angled corners leave only ${ftIn(stairEdgeLen)} of straight edge here, so the stairs will be narrowed to ${ftIn(stairEdgeLen)}. Make the cuts smaller or pick a narrower stair.`}</Text>
               )}
