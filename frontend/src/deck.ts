@@ -105,6 +105,7 @@ export type DeckInput = ShapeInput & {
   stairPos: "start" | "center" | "end"; // horizontal edges: left→right; vertical edges: back(house)→front
   stairWidth: 36 | 48 | 60;
   stairFrame?: boolean; // picture-frame each tread on 3 sides (nosing + both ends)
+  rainEscape?: boolean; // Trex RainEscape under-deck drainage
   landings: StairLandings;
   pattern?: Pattern; // decking layout; default straight
 };
@@ -744,6 +745,37 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   }
   const joistsAt = (y: number) => sum(frames.filter((f) => y > f.s.y && y < f.s.y + f.s.d).map((f) => f.joistXs.length));
 
+  // Trex RainEscape under-deck drainage: one HDPE trough per joist bay (12' or 16', never spliced longer),
+  // a downspout where each trough drains, 4" butyl tape over every joist + the perimeter, caulk along the house.
+  const rainItems: MaterialItem[] = [];
+  if (input.rainEscape) {
+    let troughs12 = 0;
+    let troughs16 = 0;
+    let tapeIn = 0;
+    for (const f of frames) {
+      const run = f.span * f.spanCount + f.inset;
+      const bays = Math.max(0, f.joistXs.length - 1);
+      const pieces = Math.ceil(run / 192);
+      if (pieces === 1 && run <= 144) troughs12 += bays;
+      else troughs16 += bays * pieces;
+      tapeIn += f.joistXs.length * run + 2 * (f.s.w + f.s.d);
+    }
+    const downspouts = troughs12 + troughs16;
+    const houseFt = sum(edges.filter((e) => e.house).map((e) => e.len)) / 12;
+    rainItems.push(
+      ...(troughs12 ? [{ key: "rain-trough-12", name: "RainEscape troughs", spec: `Trex RainEscape trough 19-5/8" x 12' (1 per joist bay)`, qty: troughs12, unit: "pcs" }] : []),
+      ...(troughs16 ? [{ key: "rain-trough-16", name: "RainEscape troughs", spec: `Trex RainEscape trough 19-5/8" x 16' (1 per joist bay)`, qty: troughs16, unit: "pcs" }] : []),
+      { key: "rain-downspouts", name: "RainEscape downspouts", spec: `Trex RainEscape downspout (cut for ${joistSpacing}" OC)`, qty: downspouts, unit: "pcs" },
+      { key: "rain-tape", name: "RainEscape butyl tape", spec: `Trex RainEscape 4" x 50' butyl tape (${Math.ceil(tapeIn / 12)} lin. ft)`, qty: Math.ceil(tapeIn / 12 / 50), unit: "roll" },
+      { key: "rain-caulk", name: "RainEscape butyl caulk", spec: `Trex RainEscape butyl caulk 10.5 oz (house wall + edges)`, qty: Math.max(1, Math.ceil((houseFt + 4) / 25)), unit: "tube" },
+      { key: "rain-staples", name: "RainEscape staples", spec: `18 ga 3/8" chisel-point staples`, qty: 1, unit: "box" },
+    );
+    if (joistSpacing === 24) warnings.push('Trex RainEscape fits 12" or 16" joist spacing: switch spacing to 16" OC or smaller.');
+    if (frames.some((f) => f.span * f.spanCount + f.inset > 192))
+      warnings.push("RainEscape troughs can't be spliced longer than 16': joist runs over 16' need a downspout and gutter at the beam.");
+    warnings.push("RainEscape: slope the joists 1/4\" per foot away from the house and add a gutter (by others) at the low edge.");
+  }
+
   // Decking
   const pitch = BOARD_FACE_IN + GAP;
   const exposed = edges.filter((e) => !e.house);
@@ -1118,6 +1150,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     ...(railItems.length ? [{ title: "RAILING", items: railItems }] : []),
     ...(stairItems.length ? [{ title: "STAIRS", items: stairItems }] : []),
     ...(landingGroup.length ? [{ title: "LANDINGS", items: landingGroup }] : []),
+    ...(rainItems.length ? [{ title: "UNDER-DECK DRAINAGE", items: rainItems }] : []),
     {
       title: "HARDWARE",
       items: [

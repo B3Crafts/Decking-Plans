@@ -37,6 +37,7 @@ const DEFAULTS = {
   stairPos: "center" as "start" | "center" | "end",
   stairWidth: 48 as 36 | 48 | 60,
   stairFrame: false,
+  rainEscape: false,
   attached: true,
   shape: "rect" as Shape,
   wingPos: "front-left" as WingPos,
@@ -64,6 +65,7 @@ export default function InputScreen() {
   const [stairPos, setStairPos] = useState(DEFAULTS.stairPos);
   const [stairWidth, setStairWidth] = useState(DEFAULTS.stairWidth);
   const [stairFrame, setStairFrame] = useState(DEFAULTS.stairFrame);
+  const [rainEscape, setRainEscape] = useState(DEFAULTS.rainEscape);
   const [landings, setLandings] = useState<LandingsForm>(defaultLandings);
   const [attached, setAttached] = useState(DEFAULTS.attached);
   const [shape, setShape] = useState(DEFAULTS.shape);
@@ -125,6 +127,7 @@ export default function InputScreen() {
     setStairPos(ep.spos === "start" || ep.spos === "end" ? ep.spos : "center");
     if (["36", "48", "60"].includes(ep.sw)) setStairWidth(Number(ep.sw) as 36 | 48 | 60);
     setStairFrame(ep.stf === "1");
+    setRainEscape(ep.rx === "1");
     setLandings(fromLandings(parseLandings(ep.lt, ep.lm, ep.lb)));
     setAttached(ep.at === "1");
     setShape(ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" ? ep.sh : "rect");
@@ -169,6 +172,7 @@ export default function InputScreen() {
     setStairPos(DEFAULTS.stairPos);
     setStairWidth(DEFAULTS.stairWidth);
     setStairFrame(DEFAULTS.stairFrame);
+    setRainEscape(DEFAULTS.rainEscape);
     setLandings(defaultLandings());
     setAttached(DEFAULTS.attached);
     setShape(DEFAULTS.shape);
@@ -258,7 +262,7 @@ export default function InputScreen() {
 
   const currentParams = (): Record<string, string> => ({
     w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
-    ss: stairValue, spos: stairPos, sw: String(stairWidth), stf: activeStair && stairFrame ? "1" : "0", at: attached ? "1" : "0",
+    ss: stairValue, spos: stairPos, sw: String(stairWidth), stf: activeStair && stairFrame ? "1" : "0", rx: rainEscape ? "1" : "0", at: attached ? "1" : "0",
     sh: hasWing ? shape : "rect", wp: wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
     ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
     // Colours chosen on the colour page travel with a saved build being edited.
@@ -528,6 +532,16 @@ export default function InputScreen() {
           )}
           <Segmented testID="seg-joist-size" label="Joist & framing lumber" value={joistSize} onChange={setJoistSize} options={[{ label: "2x8", value: "2x8" }, { label: "2x10", value: "2x10" }, { label: "2x12", value: "2x12" }]} />
           <Segmented testID="seg-footing" label="Footings" value={footing} onChange={setFooting} options={[{ label: "Concrete", value: "concrete" }, { label: "Diamond pier", value: "diamond" }]} />
+          <Segmented
+            testID="seg-rainescape"
+            label="Under-deck drainage"
+            value={rainEscape}
+            onChange={setRainEscape}
+            options={[
+              { label: "None", value: false },
+              { label: "Trex RainEscape", value: true },
+            ]}
+          />
         </Card>
 
         <SectionLabel title="Decking & railing" />

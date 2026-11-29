@@ -33,6 +33,7 @@ const SAMPLES = ["2x8", "2x10", "2x12"].flatMap((js, j) =>
       sp: ["12", "16", "24"][(a + j) % 3],
       bt: (a + b) % 2 ? "composite" : "wood",
       dl: ["enhance", "select", "transcend"][(a + b + j) % 3],
+      rx: (a + b + j) % 4 === 0 ? "1" : "",
       rl: ["none", "wood", "aluminum"][(a + b + j) % 3],
       ft: b % 2 ? "diamond" : "concrete",
       ss: ["none", "front", "left"][(a + 2 * b) % 3],
