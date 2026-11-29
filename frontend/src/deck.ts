@@ -747,6 +747,17 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   const pitch = BOARD_FACE_IN + GAP;
   const exposed = edges.filter((e) => !e.house);
   const exposedRuns = exposed.map((e) => e.len);
+  // Every lumber line names a stock length: support joists run the longest joist length,
+  // blocking is cut from 16' boards (one block per joist bay, joist spacing minus 1-1/2").
+  const longestJoistFt = Math.max(8, ...Object.keys(joistByFt).map(Number));
+  const blockItem = (key: string, name: string, blocks: number): MaterialItem => ({
+    key,
+    name,
+    spec: `${joistSize} x ${STOCK_RIM_FT}' (cut into ${blocks} blocks)`,
+    qty: Math.ceil(blocks / Math.floor((STOCK_RIM_FT * 12) / (joistSpacing - 1.5))),
+    unit: "pcs",
+  });
+
   const rowLines: RowLine[] = [];
   let boardRows: number;
   let deckingItems: MaterialItem[];
@@ -1039,7 +1050,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
         { key: "rail-rails", name: "Top & bottom rails", spec: "2x4 x 16'", qty: runPieces * 2, unit: "pcs" },
         { key: "balusters", name: "Balusters", spec: '2x2 x 36" (4" max gap)', qty: balusters, unit: "pcs" },
         { key: "rail-bolts", name: "Post bolts", spec: '1/2" x 8" hex w/ washers', qty: railPosts * 2, unit: "pcs" },
-        { key: "rail-blocking", name: "Post blocking", spec: `${joistSize} cut-offs`, qty: blocks, unit: "pcs" },
+        blockItem("rail-blocking", "Post blocking", blocks),
         { key: "rail-screws", name: "Baluster screws", spec: `2-1/2" exterior (${balScrews} ct)`, qty: Math.ceil(balScrews / 350), unit: "box" },
       ];
     } else {
@@ -1053,7 +1064,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
         ...Object.entries(secs).map(([sec, n]) => ({ key: `rail-sections-${sec}`, name: "Aluminum rail sections", spec: `36" x ${ftIn(Number(sec))} pre-assembled`, qty: n, unit: "pcs" })),
         { key: "rail-posts", name: "Aluminum posts", spec: `2-1/2" x 36" w/ base plate (${ftIn(railLenIn)} run)`, qty: railPosts, unit: "pcs" },
         { key: "rail-lags", name: "Base lag screws", spec: '3/8" x 5" SS', qty: railPosts * 4, unit: "pcs" },
-        { key: "rail-blocking", name: "Post blocking", spec: `${joistSize} cut-offs`, qty: blocks, unit: "pcs" },
+        blockItem("rail-blocking", "Post blocking", blocks),
       ];
     }
   }
@@ -1084,9 +1095,9 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
         ...(headerPieces ? [{ key: "wing-header", name: "Wing header (doubled rim)", spec: `${joistSize} x ${STOCK_RIM_FT}'`, qty: headerPieces, unit: "pcs" }] : []),
         { key: "beams", name: "Beam plies", spec: `${beamSize.replace("(2) ", "")} x ${STOCK_RIM_FT}'`, qty: beamPieces, unit: "pcs" },
         { key: "posts", name: "Posts (PT)", spec: `${postSize} x ${postStockFt}'`, qty: postCount, unit: "pcs" },
-        ...(breakerJoistCount ? [{ key: "breaker-joists", name: seamJoists.length ? "Seam support joists" : "Breaker support joists", spec: `${joistSize} (doubled at ${seamJoists.length ? "herringbone seams" : "breakers"})`, qty: breakerJoistCount, unit: "pcs" }] : []),
+        ...(breakerJoistCount ? [{ key: "breaker-joists", name: seamJoists.length ? "Seam support joists" : "Breaker support joists", spec: `${joistSize} x ${longestJoistFt}' (doubled at ${seamJoists.length ? "herringbone seams" : "breakers"})`, qty: breakerJoistCount, unit: "pcs" }] : []),
         ...angleRimItems,
-        ...(blocking ? [{ key: "blocking", name: "Mid-span blocking", spec: `${joistSize} cut-offs`, qty: blocking, unit: "pcs" }] : []),
+        ...(blocking ? [blockItem("blocking", "Mid-span blocking", blocking)] : []),
       ],
     },
     { title: "DECKING", items: deckingItems },

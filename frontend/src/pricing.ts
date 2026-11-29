@@ -29,7 +29,6 @@ const PRODUCTS: { re: RegExp; key: (m: RegExpMatchArray) => string; label: (m: R
   { re: /^(?:2-1\/2" exterior|Exterior 2-1\/2")/, key: () => "screws|exterior-2.5", label: () => '2-1/2" exterior screws' },
   { re: /^(?:Composite 2-1\/2"|Square-edge face screws)/, key: () => "screws|composite", label: () => "Composite deck screws" },
   { re: /^(?:Grooved-edge clips|Hidden clips)/, key: () => "clips|hidden", label: () => "Hidden deck clips" },
-  { re: /^(\d+x\d+) cut-offs$/, key: (m) => `cutoffs|${m[1]}`, label: (m) => `${m[1]} cut-offs (blocking)` },
   { re: /^(\d+x\d+) face-mount$/, key: (m) => `hanger|${m[1]}`, label: (m) => `${m[1]} face-mount joist hanger` },
   { re: /^2x2 x (\d+)"$/, key: (m) => `baluster|${m[1]}`, label: (m) => `2x2 baluster x ${m[1]}"` },
   { re: /80 lb bag$/, key: () => "concrete|80lb", label: () => "Concrete mix, 80 lb bag" },
