@@ -44,10 +44,6 @@ export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Sw
       { id: "island-mist", name: "Island Mist", hex: "#A8A49A" },
       { id: "havana-gold", name: "Havana Gold", hex: "#B0895A" },
       { id: "lava-rock", name: "Lava Rock", hex: "#5B4A3F" },
-      { id: "rope-swing", name: "Rope Swing", hex: "#A88E6E" },
-      { id: "tree-house", name: "Tree House", hex: "#7A5C44" },
-      { id: "gravel-path", name: "Gravel Path", hex: "#8D8579" },
-      { id: "vintage-lantern", name: "Vintage Lantern", hex: "#6E3F2A" },
     ],
   },
 ];
