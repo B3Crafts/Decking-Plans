@@ -1,13 +1,14 @@
 // Decking finishes for the colour page: Trex composite lines/colours, or wood tones for wood decks.
 // Swatch colours are close approximations for planning, not official Trex colour values.
-export type TrexLine = "enhance" | "select" | "transcend";
+export type TrexLine = "enhance" | "select" | "transcend" | "lineage";
 export type Swatch = { id: string; name: string; hex: string };
 export type Finish = { line?: TrexLine; lineLabel?: string; field: Swatch; frame: Swatch };
 
-export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Swatch[] }[] = [
+export const TREX_LINES: { id: TrexLine; label: string; short: string; note: string; colors: Swatch[] }[] = [
   {
     id: "enhance",
     label: "Enhance",
+    short: "Enhance",
     note: "Entry line · scalloped profile",
     colors: [
       { id: "toasted-sand", name: "Toasted Sand", hex: "#B49A78" },
@@ -25,6 +26,7 @@ export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Sw
   {
     id: "select",
     label: "Select",
+    short: "Select",
     note: "Mid-range · solid colours",
     colors: [
       { id: "saddle", name: "Saddle", hex: "#8A6A4E" },
@@ -37,6 +39,7 @@ export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Sw
   {
     id: "transcend",
     label: "Transcend",
+    short: "Transcend",
     note: "Premium · deep grain, multi-tone",
     colors: [
       { id: "spiced-rum", name: "Spiced Rum", hex: "#8B4A2B" },
@@ -44,6 +47,18 @@ export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Sw
       { id: "island-mist", name: "Island Mist", hex: "#A8A49A" },
       { id: "havana-gold", name: "Havana Gold", hex: "#B0895A" },
       { id: "lava-rock", name: "Lava Rock", hex: "#5B4A3F" },
+    ],
+  },
+  {
+    id: "lineage",
+    label: "Transcend Lineage",
+    short: "Lineage",
+    note: "Premium · heat-reflecting, natural wood tones",
+    colors: [
+      { id: "biscayne", name: "Biscayne", hex: "#9C8C78" },
+      { id: "carmel", name: "Carmel", hex: "#A8774E" },
+      { id: "jasper", name: "Jasper", hex: "#6F625A" },
+      { id: "rainier", name: "Rainier", hex: "#8F9391" },
     ],
   },
 ];

@@ -73,7 +73,7 @@ export default function ColorsScreen() {
               <Segmented
                 label="TREX LINE"
                 testID="trex-line-toggle"
-                options={TREX_LINES.map((l) => ({ label: l.label, value: l.id }))}
+                options={TREX_LINES.map((l) => ({ label: l.short, value: l.id }))}
                 value={line}
                 onChange={pickLine}
               />
