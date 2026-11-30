@@ -29,9 +29,9 @@ export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Sw
     colors: [
       { id: "saddle", name: "Saddle", hex: "#8A6A4E" },
       { id: "pebble-grey", name: "Pebble Grey", hex: "#8F8C86" },
-      { id: "woodland-brown", name: "Woodland Brown", hex: "#5E4636" },
-      { id: "madeira", name: "Madeira", hex: "#6B3A2E" },
-      { id: "winchester-grey", name: "Winchester Grey", hex: "#7B7770" },
+      { id: "whiskey-barrel", name: "Whiskey Barrel", hex: "#7A4A2E" },
+      { id: "malted-barley", name: "Malted Barley", hex: "#A8875F" },
+      { id: "millstone", name: "Millstone", hex: "#8A857C" },
     ],
   },
   {
