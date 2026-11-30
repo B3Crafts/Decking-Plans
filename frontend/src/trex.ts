@@ -11,12 +11,15 @@ export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Sw
     note: "Entry line · scalloped profile",
     colors: [
       { id: "toasted-sand", name: "Toasted Sand", hex: "#B49A78" },
-      { id: "coastal-bluff", name: "Coastal Bluff", hex: "#8E8A82" },
       { id: "rocky-harbor", name: "Rocky Harbor", hex: "#6B6159" },
       { id: "foggy-wharf", name: "Foggy Wharf", hex: "#9A968E" },
       { id: "clam-shell", name: "Clam Shell", hex: "#BEB3A0" },
-      { id: "beach-dune", name: "Beach Dune", hex: "#A58A68" },
       { id: "saddle", name: "Saddle", hex: "#8A6A4E" },
+      { id: "honey-grove", name: "Honey Grove", hex: "#B98A55" },
+      { id: "cinnamon-cove", name: "Cinnamon Cove", hex: "#8E4F33" },
+      { id: "golden-hour", name: "Golden Hour", hex: "#C29A62" },
+      { id: "tide-pool", name: "Tide Pool", hex: "#7F837E" },
+      { id: "pebble-beach", name: "Pebble Beach", hex: "#A39C90" },
     ],
   },
   {
