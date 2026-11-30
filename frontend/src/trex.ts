@@ -59,6 +59,9 @@ export const TREX_LINES: { id: TrexLine; label: string; short: string; note: str
       { id: "carmel", name: "Carmel", hex: "#A8774E" },
       { id: "jasper", name: "Jasper", hex: "#6F625A" },
       { id: "rainier", name: "Rainier", hex: "#8F9391" },
+      { id: "island-mist", name: "Island Mist", hex: "#A8A49A" },
+      { id: "salt-flat", name: "Salt Flat", hex: "#C9C2B4" },
+      { id: "hatteras", name: "Hatteras", hex: "#7E7A72" },
     ],
   },
 ];
