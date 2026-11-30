@@ -8,7 +8,7 @@ import { TopBar } from "@/src/components/AppMenu";
 import { BackButton } from "@/src/components/BackButton";
 import { DeckDiagram } from "@/src/components/DeckDiagram";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
-import { BigButton, Segmented } from "@/src/components/ui";
+import { BigButton } from "@/src/components/ui";
 import { planFromParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -70,13 +70,21 @@ export default function ColorsScreen() {
         {composite ? (
           <>
             <View style={s.section}>
-              <Segmented
-                label="TREX LINE"
-                testID="trex-line-toggle"
-                options={TREX_LINES.map((l) => ({ label: l.short, value: l.id }))}
-                value={line}
-                onChange={pickLine}
-              />
+              <Text style={s.label}>TREX LINE</Text>
+              <View style={s.lineRow} testID="trex-line-toggle">
+                {TREX_LINES.map((l) => (
+                  <Pressable
+                    key={l.id}
+                    testID={`trex-line-${l.id}`}
+                    onPress={() => pickLine(l.id)}
+                    style={({ pressed }) => [s.lineChip, line === l.id && s.lineChipOn, pressed && s.pressed]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: line === l.id }}
+                  >
+                    <Text style={[s.lineChipText, line === l.id && s.lineChipTextOn]}>{l.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
               <Text style={s.note} testID="trex-line-note">{TREX_LINES.find((l) => l.id === line)!.note}. Priced separately on the Pricing page.</Text>
             </View>
             <SwatchGrid title="DECK BOARDS" testID="field-colors" list={colors} value={field} onPick={setField} />
@@ -138,6 +146,11 @@ const useStyles = makeStyles((c) => ({
   empty: { fontFamily: fonts.text, fontSize: 15, color: c.muted, textAlign: "center", padding: 24 },
   section: { marginTop: 16, marginHorizontal: 16 },
   note: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 6 },
+  lineRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  lineChip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: "center", backgroundColor: c.surfaceTertiary },
+  lineChipOn: { backgroundColor: c.brand },
+  lineChipText: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface },
+  lineChipTextOn: { color: c.onBrand },
   label: { fontFamily: fonts.textBold, fontSize: 12, letterSpacing: 1, color: c.muted, marginBottom: 10 },
   picked: { color: c.onSurface },
   grid: { flexDirection: "row", flexWrap: "wrap", rowGap: 12 },

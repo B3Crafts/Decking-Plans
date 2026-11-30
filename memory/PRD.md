@@ -105,3 +105,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Trex RainEscape (Nov 2026): param rx=1 -> DeckInput.rainEscape; "UNDER-DECK DRAINAGE" group (troughs 12/16 per joist bay, downspouts, 4"x50 butyl tape rolls, caulk, staples) + slope/gutter warnings; planner seg-rainescape under Footings; PDF "Under-deck" row.
 - Drainage drawing (Nov 2026): Layer "drainage" in diagram.ts (troughs per bay, flow arrows, downspouts, gutter line, slope label) shown as 4th tab only when rainEscape; PDF adds UNDER-DECK DRAINAGE PLAN sheet + install note.
 - Trex lines (Nov 2026): enhance/select/transcend/lineage (Transcend Lineage: Biscayne, Carmel, Jasper, Rainier); price keys comp-*|transcend-lineage|<len>.
+- Trex Signature line (Nov 2026): Whidbey, Ocracoke; price keys comp-*|signature|<len>. Colors page line picker is now wrapping chips (testID trex-line-<id>).

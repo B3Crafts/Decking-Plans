@@ -17,7 +17,7 @@ export const legacyPriceKey = (it: ItemRef) => `${it.name}|${baseSpec(it.spec)}`
 
 // The real product a material line is bought as, so the same board/box is priced once
 // no matter which job it does (rim, ledger, stringer...). Lines that match no rule keep their own key.
-const LINE = "(Enhance|Select|Transcend Lineage|Transcend)"; // Trex lines as written in specs
+const LINE = "(Enhance|Select|Transcend Lineage|Transcend|Signature)"; // Trex lines as written in specs
 const T = (m?: string) => (m ? `${m.toLowerCase().replace(" ", "-")}|` : ""); // Trex line part of a product key
 const B = (m?: string) => (m ? `Trex ${m} ` : ""); // Trex line part of a product label
 const PRODUCTS: { re: RegExp; key: (m: RegExpMatchArray) => string; label: (m: RegExpMatchArray) => string }[] = [
@@ -66,7 +66,7 @@ function legacyProductPrices(prices: Prices) {
 }
 
 // Composite boards priced before Trex lines existed: a line's board falls back to the old no-line price.
-const unlined = (key: string) => key.replace(/^(comp-[a-z]+)\|(?:enhance|select|transcend|transcend-lineage)\|/, "$1|");
+const unlined = (key: string) => key.replace(/^(comp-[a-z]+)\|(?:enhance|select|transcend|transcend-lineage|signature)\|/, "$1|");
 
 // Price saved under an older key for this product (merged per-line prices, or the no-line composite price).
 export const fallbackPrice = (prices: Prices, key: string): number | undefined => {
