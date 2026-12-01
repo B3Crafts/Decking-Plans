@@ -2,7 +2,7 @@ import asyncio
 import re
 from contextlib import suppress
 from fastapi import FastAPI, APIRouter, Query, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 import html
 import ipaddress
 import json
@@ -1047,6 +1047,12 @@ def delete_page(message: str = "", ok: bool = False) -> str:
 <li>If you are a Leader, your team's price list.</li></ul>
 <p>Deletion takes effect right away and can't be undone. Subscriptions bought through the App Store or Google Play are managed by Apple or Google: cancel them in your store account so you aren't billed again.</p>
 {form}<p style="margin-top:28px"><a href="privacy">Privacy Policy</a> &middot; <a href="terms">Terms of Use</a></p>""")
+
+
+@api_router.get("/store/play-icon.png")
+async def play_store_icon():
+    # 512x512 32-bit PNG of the app icon, for the Google Play listing.
+    return FileResponse(ROOT_DIR / "play-store-icon-512.png", media_type="image/png", filename="deck-it-play-icon-512.png")
 
 
 @api_router.get("/legal/delete-account", response_class=HTMLResponse)
