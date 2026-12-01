@@ -1055,6 +1055,12 @@ async def play_store_icon():
     return FileResponse(ROOT_DIR / "play-store-icon-512.png", media_type="image/png", filename="deck-it-play-icon-512.png")
 
 
+@api_router.get("/store/play-feature.png")
+async def play_feature_graphic():
+    # 1024x500 feature graphic for the Google Play listing.
+    return FileResponse(ROOT_DIR / "play-feature-graphic-1024x500.png", media_type="image/png", filename="deck-it-play-feature-1024x500.png")
+
+
 @api_router.get("/legal/delete-account", response_class=HTMLResponse)
 async def delete_account_page():
     # Public web link for account deletion requests (Google Play data-deletion requirement).
