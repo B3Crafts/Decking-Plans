@@ -1061,6 +1061,16 @@ async def play_feature_graphic():
     return FileResponse(ROOT_DIR / "play-feature-graphic-1024x500.png", media_type="image/png", filename="deck-it-play-feature-1024x500.png")
 
 
+@api_router.get("/store/shots/{name}")
+async def store_screenshot(name: str):
+    # Google Play tablet screenshots (PNG) kept in backend/store_shots; only files in that folder are served.
+    shots = ROOT_DIR / "store_shots"
+    path = shots / name
+    if path.suffix != ".png" or path.parent != shots or not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(path, media_type="image/png", filename=f"deck-it-{name}")
+
+
 @api_router.get("/legal/delete-account", response_class=HTMLResponse)
 async def delete_account_page():
     # Public web link for account deletion requests (Google Play data-deletion requirement).
