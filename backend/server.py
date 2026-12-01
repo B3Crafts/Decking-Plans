@@ -1,7 +1,7 @@
 import asyncio
 import re
 from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query, Depends, HTTPException, Request
+from fastapi import FastAPI, APIRouter, Query, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 import html
 import ipaddress
@@ -334,13 +334,20 @@ async def claim_login_attempt(key: str, limit: int, now: datetime) -> dict | Non
 
 @api_router.post("/auth/login", response_model=Token)
 async def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
+    user = await verify_login(request, form.username, form.password)
+    pub = to_public(user)
+    return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
+
+
+async def verify_login(request: Request, username: str, password: str) -> dict:
     # Brute-force guard, three layers, each locking for 15 minutes:
     #   - 5 wrong passwords from one app install (X-Device-Id) on one network -> only that device is locked,
     #     so co-workers on the same Wi-Fi keep logging in normally;
     #   - 20 wrong from one network (catches device-id rotation) -> that username is locked on that network;
     #   - 50 wrong from anywhere -> the username itself is locked.
     # Tracked for any typed username, so locks don't reveal which accounts exist.
-    name = form.username.strip().lower()[:100]
+    # Shared by app login and the web account-deletion page.
+    name = username.strip().lower()[:100]
     ip = client_ip(request)
     device_id = request.headers.get("x-device-id", "")
     if not DEVICE_ID_RE.fullmatch(device_id):
@@ -359,7 +366,7 @@ async def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
         recs.append(rec)
     user = await db.users.find_one({"username": name})  # usernames are stored lower-case
     stored = user["password_hash"] if user else DUMMY_HASH
-    valid = password_hash.verify(form.password, stored)
+    valid = password_hash.verify(password, stored)
     if not user or not valid or user.get("disabled", False):
         hit = False
         for (key, limit), rec in zip(tiers, recs):
@@ -373,8 +380,7 @@ async def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
     await db.login_failures.delete_one({"_id": tiers[0][0]})
     for key, _ in tiers[1:]:
         await db.login_failures.update_one({"_id": key}, {"$inc": {"count": -1}})
-    pub = to_public(user)
-    return Token(access_token=create_access_token(pub.username, pub.role, token_key(user)), **pub.model_dump())
+    return user
 
 
 @api_router.post("/auth/register", response_model=Token)
@@ -1009,6 +1015,60 @@ async def delete_build(build_id: str, user: PublicUser = Depends(full_user)):
 
 LEGAL = json.loads((ROOT_DIR / "legal_content.json").read_text())  # generated from frontend/src/legal.ts
 
+LEGAL_CSS = """body{font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1C1C1E;max-width:720px;margin:0 auto;padding:24px 20px 48px;line-height:1.55}
+h1{font-size:30px;margin:0 0 4px}.kicker{color:#2C5A48;font-weight:700;letter-spacing:2px;font-size:12px}.updated{color:#666;font-size:13px;margin-bottom:20px}
+h2{font-size:17px;margin:24px 0 6px}p,li{margin:0 0 10px;font-size:15px}a{color:#2C5A48;font-weight:600}
+label{display:block;font-weight:700;font-size:13px;letter-spacing:1px;margin:14px 0 6px}
+input{width:100%;box-sizing:border-box;font-size:16px;padding:12px;border:1px solid #bbb;border-radius:10px}
+button{margin-top:18px;width:100%;font-size:16px;font-weight:700;padding:14px;border:0;border-radius:999px;background:#B3261E;color:#fff;cursor:pointer}
+.box{padding:14px 16px;border-radius:12px;margin:16px 0;font-weight:600}.ok{background:#E6F4EA;color:#1E5631}.err{background:#FCE8E6;color:#8C1D18}"""
+
+
+def legal_shell(title: str, inner: str) -> str:
+    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Deck-It · {html.escape(title)}</title><style>{LEGAL_CSS}</style></head>
+<body><div class="kicker">DECK-IT</div><h1>{html.escape(title)}</h1>{inner}</body></html>"""
+
+
+def delete_page(message: str = "", ok: bool = False) -> str:
+    box = f'<div class="box {"ok" if ok else "err"}">{html.escape(message)}</div>' if message else ""
+    form = "" if ok else """<h2>Delete it here</h2>
+<form method="post" action="delete-account" autocomplete="off">
+<label for="u">USERNAME</label><input id="u" name="username" required maxlength="100" autocapitalize="none"/>
+<label for="p">PASSWORD</label><input id="p" name="password" type="password" required maxlength="128"/>
+<label style="font-weight:400;letter-spacing:0;font-size:15px"><input type="checkbox" name="confirm" value="yes" required style="width:auto;margin-right:8px"/>I understand my account and data will be permanently deleted.</label>
+<button type="submit">Delete my account</button></form>
+<p style="margin-top:16px">Forgot your password? Reset it from the Deck-It sign-in screen ("Forgot password"), then come back here.</p>"""
+    return legal_shell("Delete your account", f"""{box}
+<p>You can delete your Deck-It account and the data linked to it at any time, either in the app (Menu &rarr; Delete account) or with the form below.</p>
+<h2>What gets deleted</h2>
+<ul><li>Your sign-in details: username, password, name, email and business name.</li>
+<li>Your saved builds, including customer names, and your team links and invites.</li>
+<li>If you are a Leader, your team's price list.</li></ul>
+<p>Deletion takes effect right away and can't be undone. Subscriptions bought through the App Store or Google Play are managed by Apple or Google: cancel them in your store account so you aren't billed again.</p>
+{form}<p style="margin-top:28px"><a href="privacy">Privacy Policy</a> &middot; <a href="terms">Terms of Use</a></p>""")
+
+
+@api_router.get("/legal/delete-account", response_class=HTMLResponse)
+async def delete_account_page():
+    # Public web link for account deletion requests (Google Play data-deletion requirement).
+    return delete_page()
+
+
+@api_router.post("/legal/delete-account", response_class=HTMLResponse)
+async def delete_account_web(request: Request, username: str = Form("", max_length=100), password: str = Form("", max_length=128), confirm: str = Form("")):
+    if confirm != "yes" or not username.strip() or not password:
+        return HTMLResponse(delete_page("Enter your username and password and tick the box to confirm."), status_code=400)
+    try:
+        user = await verify_login(request, username, password)  # same brute-force lockout as the app's sign-in
+    except HTTPException as e:
+        return HTMLResponse(delete_page(e.detail if e.status_code == 429 else "Incorrect username or password."), status_code=e.status_code)
+    if user.get("role") == "admin":
+        return HTMLResponse(delete_page("The admin account can't be deleted here."), status_code=403)
+    if not await soft_delete_user(user["username"], scrub=True):
+        return HTMLResponse(delete_page("Account not found."), status_code=404)
+    return delete_page("Your Deck-It account and its data have been deleted.", ok=True)
+
 
 @api_router.get("/legal/{doc}", response_class=HTMLResponse)
 async def legal_page(doc: str):
@@ -1025,7 +1085,7 @@ async def legal_page(doc: str):
 h1{{font-size:30px;margin:0 0 4px}}.kicker{{color:#2C5A48;font-weight:700;letter-spacing:2px;font-size:12px}}.updated{{color:#666;font-size:13px;margin-bottom:20px}}
 h2{{font-size:17px;margin:24px 0 6px}}p{{margin:0 0 10px;font-size:15px}}a{{color:#2C5A48;font-weight:600}}</style></head>
 <body><div class="kicker">DECK-IT</div><h1>{e(d['title'])}</h1><div class="updated">Last updated {e(LEGAL['updated'])}</div>
-<p>{e(d['intro'])}</p>{body}<p style="margin-top:28px"><a href="{other}">Read the {e(LEGAL['docs'][other]['title'])}</a></p></body></html>"""
+<p>{e(d['intro'])}</p>{body}<p style="margin-top:28px"><a href="{other}">Read the {e(LEGAL['docs'][other]['title'])}</a> &middot; <a href="delete-account">Delete your account</a></p></body></html>"""
 
 
 app.include_router(api_router)
