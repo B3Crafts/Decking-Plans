@@ -81,10 +81,10 @@ const TIMBERTECH: DeckLine[] = [
     note: "TimberTech entry line · natural wood-look grain",
     colors: [
       { id: "brown-oak", name: "Brown Oak", hex: "#7B5A41" },
-      { id: "rustic-elm", name: "Rustic Elm", hex: "#9A7454" },
-      { id: "sandy-birch", name: "Sandy Birch", hex: "#B9A07E" },
       { id: "silver-maple", name: "Silver Maple", hex: "#9C9890" },
-      { id: "stone-ash", name: "Stone Ash", hex: "#7D776E" },
+      { id: "dark-oak", name: "Dark Oak", hex: "#5A4133" },
+      { id: "weathered-oak", name: "Weathered Oak", hex: "#8F8678" },
+      { id: "natural-white-oak", name: "Natural White Oak", hex: "#C2AC8A" },
     ],
   },
   {
