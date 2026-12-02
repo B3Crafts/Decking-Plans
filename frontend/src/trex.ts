@@ -121,6 +121,7 @@ const TIMBERTECH: DeckLine[] = [
       { id: "antique-leather", name: "Antique Leather", hex: "#6E4A33" },
       { id: "dark-roast", name: "Dark Roast", hex: "#4A372B" },
       { id: "driftwood", name: "Driftwood", hex: "#9C9285" },
+      { id: "reclaimed-chestnut", name: "Reclaimed Chestnut", hex: "#7C5238" },
     ],
   },
   {
@@ -131,6 +132,8 @@ const TIMBERTECH: DeckLine[] = [
       { id: "brownstone", name: "Brownstone", hex: "#6B4E3C" },
       { id: "kona", name: "Kona", hex: "#4E3A2E" },
       { id: "slate-gray", name: "Slate Gray", hex: "#77736C" },
+      { id: "timber-grey", name: "Timber Grey", hex: "#8E8880" },
+      { id: "toasted-wheat", name: "Toasted Wheat", hex: "#B08A5E" },
     ],
   },
 ];
