@@ -1,5 +1,5 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { clipSegs, cutsAt, cutTri, DeckPlan, ftIn, landingPattern, subtract, PATTERN_LABEL, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { clipSegs, cutsAt, cutTri, DeckPlan, ftIn, landingPattern, subtract, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
 export type Layer = "framing" | "decking" | "footing" | "drainage";
@@ -81,14 +81,19 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
   const railPost = (p: Pt) => rect(p.x - u * 1.3, p.y - u * 1.3, u * 2.6, u * 2.6, c.success, c.onDiagram, u * 0.3);
 
   // House hatching
+  // Hatches lean along each house wall on its outward side; a wraparound keeps them off the deck at the inside corner.
+  const inner = plan.input.shape === "corner";
   for (const e of edges.filter((x) => x.house)) {
-    const x0 = Math.min(e.a.x, e.b.x);
-    const n = Math.ceil((e.len + u * 8) / (u * 3));
+    const t = { x: (e.b.x - e.a.x) / e.len, y: (e.b.y - e.a.y) / e.len };
+    const [from, to] = inner ? [0, e.len - pad * 0.5] : [-u * 4, e.len + u * 4];
+    const n = Math.max(0, Math.ceil((to - from) / (u * 3)));
     for (let i = 0; i < n; i++) {
-      const x = x0 - u * 4 + i * u * 3;
-      line(x, -u, x + pad * 0.5 - u, -pad * 0.5, c.onDiagram, u * 0.5);
+      const s = from + i * u * 3;
+      const p = { x: e.a.x + t.x * s, y: e.a.y + t.y * s };
+      line(p.x + e.out.x * u, p.y + e.out.y * u, p.x + t.x * (pad * 0.5 - u) + e.out.x * pad * 0.5, p.y + t.y * (pad * 0.5 - u) + e.out.y * pad * 0.5, c.onDiagram, u * 0.5);
     }
-    text(x0 + e.len / 2, -pad * 0.5 - u * 1.5, "HOUSE", u * 4);
+    const off = pad * 0.5 + u * 1.5;
+    text((e.a.x + e.b.x) / 2 + e.out.x * off, (e.a.y + e.b.y) / 2 + e.out.y * off, "HOUSE", u * 4, e.vertical ? -90 : undefined);
   }
 
   poly(outline, c.diagramFill);
@@ -300,7 +305,7 @@ export function legendEntries(plan: DeckPlan, layer: Layer, theme: ThemeColors):
     const landing = fs.filter((f) => f.kind === "landing").length;
     out.push({ swatch: c.info, label: `Footing / post center (${fs.length - landing} deck${landing ? `, ${landing} landing` : ""})` });
     out.push({ swatch: c.diagramMuted, thin: true, label: "Beam line" });
-    out.push({ swatch: c.error, thin: true, label: "0,0 = back-left corner of deck" });
+    out.push({ swatch: c.error, thin: true, label: plan.input.shape === "corner" ? "0,0 = back-left corner of the overall outline (line of the side section's back edge × main deck's left edge)" : "0,0 = back-left corner of deck" });
     return out;
   }
   if (layer === "framing") {

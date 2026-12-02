@@ -2,8 +2,8 @@ import type { Finish } from "@/src/trex";
 // Deck framing + material calculator (imperial, rectangular & L-shaped decks).
 // Simplified prescriptive rules; always verify with local building codes.
 
-export type Shape = "rect" | "l" | "u" | "wrap"; // u = two front wings, wrap = two side wings
-export const SHAPE_LABEL: Record<Shape, string> = { rect: "Rectangle", l: "L-shape", u: "U-shape", wrap: "Double Wing" };
+export type Shape = "rect" | "l" | "u" | "wrap" | "corner"; // u = two front wings, wrap = two side wings, corner = wraps around a house corner
+export const SHAPE_LABEL: Record<Shape, string> = { rect: "Rectangle", l: "L-shape", u: "U-shape", wrap: "Double Wing", corner: "Wraparound" };
 export type WingPos = "front-left" | "front-right" | "side-left" | "side-right";
 export type JoistSize = "2x8" | "2x10" | "2x12";
 export type Railing = "none" | "wood" | "aluminum";
@@ -172,6 +172,18 @@ export function deckShape(i: ShapeInput) {
     wing2 = { name: "wing2", x: ww + W, y: 0, w: w2, d: d2, support: main.support };
     const R = ww + W + w2;
     poly = [{ x: 0, y: 0 }, { x: R, y: 0 }, { x: R, y: d2 }, { x: ww + W, y: d2 }, { x: ww + W, y: D }, { x: ww, y: D }, { x: ww, y: wd }, { x: 0, y: wd }];
+  } else if (i.shape === "corner") {
+    // Wraps around an outside corner of the house: main deck on the back wall (ledger at y = wd),
+    // side section runs along the house side wall and past the corner (freestanding, joists parallel to that wall).
+    main.y = wd;
+    if (i.wingPos === "side-left") {
+      main.x = ww;
+      wing = { name: "wing", x: 0, y: 0, w: ww, d: wd + D, support: "free" };
+      poly = [{ x: 0, y: 0 }, { x: ww, y: 0 }, { x: ww, y: wd }, { x: ww + W, y: wd }, { x: ww + W, y: wd + D }, { x: 0, y: wd + D }];
+    } else {
+      wing = { name: "wing", x: W, y: 0, w: ww, d: wd + D, support: "free" };
+      poly = [{ x: 0, y: wd }, { x: W, y: wd }, { x: W, y: 0 }, { x: W + ww, y: 0 }, { x: W + ww, y: wd + D }, { x: 0, y: wd + D }];
+    }
   } else if (isL) {
     if (i.wingPos === "front-left") {
       wing = { name: "wing", x: 0, y: D, w: ww, d: wd, support: "hung" };
@@ -191,7 +203,7 @@ export function deckShape(i: ShapeInput) {
   const two = !!wing2;
   // Which wing (if any) a point belongs to, outside the main section.
   const wingOf = (p: Pt) => (inside(main, p) ? null : wing && inside(wing, p) ? wing : wing2 && inside(wing2, p) ? wing2 : null);
-  const wingWord = (sec: Section | null) => (!sec ? "" : !two ? "Wing" : sec.name === "wing" ? "Left wing" : "Right wing");
+  const wingWord = (sec: Section | null) => (!sec ? "" : i.shape === "corner" ? "Side" : !two ? "Wing" : sec.name === "wing" ? "Left wing" : "Right wing");
   poly = poly.filter((p, k) => {
     const n = poly[(k + 1) % poly.length];
     return Math.abs(p.x - n.x) > 0.01 || Math.abs(p.y - n.y) > 0.01;
@@ -202,13 +214,18 @@ export function deckShape(i: ShapeInput) {
     const out = { x: Math.sign(b.y - a.y), y: -Math.sign(b.x - a.x) };
     return (Object.keys(DIRS) as (keyof typeof DIRS)[]).find((n) => DIRS[n].x === out.x && DIRS[n].y === out.y)!;
   };
+  // House walls: the back wall (y = 0, or y = wd on a wraparound) plus, on a wraparound, the side wall up to the corner.
+  const houseY = i.shape === "corner" ? wd : 0;
+  const houseX = i.shape === "corner" ? (i.wingPos === "side-left" ? ww : W) : NaN;
+  const isHouse = (a: Pt, b: Pt) =>
+    (attached || i.shape === "corner") && ((a.y === houseY && b.y === houseY && a.x !== b.x && edgeDir(a, b) === "back") || (a.x === houseX && b.x === houseX && a.y !== b.y && Math.max(a.y, b.y) <= houseY + 0.01));
   // Outer (convex) corners that can be angled; corners on the house ledger stay square.
   const n = poly.length;
   const cornerOptions = poly.flatMap((v, k) => {
     const p = poly[(k + n - 1) % n];
     const q = poly[(k + 1) % n];
     const convex = (v.x - p.x) * (q.y - v.y) - (v.y - p.y) * (q.x - v.x) > 0;
-    const onHouse = attached && ((p.y === 0 && v.y === 0) || (v.y === 0 && q.y === 0));
+    const onHouse = isHouse(p, v) || isHouse(v, q);
     if (!convex || onHouse) return [];
     const names = [edgeDir(p, v), edgeDir(v, q)].sort((m, o) => (m === "front" || m === "back" ? -1 : 0) - (o === "front" || o === "back" ? -1 : 0));
     const ws = wingOf(v);
@@ -241,7 +258,7 @@ export function deckShape(i: ShapeInput) {
     const dir = diag ? "angle" : edgeDir(a, b);
     const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const ws = wingOf(mid);
-    return { k, a, b, out, dir, ws, len, vertical: a.x === b.x, house: attached && dir === "back" && a.y === 0 };
+    return { k, a, b, out, dir, ws, len, vertical: a.x === b.x, house: !diag && isHouse(a, b) };
   });
   const edges: Edge[] = raw.map((e) => {
     const dup = e.dir !== "angle" && raw.filter((o) => o.dir === e.dir).length > 1;
@@ -987,7 +1004,9 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     const box = (pts: Pt[]) => ({ x0: Math.min(...pts.map((q) => q.x)), x1: Math.max(...pts.map((q) => q.x)), y0: Math.min(...pts.map((q) => q.y)), y1: Math.max(...pts.map((q) => q.y)) });
     const turned = landings.some((l) => l.turn && l.turn !== "straight");
     const fix = turned ? "turn the landing the other way or move the stairs" : "move the stairs";
-    if (attached && pieces.flat().some((pt) => pt.y < -0.5)) {
+    const inHouse = (pt: Pt) =>
+      input.shape === "corner" ? pt.y < input.wingDepthIn - 0.5 && (input.wingPos === "side-left" ? pt.x > input.wingWidthIn + 0.5 : pt.x < input.widthIn - 0.5) : pt.y < -0.5;
+    if ((attached || input.shape === "corner") && pieces.flat().some(inHouse)) {
       warnings.push(`Stairs run into the house wall: ${fix}.`);
     }
     const hitsDeck = pieces.some((pts) => {

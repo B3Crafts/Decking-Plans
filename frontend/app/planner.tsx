@@ -130,9 +130,9 @@ export default function InputScreen() {
     setRainEscape(ep.rx === "1");
     setLandings(fromLandings(parseLandings(ep.lt, ep.lm, ep.lb)));
     setAttached(ep.at === "1");
-    setShape(ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" ? ep.sh : "rect");
+    setShape(ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" || ep.sh === "corner" ? ep.sh : "rect");
     if (["front-left", "front-right", "side-left", "side-right"].includes(ep.wp)) setWingPos(ep.wp as WingPos);
-    if (ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap") {
+    if (ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" || ep.sh === "corner") {
       setWingW(split(ep.ww));
       setWingD(split(ep.wd));
     }
@@ -206,7 +206,8 @@ export default function InputScreen() {
   const w2d = toIn(wing2D.ft, wing2D.in);
   const isL = shape === "l" && !guest;
   const twoWings = (shape === "u" || shape === "wrap") && !guest;
-  const hasWing = isL || twoWings;
+  const isCorner = shape === "corner" && !guest;
+  const hasWing = isL || twoWings || isCorner;
   const frontWing = shape === "u" || wingPos.startsWith("front");
 
   // Stair locations follow the deck outline (house edges excluded).
@@ -239,6 +240,11 @@ export default function InputScreen() {
       if (ww > 1200 || wd > 1200 || w2w > 1200 || w2d > 1200) return "Max size is 100 ft per side.";
       return null;
     }
+    if (isCorner) {
+      if (ww < 48 || wd < 48) return "Side width and length along the house must be at least 4 ft.";
+      if (ww > 1200 || wd > 1200) return "Max size is 100 ft per side.";
+      return null;
+    }
     if (!isL) return null;
     if (ww < 48 || wd < 48) return "Wing width and depth must be at least 4 ft.";
     if (frontWing && ww >= w) return "Front wing must be narrower than the main width.";
@@ -263,7 +269,7 @@ export default function InputScreen() {
   const currentParams = (): Record<string, string> => ({
     w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
     ss: stairValue, spos: stairPos, sw: String(stairWidth), stf: activeStair && stairFrame ? "1" : "0", rx: rainEscape ? "1" : "0", at: attached ? "1" : "0",
-    sh: hasWing ? shape : "rect", wp: wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
+    sh: hasWing ? shape : "rect", wp: isCorner ? (wingPos === "side-left" ? "side-left" : "side-right") : wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
     ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
     // Colours chosen on the colour page travel with a saved build being edited.
     ...(editing ? { dl: ep.dl ?? "", dc: ep.dc ?? "", fc: ep.fc ?? "" } : {}),
@@ -453,7 +459,7 @@ export default function InputScreen() {
               )}
             </View>
           ) : (
-            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={resetCorners(setShape)} columns={2} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }, { label: "U-shape", value: "u" }, { label: "Double Wing", value: "wrap" }]} />
+            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={resetCorners(setShape)} columns={2} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }, { label: "U-shape", value: "u" }, { label: "Double Wing", value: "wrap" }, { label: "Wraparound", value: "corner" }]} />
           )}
           <DimInput testID="input-width" label={hasWing ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
           <DimInput testID="input-depth" label={hasWing ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
@@ -475,6 +481,24 @@ export default function InputScreen() {
               />
               <DimInput testID="input-wing-width" label={frontWing ? "Wing width · left to right" : "Wing width · out from main"} feet={wingW.ft} inches={wingW.in} onFeet={(v) => setWingW({ ...wingW, ft: v })} onInches={(v) => setWingW({ ...wingW, in: v })} error={!!error && !!wingError()} />
               <DimInput testID="input-wing-depth" label={frontWing ? "Wing depth · beyond main front" : "Wing depth · from house"} feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
+            </>
+          )}
+          {isCorner && (
+            <>
+              <Text style={s.patternHint}>Wraps around an outside corner of the house: the main deck sits on the back wall, the side section runs along the side wall and past the corner.</Text>
+              <Segmented
+                testID="seg-corner-side"
+                label="House corner"
+                value={wingPos === "side-left" ? "side-left" : "side-right"}
+                onChange={resetCorners(setWingPos)}
+                columns={2}
+                options={[
+                  { label: "Left corner", value: "side-left" },
+                  { label: "Right corner", value: "side-right" },
+                ]}
+              />
+              <DimInput testID="input-wing-width" label="Side width · out from house side wall" feet={wingW.ft} inches={wingW.in} onFeet={(v) => setWingW({ ...wingW, ft: v })} onInches={(v) => setWingW({ ...wingW, in: v })} error={!!error && !!wingError()} />
+              <DimInput testID="input-wing-depth" label="Side length · along house side wall" feet={wingD.ft} inches={wingD.in} onFeet={(v) => setWingD({ ...wingD, ft: v })} onInches={(v) => setWingD({ ...wingD, in: v })} error={!!error && !!wingError()} />
             </>
           )}
           {twoWings && (

@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of the new Wraparound deck shape, run at 390x844 with a throwaway leader account (test_wrap19766, promo KrummBoys; deleted afterwards). Everything requested works. (1) The planner's seg-shape control has a 'Wraparound' option. Selecting it shows the hint text, seg-corner-side (Left corner / Right corner) and input-wing-width / input-wing-depth with the requested labels. A value of 3 ft or 2 ft shows 'Side width and length along the house must be at least 4 ft.' and blocks navigation; the error clears once the value is valid. (2) Planner -> Colors -> Blueprint works for both corners. Right corner at 16x12 with an 8 ft side running 10 ft along the house gives Size 24' x 22' and Area 368.0 sq ft. Left corner with a 9'6\" side, 11 ft along the house, and a 2' Front-right angle gives 25' 6\" x 23' and 408.5 sq ft (410.5 - 2, correct). HOUSE hatching appears on two walls (back wall + vertical side wall) and the outline wraps the corner. (3) With Ledger support, the stair options leave out both house walls (right corner: Side back / Right / Front / Main left), and front stairs render as DN. Angled corners offer exactly 3 outer corners (right: Side back-right, Side front-right, Front-left; left: Side back-left, Front-right, Side front-left). (4) Saved 'TEST_Wraparound Left'. The saved card reads 'Wraparound 25' 6\" x 23'...'. Edit restores sh=corner, Left corner selected, side width 9 ft 6 in, side length 11 ft, the Front-right angle chip and front stairs. (5) Regression: Rectangle, L (front-left and side-right), U and Double Wing blueprints still show HOUSE hatching on the back wall as before, with correct sizes and areas. (6) The direct URL example renders 24' x 22' / 368 sq ft. The PDF shape row reads 'Wraparound (right|left house corner; side 8' wide, runs 10' along the house side wall)'. No page errors. Found 4 issues, all minor or medium.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Blueprint HOUSE label (Wraparound, left corner)", "issue": "The vertical 'HOUSE' label on the side wall overlaps the ends of the hatch lines by about 6 px (text spans x 162-174, hatch ends at x 168). The text is rotated -90°, so its glyph height falls toward the wall when e.out.x > 0. The right corner is fine. Reference: /app/frontend/src/diagram.ts:95-96", "testID": "deck-diagram", "priority": "low"}
+    ],
+    "integration_issues": [
+      {"flow": "Wraparound default corner param", "issue": "If the user never taps seg-corner-side, wingPos stays at its default 'front-left'. The segmented control shows 'Right corner' and the shape renders as a right corner, but the URL and saved build store wp=front-left instead of side-right. It works today only because deckShape treats anything other than side-left as right. Reference: /app/frontend/app/planner.tsx:43,272,492", "affected_testIDs": ["seg-corner-side", "generate-blueprint-button"]}
+    ],
+    "design_issues": [
+      {"screen": "Results > Footings (Wraparound, right corner)", "issues": ["The 0,0 origin marker sits at the bounding-box back-left corner, which is inside the house footprint and not on the deck. A builder cannot measure or stake from that point. The legend still says '0,0 = back-left corner of deck' and the on-screen note still says 'back-left corner at the house (0,0)'; only the PDF text was updated. Suggestion: on a right-corner wraparound, use a real deck corner as the origin (e.g., main back-left (0,wd) or the side section back-left (W,0)), or at least update the DeckDiagram note and legend. Reference: /app/frontend/src/components/DeckDiagram.tsx:70, /app/frontend/src/diagram.ts:264-267,308"]},
+      {"screen": "Planner (Wraparound + Support: Freestanding)", "issues": ["With Freestanding support, the house walls are no longer treated as house. Stairs are offered on 'Main back' and 'Side left', which point straight into the house corner. Choosing Main back draws stairs inside the house notch with no 'Stairs run into the house wall' warning, because that check is gated by attached. Angled corners are also offered on the inside corners against the house (Back-left, Side back-left), and the blueprint has no HOUSE hatching. Suggestion: keep the house walls as non-stair, non-angle edges for a corner shape even when it is freestanding (hatching only), or disable Freestanding for Wraparound. Reference: /app/frontend/src/deck.ts:220-221,1007-1009"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/reg_rect.jpg", "/app/.screenshots/reg_u.jpg", "/app/.screenshots/reg_l_front_left.jpg", "/app/.screenshots/reg_direct_corner_right.jpg", "/app/.screenshots/corner_footing.jpg", "/app/.screenshots/corner_free.jpg", "/app/.screenshots/left_zoom.jpg"],
+  "action_items": [
+    "Normalize wingPos when shape becomes 'corner': if it isn't side-left or side-right, set it to side-right (on shape change or in currentParams), so wp=front-left is never sent or saved for a Wraparound.",
+    "Wraparound right corner: move the 0,0 footing origin onto a real deck corner, or update the legend and the DeckDiagram.tsx:70 note to match the PDF wording.",
+    "Wraparound with Freestanding: keep the house walls excluded from stair sides and angle options (and run the in-house stair check), or don't allow Freestanding for this shape.",
+    "diagram.ts: offset the vertical HOUSE label by the font height when the wall faces right (e.out.x > 0) so it doesn't overlap the hatching on left-corner wraparounds."
+  ],
+  "critical_code_review_comments": [
+    "deck.ts is 1230 lines and planner.tsx is 722; both are over the 700-line guideline and should be split.",
+    "isHouse compares coordinates with strict === (a.y === houseY). That is fine for integer inches, but fractional inches combined with angle cuts could break it; consider an epsilon."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "95% (all requested flows pass; 4 minor/medium issues)"},
+  "seed_data_creation": "Created leader test_wrap19766 and build d69b807c00824437953b7dc9a4961db2. Both were deleted: the build via DELETE /api/builds/{id}, the account via /api/auth/delete-account (login now returns 401).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Planner Segmented options have testIDs <seg>-<value> (e.g., seg-shape-corner, seg-corner-side-side-left, seg-stair-side-front, seg-attached-false). DimInput fields are <id>-feet and <id>-inches. Angle chips are corner-chip-<idx>, found by text. To open /results directly, use pushState+popstate after logging in. /planner ignores URL params unless editing via Saved > edit-build-<id>. On results, use .last for stat-size, stat-area and deck-diagram."
+}

@@ -116,3 +116,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Home screen now has the shared Menu dropdown (TopBar) at top-right; Home item hidden on Home (Dec 2026).
 - Quick calculators screen (/calculators): stairs rise/run, deck board count, footing concrete; Home tile + Menu item (Dec 2026).
 - Railing tab added to Quick calculators: posts, rail sections, balusters (4" rule), rail footage; 6/8 ft spacing (Dec 2026).
+- Wraparound deck shape (sh=corner): main deck ledgered on back wall at y=wd, side section (free, own beams) along house side wall; wp side-left/side-right picks the house corner; ww=side width, wd=length along side wall. House hatching generalized to any house edge (Dec 2026).

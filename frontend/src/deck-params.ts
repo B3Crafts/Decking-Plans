@@ -28,7 +28,7 @@ export function planFromParams(p: DeckParams, guest: boolean): Plan | null {
     railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
     footing: p.ft === "diamond" ? "diamond" : "concrete",
     stairSide: (p.ss || "none") as StairSide,
-    shape: !guest && (p.sh === "l" || p.sh === "u" || p.sh === "wrap") ? p.sh : "rect",
+    shape: !guest && (p.sh === "l" || p.sh === "u" || p.sh === "wrap" || p.sh === "corner") ? p.sh : "rect",
     wing2WidthIn: Number(p.w2w) || 0,
     wing2DepthIn: Number(p.w2d) || 0,
     wingPos: (["front-left", "front-right", "side-left", "side-right"].includes(p.wp ?? "") ? p.wp : "front-left") as WingPos,
@@ -44,7 +44,7 @@ export function planFromParams(p: DeckParams, guest: boolean): Plan | null {
     pattern: p.pat === "diagonal" || p.pat === "herringbone" ? p.pat : "straight",
   };
   const front = input.wingPos.startsWith("front");
-  const wingOk = input.shape === "rect" || (input.wingWidthIn > 0 && input.wingDepthIn > 0 && (front ? input.wingWidthIn < input.widthIn : input.wingDepthIn < input.depthIn));
+  const wingOk = input.shape === "rect" || (input.wingWidthIn > 0 && input.wingDepthIn > 0 && (input.shape === "corner" || (front ? input.wingWidthIn < input.widthIn : input.wingDepthIn < input.depthIn)));
   const valid =
     input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
   if (!valid) return null;
