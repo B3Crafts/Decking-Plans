@@ -10,11 +10,12 @@ import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
-type CalcKey = "stairs" | "boards" | "concrete";
+type CalcKey = "stairs" | "boards" | "concrete" | "railing";
 const TABS: { key: CalcKey; label: string }[] = [
   { key: "stairs", label: "Stairs" },
   { key: "boards", label: "Deck boards" },
   { key: "concrete", label: "Footing concrete" },
+  { key: "railing", label: "Railing" },
 ];
 const MAX_RISER = 7.75; // IRC max riser height (in)
 const BOARD_W = 5.5; // composite / 5/4x6 face width (in)
@@ -58,6 +59,7 @@ export default function CalculatorsScreen() {
         {tab === "stairs" && <StairsCalc />}
         {tab === "boards" && <BoardsCalc />}
         {tab === "concrete" && <ConcreteCalc />}
+        {tab === "railing" && <RailingCalc />}
       </KeyboardAwareScrollView>
     </View>
   );
@@ -179,6 +181,50 @@ function ConcreteCalc() {
           ["60 lb bags", `${Math.ceil(cuFt / 0.45)}`],
         ]}
         note="80 lb bag ≈ 0.60 cu ft, 60 lb bag ≈ 0.45 cu ft. Bags rounded up."
+      />
+    </>
+  );
+}
+
+const POST_W = 3.5; // 4x4 post (in)
+const BAL_W = 1.5; // 2x2 / square baluster (in)
+const BAL_GAP = 3.875; // keeps the opening under the 4" sphere rule
+
+function RailingCalc() {
+  const s = useStyles();
+  const [length, setLength] = useState("40");
+  const [runs, setRuns] = useState("3");
+  const [spacing, setSpacing] = useState(6);
+  const L = num(length);
+  const n = Math.max(Math.floor(num(runs)), L ? 1 : 0);
+  const perRun = n ? L / n : 0;
+  const sectionsPerRun = perRun ? Math.ceil(perRun / spacing) : 0;
+  const sections = sectionsPerRun * n;
+  const posts = sections ? sections + n : 0;
+  const clear = sectionsPerRun ? (perRun * 12) / sectionsPerRun - POST_W : 0;
+  const balPer = clear > 0 ? Math.ceil((clear - BAL_GAP) / (BAL_W + BAL_GAP)) : 0;
+  return (
+    <>
+      <Field label="TOTAL RAILING LENGTH" value={length} onChange={setLength} unit="ft" testID="calc-rail-length" />
+      <Field label="NUMBER OF SEPARATE RUNS" value={runs} onChange={setRuns} unit="ea" testID="calc-rail-runs" />
+      <Text style={s.label}>MAX POST SPACING</Text>
+      <View style={s.tabs}>
+        {[6, 8].map((sp) => (
+          <Pressable key={sp} testID={`calc-rail-spacing-${sp}`} onPress={() => setSpacing(sp)} style={({ pressed }) => [s.chip, spacing === sp && s.chipOn, pressed && s.pressed]}>
+            <Text style={[s.chipText, spacing === sp && s.chipTextOn]}>{sp} ft</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Results
+        testID="calc-rail-results"
+        rows={[
+          ["Posts", `${posts}`],
+          [`Rail sections (≤ ${spacing}')`, `${sections}`],
+          ["Balusters per section", `${balPer}`],
+          ["Total balusters", `${balPer * sections}`],
+          ["Top & bottom rail", `${fmt(L * 2, 0)} ft`],
+        ]}
+        note={`Each run is split evenly with a post at both ends. Balusters are 1.5" wide with gaps under 4". Corners shared between runs count as one post each, so subtract any shared corner posts.`}
       />
     </>
   );

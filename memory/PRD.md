@@ -115,3 +115,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - TimberTech Harvest replaced by Legacy (tt-legacy): Whitewash Cedar, Ashwood, Pecan, Tigerwood, Mocha, Espresso (Dec 2026).
 - Home screen now has the shared Menu dropdown (TopBar) at top-right; Home item hidden on Home (Dec 2026).
 - Quick calculators screen (/calculators): stairs rise/run, deck board count, footing concrete; Home tile + Menu item (Dec 2026).
+- Railing tab added to Quick calculators: posts, rail sections, balusters (4" rule), rail footage; 6/8 ft spacing (Dec 2026).
