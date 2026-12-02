@@ -113,3 +113,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - TimberTech lines (Dec 2026): trex.ts TREX_LINES now has brand (Trex|TimberTech); tt-terrain "Terrain & Terrain+", tt-premier "Premier & Premier+", tt-prime "Prime & Prime+". Price keys comp-*|timbertech-<slug>|<len> (Trex keys unchanged). Colors page title DECKING COLORS, chips grouped by brand.
 - TimberTech Reserve (tt-reserve) and Harvest & Harvest+ (tt-harvest) added (Dec 2026).
 - TimberTech Harvest replaced by Legacy (tt-legacy): Whitewash Cedar, Ashwood, Pecan, Tigerwood, Mocha, Espresso (Dec 2026).
+- Home screen now has the shared Menu dropdown (TopBar) at top-right; Home item hidden on Home (Dec 2026).

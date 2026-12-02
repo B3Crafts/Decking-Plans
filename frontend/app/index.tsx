@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { TopBar } from "@/src/components/AppMenu";
 import { ScreenTitle } from "@/src/components/ScreenTitle";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
@@ -83,6 +84,7 @@ export default function HomeScreen() {
   return (
     <View style={s.root}>
       <ScrollView contentContainerStyle={[s.scroll, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}>
+        <TopBar />
         <ScreenTitle testID="home-title">DECK-IT</ScreenTitle>
         <Text style={s.userTag} numberOfLines={1} testID="home-username">
           {user ? `@${user.username}${user.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}` : "Guest"}

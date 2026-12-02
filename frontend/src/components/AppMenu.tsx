@@ -49,7 +49,7 @@ export function AppMenu({ extra = [] }: { extra?: MenuItem[] }) {
   };
 
   const items: (MenuItem & { path?: string })[] = [
-    { key: "home", label: "Home page", icon: "home-outline", testID: "menu-home-button", onPress: () => router.dismissTo("/") },
+    { key: "home", label: "Home page", icon: "home-outline", testID: "menu-home-button", path: "/", onPress: () => router.dismissTo("/") },
     ...extra,
     ...(isAdmin ? [{ key: "alerts", label: `Notifications${pending ? ` (${pending})` : ""}`, icon: "bell-outline", testID: "open-notifications-button", path: "/notifications", onPress: () => router.push("/notifications") }] : []),
     ...(needsPayment || (!guest && !isAdmin && !user?.fee_exempt) ? [{ key: "subscribe", label: needsPayment ? "Subscribe" : "Subscription", icon: "credit-card-outline", testID: "menu-subscribe-button", path: "/subscribe", onPress: () => router.push("/subscribe") }] : []),
