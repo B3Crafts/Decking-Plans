@@ -92,13 +92,9 @@ const TIMBERTECH: DeckLine[] = [
     label: "Premier & Premier+",
     note: "TimberTech premium line · multi-tone, hand-scraped look",
     colors: [
-      { id: "antique-leather", name: "Antique Leather", hex: "#6E4A33" },
-      { id: "ashwood", name: "Ashwood", hex: "#9A8F80" },
-      { id: "coastline", name: "Coastline", hex: "#A49E92" },
-      { id: "dark-hickory", name: "Dark Hickory", hex: "#5E4434" },
-      { id: "mahogany", name: "Mahogany", hex: "#7A3F2C" },
-      { id: "weathered-teak", name: "Weathered Teak", hex: "#A48562" },
-      { id: "whitewash-cedar", name: "Whitewash Cedar", hex: "#C4B9A6" },
+      { id: "maritime-gray", name: "Maritime Gray", hex: "#7F7E79" },
+      { id: "dark-teak", name: "Dark Teak", hex: "#7A5236" },
+      { id: "natural-oak", name: "Natural Oak", hex: "#B08F68" },
     ],
   },
   {
