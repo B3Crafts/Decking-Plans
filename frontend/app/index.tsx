@@ -20,12 +20,19 @@ export default function HomeScreen() {
   const { guest, needsPayment, needsFirstPayment, paymentChecking, status, user, logout, refresh, authFetch } = useSession();
   const [hiddenNotice, setHiddenNotice] = useState("");
   const [hiddenReplies, setHiddenReplies] = useState(false);
+  const [teamName, setTeamName] = useState("");
 
   useFocusEffect(
     useCallback(() => {
       if (status === "user") refresh();
+      // Team name (set by the Leader) so crews always see which team they're on.
+      if (status === "user" && !guest)
+        authFetch("/api/team")
+          .then((r) => (r.ok ? r.json() : null))
+          .then((t) => setTeamName(t?.team_name ?? ""))
+          .catch(() => {});
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [status]),
+    }, [status, guest]),
   );
 
   if (status === "loading") return <View style={s.root} testID="session-loading" />;
@@ -81,6 +88,14 @@ export default function HomeScreen() {
           {user ? `@${user.username}${user.level ? ` · ${user.level === "member" ? "Member" : "Leader"}` : ""}` : "Guest"}
           {guest && user ? " · Guest features" : ""}
         </Text>
+        {!!teamName && !guest && (
+          <View style={s.teamRow} testID="home-team-name">
+            <MaterialDesignIcons name="account-group" size={18} color={colors.brand} />
+            <Text style={s.teamName} numberOfLines={1}>
+              {teamName}
+            </Text>
+          </View>
+        )}
 
         {/* Stays until the Member accepts or declines the invite on the Teams screen. */}
         {!!user?.invite && !guest && (
@@ -172,6 +187,8 @@ const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
   scroll: { flexGrow: 1, paddingHorizontal: 20 },
   userTag: { fontFamily: fonts.text, fontSize: 14, color: c.muted, marginTop: 2 },
+  teamRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  teamName: { flexShrink: 1, fontFamily: fonts.textBold, fontSize: 17, color: c.brand },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 16, marginTop: 32 },
   tile: { width: "48%", aspectRatio: 1, borderRadius: 18, backgroundColor: c.surfaceSecondary, alignItems: "center", justifyContent: "center", gap: 12, padding: 12, shadowColor: c.shadow, shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   tileLocked: { opacity: 0.75 },
