@@ -1,6 +1,6 @@
 // Decking finishes for the colour page: Trex and TimberTech composite lines/colours, or wood tones for wood decks.
 // Swatch colours are close approximations for planning, not official manufacturer colour values.
-export type TrexLine = "enhance" | "select" | "transcend" | "lineage" | "signature" | "tt-terrain" | "tt-premier" | "tt-prime" | "tt-reserve" | "tt-harvest";
+export type TrexLine = "enhance" | "select" | "transcend" | "lineage" | "signature" | "tt-terrain" | "tt-premier" | "tt-prime" | "tt-reserve" | "tt-legacy";
 export type Brand = "Trex" | "TimberTech";
 export type Swatch = { id: string; name: string; hex: string };
 export type Finish = { line?: TrexLine; lineLabel?: string; field: Swatch; frame: Swatch };
@@ -121,15 +121,16 @@ const TIMBERTECH: DeckLine[] = [
     ],
   },
   {
-    id: "tt-harvest",
-    label: "Harvest & Harvest+",
-    note: "TimberTech value line · subtle, solid tones",
+    id: "tt-legacy",
+    label: "Legacy",
+    note: "TimberTech premium line · rich, hand-scraped hardwood look",
     colors: [
-      { id: "brownstone", name: "Brownstone", hex: "#6B4E3C" },
-      { id: "kona", name: "Kona", hex: "#4E3A2E" },
-      { id: "slate-gray", name: "Slate Gray", hex: "#77736C" },
-      { id: "timber-grey", name: "Timber Grey", hex: "#8E8880" },
-      { id: "toasted-wheat", name: "Toasted Wheat", hex: "#B08A5E" },
+      { id: "whitewash-cedar", name: "Whitewash Cedar", hex: "#C4B9A6" },
+      { id: "ashwood", name: "Ashwood", hex: "#9A8F80" },
+      { id: "pecan", name: "Pecan", hex: "#A0704A" },
+      { id: "tigerwood", name: "Tigerwood", hex: "#8A5530" },
+      { id: "mocha", name: "Mocha", hex: "#6A4C3A" },
+      { id: "espresso", name: "Espresso", hex: "#3F2E25" },
     ],
   },
 ];
