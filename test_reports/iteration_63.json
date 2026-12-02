@@ -1,0 +1,19 @@
+{
+  "summary": "Frontend-only retest of the TimberTech Reserve 'Reclaimed Chestnut' swatch fix at 390x844. Created a throwaway leader account (ttrc8333, promo KrummBoys) and logged in. Opened /colors?...&dl=tt-reserve with pushState+popstate. The Reserve chip is highlighted and the field colors are Antique Leather, Dark Roast, Driftwood, Reclaimed Chestnut. The Reclaimed Chestnut swatch renders rgb(160,142,122) (#A08E7A) in both the field-colors and frame-colors grids. It is much lighter than Antique Leather rgb(110,74,51) and Dark Roast rgb(74,55,43). Tapping it changes the DECK BOARDS label to 'Reclaimed Chestnut', and the decking diagram's SVG fills now include #A08E7A. There were no page errors. Generate blueprint opens /results with dc=reclaimed-chestnut, and the material list shows \"TimberTech Reserve (Reclaimed Chestnut) Composite field x 16' (+10%)\". The old hex #7C5238 no longer appears anywhere in the codebase. The throwaway account was deleted ({deleted:true}; logging in again returns 401).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "colors (TimberTech Reserve)", "issues": ["Minor/cosmetic: the new Reclaimed Chestnut #A08E7A is very close to Driftwood #9C9285 (both light gray-browns). Chestnut is only slightly warmer, so the two swatches are hard to tell apart side by side. This is acceptable because swatches are approximations by design, and it matches the user's request."]}],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": ["The change is a single hex value in /app/frontend/src/trex.ts:120, and the swatch id/name are unchanged, so saved builds that use dc=reclaimed-chestnut keep working. aria-selected is not exposed on the web for Pressable accessibilityState.selected. Selection was confirmed through the label text and the check icon instead."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Throwaway leader ttrc8333 created and then deleted via /api/auth/delete-account.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To check swatch colors, use the computed backgroundColor of the 52px circle div inside [data-testid=field-colors-<id>]. Material list lines are in the results page body text (e.g. testID material-grooved-16)."
+}
