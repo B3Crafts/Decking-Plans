@@ -53,6 +53,7 @@ export default function HomeScreen() {
     ...(!guest && user?.level === "leader"
       ? [{ key: "pricing", label: "Pricing", icon: "currency-usd", testID: "home-pricing-button", locked: false, onPress: gated("/pricing") }]
       : []),
+    { key: "calc", label: "Quick calculators", icon: "calculator-variant-outline", testID: "home-calculators-button", locked: false, onPress: () => router.push("/calculators") },
   ];
 
   // One-time notice after the team's Leader handed the team to someone else.

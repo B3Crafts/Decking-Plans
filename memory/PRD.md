@@ -114,3 +114,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - TimberTech Reserve (tt-reserve) and Harvest & Harvest+ (tt-harvest) added (Dec 2026).
 - TimberTech Harvest replaced by Legacy (tt-legacy): Whitewash Cedar, Ashwood, Pecan, Tigerwood, Mocha, Espresso (Dec 2026).
 - Home screen now has the shared Menu dropdown (TopBar) at top-right; Home item hidden on Home (Dec 2026).
+- Quick calculators screen (/calculators): stairs rise/run, deck board count, footing concrete; Home tile + Menu item (Dec 2026).

@@ -57,6 +57,7 @@ export function AppMenu({ extra = [] }: { extra?: MenuItem[] }) {
     ...(!guest && user?.level === "leader" ? [{ key: "pricing", label: "Pricing", icon: "currency-usd", testID: "menu-pricing-button", path: "/pricing", onPress: () => router.push("/pricing") }] : []),
     ...(!guest ? [{ key: "team", label: "Team", icon: "account-group-outline", testID: "open-team-button", path: "/team", onPress: () => router.push("/team") }] : []),
     ...(!guest ? [{ key: "saved", label: "Saved builds", icon: "folder-outline", testID: "open-saved-builds-button", path: "/saved", onPress: () => router.push("/saved") }] : []),
+    { key: "calc", label: "Quick calculators", icon: "calculator-variant-outline", testID: "menu-calculators-button", path: "/calculators", onPress: () => router.push("/calculators") },
     { key: "terms", label: "Terms of Use", icon: "file-document-outline", testID: "menu-terms-button", path: "/legal?doc=terms", onPress: () => router.push({ pathname: "/legal", params: { doc: "terms" } }) },
     { key: "privacy", label: "Privacy Policy", icon: "shield-account-outline", testID: "menu-privacy-button", path: "/legal?doc=privacy", onPress: () => router.push({ pathname: "/legal", params: { doc: "privacy" } }) },
     ...(user && !isAdmin ? [{ key: "delete", label: "Delete account", icon: "account-remove-outline", testID: "menu-delete-account-button", path: "/delete-account", onPress: () => router.push("/delete-account") }] : []),
