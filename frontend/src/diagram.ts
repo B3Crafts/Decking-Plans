@@ -92,7 +92,8 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
       const p = { x: e.a.x + t.x * s, y: e.a.y + t.y * s };
       line(p.x + e.out.x * u, p.y + e.out.y * u, p.x + t.x * (pad * 0.5 - u) + e.out.x * pad * 0.5, p.y + t.y * (pad * 0.5 - u) + e.out.y * pad * 0.5, c.onDiagram, u * 0.5);
     }
-    const off = pad * 0.5 + u * 1.5;
+    // Rotated text grows toward -x from its baseline, so a wall facing +x needs the glyph height added.
+    const off = pad * 0.5 + u * 1.5 + (e.vertical && e.out.x > 0 ? u * 4 : 0);
     text((e.a.x + e.b.x) / 2 + e.out.x * off, (e.a.y + e.b.y) / 2 + e.out.y * off, "HOUSE", u * 4, e.vertical ? -90 : undefined);
   }
 
