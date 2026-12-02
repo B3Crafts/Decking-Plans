@@ -111,3 +111,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Team name (Dec 2026): users.team_name on Leader doc; PUT /api/team/name (leader only, max 40, spaces tidied, empty clears); TeamView.team_name for leader+members; moves to new Leader on transfer. team.tsx shows name under TEAM title; Leader edits in "Team name" card (team-name-input / team-name-save).
 - Home team name (Dec 2026): index.tsx fetches /api/team on focus (full users) and shows team name row (home-team-name) under the username.
 - TimberTech lines (Dec 2026): trex.ts TREX_LINES now has brand (Trex|TimberTech); tt-terrain "Terrain & Terrain+", tt-premier "Premier & Premier+", tt-prime "Prime & Prime+". Price keys comp-*|timbertech-<slug>|<len> (Trex keys unchanged). Colors page title DECKING COLORS, chips grouped by brand.
+- TimberTech Reserve (tt-reserve) and Harvest & Harvest+ (tt-harvest) added (Dec 2026).
