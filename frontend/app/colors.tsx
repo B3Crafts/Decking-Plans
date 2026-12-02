@@ -13,7 +13,7 @@ import { planFromParams } from "@/src/deck-params";
 import { fonts } from "@/src/fonts";
 import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
-import { DEFAULT_LINE, type Swatch, TREX_LINES, type TrexLine, WOOD_TONES } from "@/src/trex";
+import { BRANDS, DEFAULT_LINE, type Swatch, TREX_LINES, type TrexLine, WOOD_TONES } from "@/src/trex";
 
 // Between the planner and the blueprint: pick the Trex line + board/border colours (or a wood tone) and preview them.
 export default function ColorsScreen() {
@@ -56,8 +56,8 @@ export default function ColorsScreen() {
         <TopBar>
           <BackButton testID="colors-back-button" onPress={back} />
         </TopBar>
-        <ScreenTitle testID="colors-title">{composite ? "TREX COLORS" : "WOOD TONE"}</ScreenTitle>
-        <Text style={s.kicker}>{composite ? "Pick a Trex line, board color and border color" : "Pick a stain or finish for the preview"}</Text>
+        <ScreenTitle testID="colors-title">{composite ? "DECKING COLORS" : "WOOD TONE"}</ScreenTitle>
+        <Text style={s.kicker}>{composite ? "Pick a brand line, board color and border color" : "Pick a stain or finish for the preview"}</Text>
       </View>
 
       <ScrollView contentContainerStyle={[s.scroll, { paddingBottom: 24 }]}>
@@ -70,21 +70,25 @@ export default function ColorsScreen() {
         {composite ? (
           <>
             <View style={s.section}>
-              <Text style={s.label}>TREX LINE</Text>
-              <View style={s.lineRow} testID="trex-line-toggle">
-                {TREX_LINES.map((l) => (
-                  <Pressable
-                    key={l.id}
-                    testID={`trex-line-${l.id}`}
-                    onPress={() => pickLine(l.id)}
-                    style={({ pressed }) => [s.lineChip, line === l.id && s.lineChipOn, pressed && s.pressed]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: line === l.id }}
-                  >
-                    <Text style={[s.lineChipText, line === l.id && s.lineChipTextOn]}>{l.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              {BRANDS.map((b) => (
+                <View key={b} style={s.brandBlock}>
+                  <Text style={s.label}>{b.toUpperCase()}</Text>
+                  <View style={s.lineRow} testID={`brand-${b.toLowerCase()}-lines`}>
+                    {TREX_LINES.filter((l) => l.brand === b).map((l) => (
+                      <Pressable
+                        key={l.id}
+                        testID={`trex-line-${l.id}`}
+                        onPress={() => pickLine(l.id)}
+                        style={({ pressed }) => [s.lineChip, line === l.id && s.lineChipOn, pressed && s.pressed]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: line === l.id }}
+                      >
+                        <Text style={[s.lineChipText, line === l.id && s.lineChipTextOn]}>{l.label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ))}
               <Text style={s.note} testID="trex-line-note">{TREX_LINES.find((l) => l.id === line)!.note}. Priced separately on the Pricing page.</Text>
             </View>
             <SwatchGrid title="DECK BOARDS" testID="field-colors" list={colors} value={field} onPick={setField} />
@@ -147,6 +151,7 @@ const useStyles = makeStyles((c) => ({
   section: { marginTop: 16, marginHorizontal: 16 },
   note: { fontFamily: fonts.text, fontSize: 12, color: c.muted, marginTop: 6 },
   lineRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  brandBlock: { marginBottom: 12 },
   lineChip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, justifyContent: "center", backgroundColor: c.surfaceTertiary },
   lineChipOn: { backgroundColor: c.brand },
   lineChipText: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface },

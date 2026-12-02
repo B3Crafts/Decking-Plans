@@ -1,10 +1,12 @@
-// Decking finishes for the colour page: Trex composite lines/colours, or wood tones for wood decks.
-// Swatch colours are close approximations for planning, not official Trex colour values.
-export type TrexLine = "enhance" | "select" | "transcend" | "lineage" | "signature";
+// Decking finishes for the colour page: Trex and TimberTech composite lines/colours, or wood tones for wood decks.
+// Swatch colours are close approximations for planning, not official manufacturer colour values.
+export type TrexLine = "enhance" | "select" | "transcend" | "lineage" | "signature" | "tt-terrain" | "tt-premier" | "tt-prime";
+export type Brand = "Trex" | "TimberTech";
 export type Swatch = { id: string; name: string; hex: string };
 export type Finish = { line?: TrexLine; lineLabel?: string; field: Swatch; frame: Swatch };
+type DeckLine = { id: TrexLine; label: string; note: string; colors: Swatch[] };
 
-export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Swatch[] }[] = [
+const TREX: DeckLine[] = [
   {
     id: "enhance",
     label: "Enhance",
@@ -71,6 +73,53 @@ export const TREX_LINES: { id: TrexLine; label: string; note: string; colors: Sw
   },
 ];
 
+// TimberTech collections; each bundles the standard and "+" versions under one choice.
+const TIMBERTECH: DeckLine[] = [
+  {
+    id: "tt-terrain",
+    label: "Terrain & Terrain+",
+    note: "TimberTech entry line · natural wood-look grain",
+    colors: [
+      { id: "brown-oak", name: "Brown Oak", hex: "#7B5A41" },
+      { id: "rustic-elm", name: "Rustic Elm", hex: "#9A7454" },
+      { id: "sandy-birch", name: "Sandy Birch", hex: "#B9A07E" },
+      { id: "silver-maple", name: "Silver Maple", hex: "#9C9890" },
+      { id: "stone-ash", name: "Stone Ash", hex: "#7D776E" },
+    ],
+  },
+  {
+    id: "tt-premier",
+    label: "Premier & Premier+",
+    note: "TimberTech premium line · multi-tone, hand-scraped look",
+    colors: [
+      { id: "antique-leather", name: "Antique Leather", hex: "#6E4A33" },
+      { id: "ashwood", name: "Ashwood", hex: "#9A8F80" },
+      { id: "coastline", name: "Coastline", hex: "#A49E92" },
+      { id: "dark-hickory", name: "Dark Hickory", hex: "#5E4434" },
+      { id: "mahogany", name: "Mahogany", hex: "#7A3F2C" },
+      { id: "weathered-teak", name: "Weathered Teak", hex: "#A48562" },
+      { id: "whitewash-cedar", name: "Whitewash Cedar", hex: "#C4B9A6" },
+    ],
+  },
+  {
+    id: "tt-prime",
+    label: "Prime & Prime+",
+    note: "TimberTech value line · solid, low-gloss colours",
+    colors: [
+      { id: "coconut-husk", name: "Coconut Husk", hex: "#8C6A4C" },
+      { id: "dark-hickory", name: "Dark Hickory", hex: "#5E4434" },
+      { id: "maritime-gray", name: "Maritime Gray", hex: "#7F7E79" },
+      { id: "sea-salt-gray", name: "Sea Salt Gray", hex: "#A6A39B" },
+    ],
+  },
+];
+
+export const TREX_LINES: (DeckLine & { brand: Brand })[] = [
+  ...TREX.map((l) => ({ ...l, brand: "Trex" as Brand })),
+  ...TIMBERTECH.map((l) => ({ ...l, brand: "TimberTech" as Brand })),
+];
+export const BRANDS: Brand[] = ["Trex", "TimberTech"];
+
 export const WOOD_TONES: Swatch[] = [
   { id: "pt-natural", name: "Pressure-treated (natural)", hex: "#A89A6A" },
   { id: "cedar", name: "Cedar stain", hex: "#B5774A" },
@@ -87,7 +136,7 @@ export function finishFromParams(p: { bt?: string; dl?: string; dc?: string; fc?
     const line = TREX_LINES.find((l) => l.id === p.dl);
     if (!line) return undefined; // older builds without a chosen line
     const pick = (id?: string) => line.colors.find((c) => c.id === id) ?? line.colors[0];
-    return { line: line.id, lineLabel: `Trex ${line.label}`, field: pick(p.dc), frame: pick(p.fc || p.dc) };
+    return { line: line.id, lineLabel: `${line.brand} ${line.label}`, field: pick(p.dc), frame: pick(p.fc || p.dc) };
   }
   const tone = WOOD_TONES.find((t) => t.id === p.dc);
   return tone ? { field: tone, frame: tone } : undefined;

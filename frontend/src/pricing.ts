@@ -17,16 +17,19 @@ export const legacyPriceKey = (it: ItemRef) => `${it.name}|${baseSpec(it.spec)}`
 
 // The real product a material line is bought as, so the same board/box is priced once
 // no matter which job it does (rim, ledger, stringer...). Lines that match no rule keep their own key.
-const LINE = "(Enhance|Select|Transcend Lineage|Transcend|Signature)"; // Trex lines as written in specs
-const T = (m?: string) => (m ? `${m.toLowerCase().replace(" ", "-")}|` : ""); // Trex line part of a product key
-const B = (m?: string) => (m ? `Trex ${m} ` : ""); // Trex line part of a product label
+// Composite lines as written in specs, e.g. "Trex Transcend ..." or "TimberTech Terrain & Terrain+ ...".
+const LINE = "(?:(Trex|TimberTech) (.+?) )?";
+// Product-key part for a brand line; Trex keys stay as before ("transcend", "transcend-lineage").
+const T = (brand?: string, line?: string) =>
+  brand && line ? `${brand === "Trex" ? "" : `${brand.toLowerCase()}-`}${line.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}|` : "";
+const B = (brand?: string, line?: string) => (brand && line ? `${brand} ${line} ` : ""); // brand line part of a product label
 const PRODUCTS: { re: RegExp; key: (m: RegExpMatchArray) => string; label: (m: RegExpMatchArray) => string }[] = [
   { re: /^(\d+x\d+) x (\d+)'$/, key: (m) => `lumber|${m[1]} x ${m[2]}'`, label: (m) => `${m[1]} x ${m[2]}' lumber` },
   { re: /^5\/4x6 wood(?: deck board)? x (\d+)'/, key: (m) => `wood-deck|${m[1]}`, label: (m) => `5/4x6 wood deck board x ${m[1]}'` },
   // Composite boards are priced per Trex line (Enhance / Select / Transcend) when one is chosen; colour doesn't change price.
-  { re: new RegExp(`^(?:Trex ${LINE} )?(?:Composite field|Grooved-edge composite) x (\\d+)'`), key: (m) => `comp-grooved|${T(m[1])}${m[2]}`, label: (m) => `${B(m[1])}Composite grooved-edge board x ${m[2]}'` },
-  { re: new RegExp(`^(?:Trex ${LINE} )?(?:Picture frame|Composite square-edge|Square-edge composite|Breaker board) x (\\d+)'`), key: (m) => `comp-square|${T(m[1])}${m[2]}`, label: (m) => `${B(m[1])}Composite square-edge board x ${m[2]}'` },
-  { re: new RegExp(`^(?:Trex ${LINE} )?Composite fascia x (\\d+)'`), key: (m) => `comp-fascia|${T(m[1])}${m[2]}`, label: (m) => `${B(m[1])}Composite fascia x ${m[2]}'` },
+  { re: new RegExp(`^${LINE}(?:Composite field|Grooved-edge composite) x (\\d+)'`), key: (m) => `comp-grooved|${T(m[1], m[2])}${m[3]}`, label: (m) => `${B(m[1], m[2])}Composite grooved-edge board x ${m[3]}'` },
+  { re: new RegExp(`^${LINE}(?:Picture frame|Composite square-edge|Square-edge composite|Breaker board) x (\\d+)'`), key: (m) => `comp-square|${T(m[1], m[2])}${m[3]}`, label: (m) => `${B(m[1], m[2])}Composite square-edge board x ${m[3]}'` },
+  { re: new RegExp(`^${LINE}Composite fascia x (\\d+)'`), key: (m) => `comp-fascia|${T(m[1], m[2])}${m[3]}`, label: (m) => `${B(m[1], m[2])}Composite fascia x ${m[3]}'` },
   { re: /^(?:2-1\/2" exterior|Exterior 2-1\/2")/, key: () => "screws|exterior-2.5", label: () => '2-1/2" exterior screws' },
   { re: /^(?:Composite 2-1\/2"|Square-edge face screws)/, key: () => "screws|composite", label: () => "Composite deck screws" },
   { re: /^(?:Grooved-edge clips|Hidden clips)/, key: () => "clips|hidden", label: () => "Hidden deck clips" },
@@ -66,7 +69,7 @@ function legacyProductPrices(prices: Prices) {
 }
 
 // Composite boards priced before Trex lines existed: a line's board falls back to the old no-line price.
-const unlined = (key: string) => key.replace(/^(comp-[a-z]+)\|(?:enhance|select|transcend|transcend-lineage|signature)\|/, "$1|");
+const unlined = (key: string) => key.replace(/^(comp-[a-z]+)\|[a-z-]+\|(?=\d+$)/, "$1|");
 
 // Price saved under an older key for this product (merged per-line prices, or the no-line composite price).
 export const fallbackPrice = (prices: Prices, key: string): number | undefined => {
