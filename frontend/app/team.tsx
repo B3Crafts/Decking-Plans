@@ -12,7 +12,7 @@ import { useSession } from "@/src/session";
 import { makeStyles, useTheme } from "@/src/theme";
 
 type Person = { username: string; name: string };
-type Team = { level: "leader" | "member"; members: Person[]; invites: Person[]; leader: Person | null; invite: Person | null };
+type Team = { level: "leader" | "member"; team_name: string; members: Person[]; invites: Person[]; leader: Person | null; invite: Person | null };
 
 // Team page. Leaders invite Members by username; Members accept or decline. Everyone on a team shares builds.
 export default function TeamScreen() {
@@ -36,6 +36,7 @@ function TeamView() {
   const [done, setDone] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [promoteTo, setPromoteTo] = useState<Person | null>(null);
+  const [teamName, setTeamName] = useState("");
   const isAdmin = user?.role === "admin";
   // Hand the team to a Member: they become the Leader and you become a Member of their team.
   const promote = async () => {
@@ -48,7 +49,9 @@ function TeamView() {
     try {
       const res = await authFetch("/api/team");
       if (!res.ok) throw new Error();
-      setTeam(await res.json());
+      const t: Team = await res.json();
+      setTeam(t);
+      setTeamName(t.team_name ?? "");
     } catch {
       setError("Couldn't load your team. Pull down to try again.");
     }
@@ -90,6 +93,11 @@ function TeamView() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
+  const saveName = () => {
+    const n = teamName.trim().replace(/\s+/g, " ");
+    act("name", "/api/team/name", "PUT", n ? `Team name saved: ${n}` : "Team name cleared", { name: n });
+  };
+
   const row = (p: Person, testID: string, action: string, actionTestID: string, onPress: () => void, sub?: string, promote?: () => void) => {
     const removeBtn = (
       <Pressable testID={actionTestID} disabled={!!busy} onPress={onPress} style={({ pressed }) => [s.rowBtn, pressed && s.pressed]} hitSlop={6}>
@@ -129,6 +137,11 @@ function TeamView() {
           <BackButton testID="team-back-button" onPress={back} />
         </TopBar>
         <ScreenTitle testID="team-title">TEAM</ScreenTitle>
+        {!!team?.team_name && (
+          <Text style={s.teamName} testID="team-name-display" numberOfLines={2}>
+            {team.team_name}
+          </Text>
+        )}
         <Text style={s.kicker}>{team?.level === "member" ? "You're a Member · builds are shared with everyone on your team" : "You're a Leader · builds are shared with everyone on your team"}</Text>
       </View>
 
@@ -162,6 +175,28 @@ function TeamView() {
           <ActivityIndicator style={s.loader} color={colors.brand} testID="team-loading" />
         ) : team.level === "leader" ? (
           <>
+            <Text style={s.section}>Team name</Text>
+            <Card>
+              <View style={s.field}>
+                <Text style={s.hint}>Shown at the top of the Teams page for everyone on your team.</Text>
+                <TextInput
+                  testID="team-name-input"
+                  value={teamName}
+                  onChangeText={(v) => {
+                    setTeamName(v);
+                    setError(null);
+                  }}
+                  placeholder="e.g. Carter Decks crew"
+                  placeholderTextColor={colors.muted}
+                  maxLength={40}
+                  returnKeyType="done"
+                  onSubmitEditing={saveName}
+                  style={s.input}
+                />
+                <BigButton testID="team-name-save" label={busy === "name" ? "Saving..." : "Save name"} variant="info" onPress={saveName} />
+              </View>
+            </Card>
+
             <Text style={s.section}>Invite a Member</Text>
             <Card>
               <View style={s.field}>
@@ -277,6 +312,7 @@ const useStyles = makeStyles((c) => ({
   header: { paddingHorizontal: 16, paddingBottom: 8 },
   pressed: { opacity: 0.6 },
   kicker: { fontFamily: fonts.text, fontSize: 13, color: c.muted, marginTop: 2, paddingHorizontal: 4 },
+  teamName: { fontFamily: fonts.textBold, fontSize: 20, color: c.brand, marginTop: 2, paddingHorizontal: 4 },
   scroll: { paddingTop: 4 },
   loader: { marginTop: 48 },
   section: { fontFamily: fonts.textBold, fontSize: 13, color: c.muted, paddingHorizontal: 32, paddingTop: 20, paddingBottom: 8 },

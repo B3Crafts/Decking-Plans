@@ -108,3 +108,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Trex Signature line (Nov 2026): Whidbey, Ocracoke; price keys comp-*|signature|<len>. Colors page line picker is now wrapping chips (testID trex-line-<id>).
 - Web account deletion (Dec 2026): GET/POST /api/legal/delete-account (username+password+confirm, same lockout via verify_login(), soft_delete_user scrub=True); linked from Terms/Privacy pages. Live URL https://plan-my-deck.emergent.host/api/legal/delete-account
 - Teammates (Dec 2026): GET /api/team member view now returns members = other teammates (names only); team.tsx shows "Teammates (n)" card under Your team, no actions.
+- Team name (Dec 2026): users.team_name on Leader doc; PUT /api/team/name (leader only, max 40, spaces tidied, empty clears); TeamView.team_name for leader+members; moves to new Leader on transfer. team.tsx shows name under TEAM title; Leader edits in "Team name" card (team-name-input / team-name-save).

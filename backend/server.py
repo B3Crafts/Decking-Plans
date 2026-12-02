@@ -780,6 +780,7 @@ class TeamPerson(BaseModel):
 
 class TeamView(BaseModel):
     level: str
+    team_name: str = ""  # set by the Leader, shown to everyone on the team
     members: List[TeamPerson] = []  # leader view: their members; member view: their teammates
     invites: List[TeamPerson] = []  # leader view: invited, not yet accepted
     leader: TeamPerson | None = None  # member view
@@ -807,7 +808,8 @@ async def get_team(user: PublicUser = Depends(full_user)):
         proj = {"_id": 0, "username": 1, "name": 1}
         members = await db.users.find({"team": user.username, "tier": "full", **ACTIVE}, proj).sort("username", 1).to_list(500)
         invites = await db.users.find({"team_invite": user.username, **ACTIVE}, proj).sort("username", 1).to_list(500)
-        return TeamView(level="leader", members=[TeamPerson(**{"name": "", **m}) for m in members], invites=[TeamPerson(**{"name": "", **m}) for m in invites])
+        mine = await db.users.find_one({"username": user.username}, {"_id": 0, "team_name": 1}) or {}
+        return TeamView(level="leader", team_name=mine.get("team_name", ""), members=[TeamPerson(**{"name": "", **m}) for m in members], invites=[TeamPerson(**{"name": "", **m}) for m in invites])
     me = await db.users.find_one({"username": user.username}, {"_id": 0, "team": 1, "team_invite": 1})
     leader = me.get("team", "")
     # Members see everyone else on their team (names only, no management actions).
@@ -816,7 +818,19 @@ async def get_team(user: PublicUser = Depends(full_user)):
         if leader
         else []
     )
-    return TeamView(level="member", leader=await person(leader), invite=await person(me.get("team_invite", "")), members=[TeamPerson(**{"name": "", **m}) for m in mates])
+    lead_doc = (await db.users.find_one({"username": leader, **ACTIVE}, {"_id": 0, "team_name": 1}) or {}) if leader else {}
+    return TeamView(level="member", team_name=lead_doc.get("team_name", ""), leader=await person(leader), invite=await person(me.get("team_invite", "")), members=[TeamPerson(**{"name": "", **m}) for m in mates])
+
+
+class TeamNameIn(BaseModel):
+    name: str = Field("", max_length=40)
+
+
+@api_router.put("/team/name")
+async def set_team_name(body: TeamNameIn, user: PublicUser = Depends(leader_user)):
+    name = " ".join(body.name.split())[:40]  # tidy spaces; empty clears the name
+    await db.users.update_one({"username": user.username}, {"$set": {"team_name": name}})
+    return {"team_name": name}
 
 
 @api_router.post("/team/invite", response_model=TeamPerson)
@@ -872,6 +886,10 @@ async def transfer_leadership(body: InviteIn, user: PublicUser = Depends(leader_
     # Other Members move over and get a one-time "your team has a new Leader" notice on Home.
     await db.users.update_many({"team": user.username, "username": {"$ne": user.username}}, {"$set": {"team": username, "team_notice": username}})
     await db.users.update_one({"username": username}, {"$set": {"team_notice": ""}})
+    # The team name follows the Leader role too.
+    old_name = (await db.users.find_one({"username": user.username}, {"_id": 0, "team_name": 1}) or {}).get("team_name", "")
+    await db.users.update_one({"username": username}, {"$set": {"team_name": old_name}})
+    await db.users.update_one({"username": user.username}, {"$set": {"team_name": ""}})
     # The team's price list follows the Leader role.
     old_prices = await db.team_prices.find_one({"_id": user.username})
     if old_prices and (old_prices.get("items") or old_prices.get("dealer_markup") or old_prices.get("customer_markup")):
