@@ -107,3 +107,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Trex lines (Nov 2026): enhance/select/transcend/lineage (Transcend Lineage: Biscayne, Carmel, Jasper, Rainier); price keys comp-*|transcend-lineage|<len>.
 - Trex Signature line (Nov 2026): Whidbey, Ocracoke; price keys comp-*|signature|<len>. Colors page line picker is now wrapping chips (testID trex-line-<id>).
 - Web account deletion (Dec 2026): GET/POST /api/legal/delete-account (username+password+confirm, same lockout via verify_login(), soft_delete_user scrub=True); linked from Terms/Privacy pages. Live URL https://plan-my-deck.emergent.host/api/legal/delete-account
+- Teammates (Dec 2026): GET /api/team member view now returns members = other teammates (names only); team.tsx shows "Teammates (n)" card under Your team, no actions.

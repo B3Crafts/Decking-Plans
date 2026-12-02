@@ -107,7 +107,7 @@ function TeamView() {
             <Text style={s.name} numberOfLines={1}>{p.name || p.username}</Text>
             <Text style={s.meta} numberOfLines={1}>@{p.username}{sub ? ` · ${sub}` : ""}</Text>
           </View>
-          {!promote && removeBtn}
+          {!promote && !!action && removeBtn}
         </View>
         {promote && (
           // Two actions go on their own line so the name stays readable on small phones.
@@ -237,6 +237,18 @@ function TeamView() {
                 <Text style={s.emptyText} testID="team-none">You&apos;re not on a team yet. Ask your Leader to invite your username.</Text>
               )}
             </Card>
+            {team.leader && (
+              <>
+                <Text style={s.section}>Teammates ({team.members.length})</Text>
+                <Card>
+                  {team.members.length === 0 ? (
+                    <Text style={s.emptyText} testID="team-mates-empty">No other members yet.</Text>
+                  ) : (
+                    team.members.map((m) => row(m, `team-mate-${m.username}`, "", "", () => {}, "Member"))
+                  )}
+                </Card>
+              </>
+            )}
           </>
         )}
       </ScrollView>

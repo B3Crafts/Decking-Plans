@@ -780,7 +780,7 @@ class TeamPerson(BaseModel):
 
 class TeamView(BaseModel):
     level: str
-    members: List[TeamPerson] = []  # leader view
+    members: List[TeamPerson] = []  # leader view: their members; member view: their teammates
     invites: List[TeamPerson] = []  # leader view: invited, not yet accepted
     leader: TeamPerson | None = None  # member view
     invite: TeamPerson | None = None  # member view: pending invite from a leader
@@ -809,7 +809,14 @@ async def get_team(user: PublicUser = Depends(full_user)):
         invites = await db.users.find({"team_invite": user.username, **ACTIVE}, proj).sort("username", 1).to_list(500)
         return TeamView(level="leader", members=[TeamPerson(**{"name": "", **m}) for m in members], invites=[TeamPerson(**{"name": "", **m}) for m in invites])
     me = await db.users.find_one({"username": user.username}, {"_id": 0, "team": 1, "team_invite": 1})
-    return TeamView(level="member", leader=await person(me.get("team", "")), invite=await person(me.get("team_invite", "")))
+    leader = me.get("team", "")
+    # Members see everyone else on their team (names only, no management actions).
+    mates = (
+        await db.users.find({"team": leader, "tier": "full", "username": {"$ne": user.username}, **ACTIVE}, {"_id": 0, "username": 1, "name": 1}).sort("username", 1).to_list(500)
+        if leader
+        else []
+    )
+    return TeamView(level="member", leader=await person(leader), invite=await person(me.get("team_invite", "")), members=[TeamPerson(**{"name": "", **m}) for m in mates])
 
 
 @api_router.post("/team/invite", response_model=TeamPerson)
