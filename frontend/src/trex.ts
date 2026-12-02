@@ -107,7 +107,8 @@ const TIMBERTECH: DeckLine[] = [
     note: "TimberTech value line · solid, low-gloss colours",
     colors: [
       { id: "coconut-husk", name: "Coconut Husk", hex: "#8C6A4C" },
-      { id: "dark-hickory", name: "Dark Hickory", hex: "#5E4434" },
+      { id: "dark-cocoa", name: "Dark Cocoa", hex: "#4F3A2C" },
+      { id: "dark-teak", name: "Dark Teak", hex: "#7A5236" },
       { id: "maritime-gray", name: "Maritime Gray", hex: "#7F7E79" },
       { id: "sea-salt-gray", name: "Sea Salt Gray", hex: "#A6A39B" },
     ],
