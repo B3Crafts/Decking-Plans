@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 
 import { money, orderList, planCost, priceOf, type Prices } from "@/src/pricing";
 import { DeckPlan, ftIn, PATTERN_LABEL } from "@/src/deck";
+import { buildElevation, VIEW_TITLE } from "@/src/elevation";
 import { buildDrawing, drawingToSvg, esc, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 import { finishLabel } from "@/src/trex";
@@ -92,6 +93,8 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
   </header>
   <table class="specs">${specs.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
   ${sheet("framing", "FRAMING PLAN")}
+  ${(["front", "side"] as const).map((v) => `<section class="sheet"><h2>FRAMING · ${VIEW_TITLE[v]}</h2><div class="svg">${drawingToSvg(buildElevation(plan, v, c))}</div></section>`).join("")}
+  <div class="page-break"></div>
   ${sheet("decking", "DECKING PLAN")}
   <div class="page-break"></div>
   ${sheet("footing", "FOOTING LAYOUT")}

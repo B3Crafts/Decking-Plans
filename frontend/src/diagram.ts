@@ -338,7 +338,7 @@ export function legendEntries(plan: DeckPlan, layer: Layer, theme: ThemeColors):
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export function drawingToSvg({ vbW, vbH, prims }: ReturnType<typeof buildDrawing>) {
+export function drawingToSvg({ vbW, vbH, prims }: { vbW: number; vbH: number; prims: Prim[] }) {
   const body = prims
     .map((p) => {
       switch (p.t) {

@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend-only test of the Framing front and side elevations (screen + PDF), run at 390x844 with a throwaway leader (test_elev10993, promo KrummBoys; deleted afterwards and confirmed with a 401 login). Core feature works. With Framing active, elevation-front ('FRONT ELEVATION') and elevation-side ('SIDE ELEVATION (HOUSE AT LEFT)') render under the top-down plan. Decking and Footings hide them, and going back to Framing brings them back. In every config the SVG attributes contain no NaN/Infinity and there are no page errors. Configs checked: rect + front stairs (example URL), rect + right stairs, wraparound right (24'x22') and left (25'6\" x 23'), L front-left, U, freestanding with back stairs (no house wall in side view), Diamond Pier + rl=none + h=30 (pier blocks at grade, no green railing), mid landing with a left turn at h=96, left stairs with top and bottom landings, 8'x8' at h=120, and 40'x10' at h=18. Stair profiles step the right way (front stairs step in the side view, right/left stairs step in the front view, the turned second flight goes to the viewer's right), and the tread faces are correct. Height dims (4', 8', 2' 6\", 10', 1' 6\") and the overall lengths (16', 12', 24', 22', 20', 40') are correct. The PDF export (Menu > export-pdf-button) creates the print iframe and print() is called with no error toast. The h2 order is FRAMING PLAN, FRAMING · FRONT ELEVATION, FRAMING · SIDE ELEVATION (HOUSE AT LEFT), DECKING PLAN, FOOTING LAYOUT, MATERIAL LIST, ORDER LIST, with 6 SVGs and no NaN. This was verified for the rect, wraparound and diamond/no-rail configs. Found 1 medium and 7 minor visual issues (below).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "elevation.ts callout", "issue": "The spec callout ('2x10 joists @ 16\" OC · ... footings') is centered at span/2 instead of the drawing's center, so it gets clipped at the right edge when stairs or landings push the drawing left. Repro: ss=left&lt=48,48,straight&lb=48,36, front elevation, where 'footings' is cut off at the SVG edge. Reference: /app/frontend/src/elevation.ts:163", "testID": "elevation-front", "priority": "medium"},
+      {"component": "elevation.ts GRADE label", "issue": "The GRADE label is drawn before the posts and sits against the leftmost post. With Diamond Pier the pier block covers it, so the screen and PDF show 'GRA'. With concrete it touches the left post, and on low decks (h=18) it overlaps the deck. Reference: /app/frontend/src/elevation.ts:53 and :58", "testID": "elevation-front", "priority": "medium"},
+      {"component": "elevation.ts stair handrails", "issue": "plan.stairs.rail (stair handrails and landing guards, shown in green on the top-down plan) is never drawn in either elevation. Only the deck rail runs appear, so stairs and landings look unguarded even with rl=wood or aluminum. Reference: /app/frontend/src/elevation.ts:95-112", "testID": "elevation-side", "priority": "medium"},
+      {"component": "elevation.ts landing posts", "issue": "Landing posts (mid and top landings) end at grade with no concrete footing or Diamond Pier block, while the deck posts have them. The Footings table does list Landing footings. Reference: /app/frontend/src/elevation.ts:146", "testID": "elevation-front", "priority": "low"},
+      {"component": "elevation.ts side title", "issue": "The title always reads 'SIDE ELEVATION (HOUSE AT LEFT)', even for freestanding (at=0) and wraparound (sh=corner), where no house wall is drawn. Reference: /app/frontend/src/elevation.ts:7 and :27", "testID": "elevation-side", "priority": "low"},
+      {"component": "elevation.ts back stairs", "issue": "Freestanding back stairs (ss=back) are drawn as solid tread faces on top of the deck in the FRONT elevation, even though they sit behind the deck. They should be hidden or dashed.", "testID": "elevation-front", "priority": "low"},
+      {"component": "elevation.ts footings dedupe", "issue": "Posts are deduped only by an exact rounded coordinate. In the U shape, posts a few inches apart draw overlapping double footing boxes in the front view.", "testID": "elevation-front", "priority": "low"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "results (Framing elevations)", "issues": ["Text inside the elevations is about 7-8px on a 390px screen (callout u*2.6, GRADE u*2.4; dims about 10px), which is hard to read on mobile.", "On wide, low decks (40'x10' at h=18) the front elevation is only about 128px tall, and the height label is cramped.", "On tall, narrow decks (8'x8' at h=120) the viewBox is letterboxed, so the grade line and soil band stop well short of the canvas edges."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_65_pdf_example.html"],
+  "action_items": [
+    "elevation.ts:163: center the callout on (hMin+hMax)/2, or clamp its width to vbW, so it isn't clipped when stairs or landings extend left or back.",
+    "elevation.ts:53: draw the GRADE label after the posts and footings, or move it further left past the first post or pier (for example, add left padding when the label would collide).",
+    "Draw plan.stairs.rail (handrails and landing guards) in both elevations: sloped rail along the stepped profile, guard posts on landings.",
+    "Draw footings or Diamond Pier blocks under the landing posts in the elevations.",
+    "Use 'SIDE ELEVATION' (without 'HOUSE AT LEFT') when no house wall is drawn (freestanding or wraparound).",
+    "Optional: dash or skip stairs behind the deck in the front view, merge posts that are a few inches apart, and raise the minimum text size."
+  ],
+  "critical_code_review_comments": [
+    "buildElevation runs twice on every DeckDiagram render (not memoized). This is minor but could be wrapped in useMemo([plan, colors]).",
+    "Low decks: when heightIn < DECK_T + joist + beam depth (e.g. h=18 with 2x10 joists and beam), bBot goes negative and the beam is drawn below grade without any visual cue. Check whether deck.ts warns about this.",
+    "The PDF elevation sections have no legend, while the other sheets do. Consider reusing the framing legend."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90% (feature renders and exports correctly in all 13 configs; 3 medium and 4 low visual issues, plus 3 design notes)"},
+  "seed_data_creation": "Throwaway leader test_elev10993 created and deleted (verified 401 on login).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Results URL params: lt=len,depth,turn (top), lm=len,depth,turn (mid, turn straight/left/right), lb=len,depth (bottom). Open /results via pushState+popstate after login. PDF on web: Menu (menu-button) > export-pdf-button creates iframe[data-testid=pdf-print-frame]. Stub print with a MutationObserver that sets iframe.contentWindow.print, then read contentDocument for the h2 headers and SVGs."
+}

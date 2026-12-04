@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-na
 import Svg, { Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 
 import { DeckPlan } from "@/src/deck";
-import { buildDrawing, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
+import { buildDrawing, footingCoord, footingPoints, Layer, legendEntries, Prim } from "@/src/diagram";
+import { buildElevation, VIEW_TITLE, View as ElevView } from "@/src/elevation";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -29,7 +30,34 @@ export function DeckDiagram({ plan, initialLayer = "framing", layers: only }: { 
         </View>
       )}
       <View style={s.canvas}>
-        <Svg width={svgW} height={svgH} viewBox={`0 0 ${vbW} ${vbH}`}>
+        <Drawing vbW={vbW} vbH={vbH} prims={prims} width={svgW} height={svgH} />
+      </View>
+      {layer === "framing" &&
+        (["front", "side"] as ElevView[]).map((v) => {
+          const d = buildElevation(plan, v, colors);
+          return (
+            <View key={v} style={s.canvas} testID={`elevation-${v}`}>
+              <Text style={s.elevTitle}>{VIEW_TITLE[v]}</Text>
+              <Drawing {...d} width={svgW} height={Math.min(svgW * (d.vbH / d.vbW), 420)} />
+            </View>
+          );
+        })}
+      <View style={s.legend}>
+        {legendEntries(plan, layer, colors).map((e) => (
+          <View key={e.label} style={s.legendItem}>
+            <View style={[s.swatch, { backgroundColor: e.swatch }, e.thin && s.swatchThin]} />
+            <Text style={s.legendText}>{e.label}</Text>
+          </View>
+        ))}
+      </View>
+      {layer === "footing" && <FootingTable plan={plan} attached={plan.input.attached} />}
+    </View>
+  );
+}
+
+function Drawing({ vbW, vbH, prims, width, height }: { vbW: number; vbH: number; prims: Prim[]; width: number; height: number }) {
+  return (
+        <Svg width={width} height={height} viewBox={`0 0 ${vbW} ${vbH}`}>
           {prims.map((p, i) => {
             switch (p.t) {
               case "line":
@@ -47,17 +75,6 @@ export function DeckDiagram({ plan, initialLayer = "framing", layers: only }: { 
             }
           })}
         </Svg>
-      </View>
-      <View style={s.legend}>
-        {legendEntries(plan, layer, colors).map((e) => (
-          <View key={e.label} style={s.legendItem}>
-            <View style={[s.swatch, { backgroundColor: e.swatch }, e.thin && s.swatchThin]} />
-            <Text style={s.legendText}>{e.label}</Text>
-          </View>
-        ))}
-      </View>
-      {layer === "footing" && <FootingTable plan={plan} attached={plan.input.attached} />}
-    </View>
   );
 }
 
@@ -108,5 +125,6 @@ const useStyles = makeStyles((c) => ({
   head: { fontFamily: fonts.textBold, fontSize: 12, color: c.diagramMuted, letterSpacing: 1 },
   right: { textAlign: "right" },
   bold: { fontFamily: fonts.textBold },
+  elevTitle: { alignSelf: "flex-start", marginLeft: 18, marginTop: 8, fontFamily: fonts.textBold, fontSize: 12, letterSpacing: 1, color: c.diagramMuted },
   legendText: { fontFamily: fonts.text, fontSize: 12, color: c.onDiagram },
 }));
