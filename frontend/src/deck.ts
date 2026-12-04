@@ -718,6 +718,13 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   const frames = sections.map((s) => frameSection(s, joistSpacing, maxSpanIn, s.name === "main" && frontWing ? 0 : BEAM_INSET_IN));
   const beamSize = Math.max(...frames.map((f) => f.postBayIn)) / 12 > 6 ? "(2) 2x10" : "(2) 2x8";
   const postSize = heightIn > 72 ? "6x6" : "4x4";
+  // Low decks: a beam dropped under the joists may not clear grade (decking 1" + joist + beam, 6" min clearance).
+  const actual = (sz: string) => ({ "6": 5.5, "8": 7.25, "10": 9.25, "12": 11.25 })[sz.match(/2x(\d+)/)?.[1] ?? "8"] ?? 7.25;
+  const beamBottom = heightIn - 1 - actual(joistSize) - actual(beamSize);
+  if (beamBottom < 6)
+    warnings.push(
+      `Low deck: a ${beamSize} beam dropped under ${joistSize} joists ends ${beamBottom < 0 ? `${ftIn(-beamBottom)} below grade` : `only ${ftIn(Math.max(beamBottom, 0))} above grade`}. Use a flush beam (joists hung in hangers off the beam face) or dig the beam/footings in with 6" ground clearance.`,
+    );
   // Beam ends / posts that fall in an angled corner move in to where the beam meets the angled rim.
   for (const f of frames) {
     for (const p of f.posts) {

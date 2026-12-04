@@ -4,7 +4,9 @@ import type { Prim } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 
 export type View = "front" | "side";
-export const VIEW_TITLE: Record<View, string> = { front: "FRONT ELEVATION", side: "SIDE ELEVATION (HOUSE AT LEFT)" };
+// The side view draws the house wall only for a ledger-attached deck (a wraparound's side section hides it).
+const showsHouse = (plan: DeckPlan) => plan.input.attached && plan.input.shape !== "corner";
+export const viewTitle = (plan: DeckPlan, v: View) => (v === "front" ? "FRONT ELEVATION" : showsHouse(plan) ? "SIDE ELEVATION (HOUSE AT LEFT)" : "SIDE ELEVATION");
 
 const EARTH = "rgba(120,100,80,0.18)"; // soil band, reads on light and dark backgrounds
 const DECK_T = 1; // decking thickness (in)
@@ -24,7 +26,7 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
   const jBot = jTop - jd;
   const bBot = jBot - bd;
   const deckColor = plan.finish?.frame.hex ?? c.diagramFrame;
-  const houseWall = view === "side" && i.attached && i.shape !== "corner";
+  const houseWall = view === "side" && showsHouse(plan);
 
   // Horizontal extents: deck, stairs, landings, plus room for the house wall.
   const st = plan.stairs;
@@ -53,10 +55,10 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
 
   // Posts on footings; one per distinct position in this view.
   const diamond = i.footing === "diamond";
-  const postAt = (hh: number, z: number) => {
-    if (diamond) box(hh - 7, hh + 7, -2, 6, c.diagramStairs);
-    else box(hh - 6, hh + 6, -FOOT_D, 0, c.diagramStairs);
-    box(hh - pw / 2, hh + pw / 2, 0, z, c.info);
+  const footingAt = (hh: number) => (diamond ? box(hh - 7, hh + 7, -2, 6, c.diagramStairs) : box(hh - 6, hh + 6, -FOOT_D, 0, c.diagramStairs));
+  const postAt = (hh: number, z: number, w = pw) => {
+    footingAt(hh);
+    box(hh - w / 2, hh + w / 2, 0, z, c.info);
   };
   const seen = new Set<number>();
   plan.frames.forEach((f) =>
@@ -149,8 +151,17 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
       const xs = l.corners.map(h);
       const [lo, hi] = [Math.min(...xs), Math.max(...xs)];
       if (l.heightIn <= 1) return box(lo, hi, 0, 4, c.diagramStairs); // pad at grade
-      box(lo, hi, l.heightIn - DECK_T - 7.25, l.heightIn, c.diagramFill);
-      [lo + 2, hi - 2].forEach((x) => box(x - 1.75, x + 1.75, 0, l.heightIn - DECK_T - 7.25, c.info));
+      const lBot = l.heightIn - DECK_T - 7.25;
+      box(lo, hi, lBot, l.heightIn, c.diagramFill);
+      box(lo, hi, l.heightIn - DECK_T, l.heightIn, deckColor);
+      [lo + 2, hi - 2].forEach((x) => postAt(x, lBot, 3.5)); // landing posts on their own footings
+      if (st.rail) {
+        // Landing guard: top + bottom rail and balusters across the landing, posts at both ends.
+        line(lo, l.heightIn + RAIL_H, hi, l.heightIn + RAIL_H, railColor, u * 0.9);
+        line(lo, l.heightIn + 3.5, hi, l.heightIn + 3.5, railColor, u * 0.5);
+        for (let x = lo + 5; x < hi - 2; x += 5) line(x, l.heightIn + 3.5, x, l.heightIn + RAIL_H, railColor, u * 0.25);
+        [lo + 1.75, hi - 1.75].forEach((x) => box(x - 1.75, x + 1.75, lBot, l.heightIn + RAIL_H + 2, railColor, u * 0.2));
+      }
     });
   }
 
@@ -168,6 +179,9 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
 
   // Callouts
   text((hMin + hMax) / 2, zTop + u * 1, `${plan.joistSize} joists @ ${i.joistSpacing}" OC · ${plan.beamSize} beam · ${plan.postSize} posts · ${diamond ? "Diamond Pier footings" : '12" x 36" footings'}`, u * 2.6);
+  if (bBot < 6) {
+    P.push({ t: "text", x: X((hMin + hMax) / 2), y: Y(zBot) + pad * 0.2, text: "LOW DECK: BEAM WON'T CLEAR GRADE · USE A FLUSH BEAM", size: u * 2.6, fill: c.error });
+  }
   text(hMin - pad * 0.5, u * 1.5, "GRADE", u * 2.4);
   return { vbW, vbH, prims: P };
 }

@@ -4,7 +4,7 @@ import Svg, { Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 
 import { DeckPlan } from "@/src/deck";
 import { buildDrawing, footingCoord, footingPoints, Layer, legendEntries, Prim } from "@/src/diagram";
-import { buildElevation, VIEW_TITLE, View as ElevView } from "@/src/elevation";
+import { buildElevation, viewTitle, View as ElevView } from "@/src/elevation";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -37,7 +37,7 @@ export function DeckDiagram({ plan, initialLayer = "framing", layers: only }: { 
           const d = buildElevation(plan, v, colors);
           return (
             <View key={v} style={s.canvas} testID={`elevation-${v}`}>
-              <Text style={s.elevTitle}>{VIEW_TITLE[v]}</Text>
+              <Text style={s.elevTitle}>{viewTitle(plan, v)}</Text>
               <Drawing {...d} width={svgW} height={Math.min(svgW * (d.vbH / d.vbW), 420)} />
             </View>
           );
