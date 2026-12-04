@@ -1,6 +1,6 @@
 // Front and side elevations of the framing (posts, beams, joists, decking, railing, stairs), shared by screen and PDF.
 import { DeckPlan, ftIn, Pt } from "@/src/deck";
-import type { LegendEntry, Prim } from "@/src/diagram";
+import { footingPoints, type LegendEntry, type Prim } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 
 export type View = "front" | "side";
@@ -28,6 +28,7 @@ export function elevationLegend(plan: DeckPlan, c: ThemeColors): LegendEntry[] {
   out.push({ swatch: c.diagramStairs, label: `${i.footing === "diamond" ? "Diamond Pier footings" : '12" x 36" concrete footings'}${plan.stairs ? " · stair treads & landing pads" : ""}` });
   if (plan.rail || plan.stairs?.rail) out.push({ swatch: c.success, label: "Railing, stair rail & landing guards" });
   out.push({ swatch: EARTH, label: "Soil below grade" });
+  if (plan.stairs?.landings.some((l) => l.heightIn > 1)) out.push({ swatch: c.info, thin: true, label: "#n under a landing post = footing number in the footing table" });
   return out;
 }
 
@@ -170,7 +171,6 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
       const lBot = l.heightIn - DECK_T - 7.25;
       box(lo, hi, lBot, l.heightIn, c.diagramFill);
       box(lo, hi, l.heightIn - DECK_T, l.heightIn, deckColor);
-      [lo + 2, hi - 2].forEach((x) => postAt(x, lBot, 3.5)); // landing posts on their own footings
       if (st.rail) {
         // Landing guard: top + bottom rail and balusters across the landing, posts at both ends.
         line(lo, l.heightIn + RAIL_H, hi, l.heightIn + RAIL_H, railColor, u * 0.9);
@@ -178,6 +178,31 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
         for (let x = lo + 5; x < hi - 2; x += 5) line(x, l.heightIn + 3.5, x, l.heightIn + RAIL_H, railColor, u * 0.25);
         [lo + 1.75, hi - 1.75].forEach((x) => box(x - 1.75, x + 1.75, lBot, l.heightIn + RAIL_H + 2, railColor, u * 0.2));
       }
+    });
+  }
+
+  // Landing posts on their own footings, numbered to match the footing table (footings that line up share a label).
+  if (st?.landings.length) {
+    const groups = new Map<number, { hh: number; top: number; nums: number[] }>();
+    footingPoints(plan)
+      .filter((f) => f.kind === "landing")
+      .forEach((f) => {
+        const l = st.landings.find((q) => {
+          const xs = q.corners.map((p) => p.x);
+          const ys = q.corners.map((p) => p.y);
+          return f.x >= Math.min(...xs) - 1 && f.x <= Math.max(...xs) + 1 && f.y >= Math.min(...ys) - 1 && f.y <= Math.max(...ys) + 1;
+        });
+        if (!l || l.heightIn <= 1) return;
+        const hh = h(f);
+        const k = Math.round(hh);
+        const g = groups.get(k) ?? { hh, top: l.heightIn - DECK_T - 7.25, nums: [] };
+        g.top = Math.max(g.top, l.heightIn - DECK_T - 7.25);
+        g.nums.push(f.n);
+        groups.set(k, g);
+      });
+    groups.forEach((g) => {
+      postAt(g.hh, g.top, 3.5);
+      P.push({ t: "text", x: X(g.hh), y: Y(diamond ? -2 : -FOOT_D) + u * 3.6, text: g.nums.map((n) => `#${n}`).join(" "), size: u * 2.8, fill: c.info });
     });
   }
 

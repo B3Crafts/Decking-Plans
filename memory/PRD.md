@@ -120,3 +120,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Framing tab + PDF now include FRONT and SIDE elevations (src/elevation.ts): grade, footings, posts, beams, rim/joists, ledger+house wall, decking, railing, stair profiles/landings, height & length dims (Dec 2026).
 - Elevations: landing guards + landing post footings; side title shows "(HOUSE AT LEFT)" only when house drawn; low-deck warning (beam bottom <6" above grade) in plan warnings + red note on elevations (Dec 2026).
 - Elevation color key (elevationLegend) under front/side views in app (testID elevation-legend) and under each elevation sheet in PDF (Dec 2026).
+- Elevations: landing posts drawn at actual landing footing positions and labeled #n to match the footing table; key entry explains (Dec 2026).
