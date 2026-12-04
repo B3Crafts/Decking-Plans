@@ -119,3 +119,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Wraparound deck shape (sh=corner): main deck ledgered on back wall at y=wd, side section (free, own beams) along house side wall; wp side-left/side-right picks the house corner; ww=side width, wd=length along side wall. House hatching generalized to any house edge (Dec 2026).
 - Framing tab + PDF now include FRONT and SIDE elevations (src/elevation.ts): grade, footings, posts, beams, rim/joists, ledger+house wall, decking, railing, stair profiles/landings, height & length dims (Dec 2026).
 - Elevations: landing guards + landing post footings; side title shows "(HOUSE AT LEFT)" only when house drawn; low-deck warning (beam bottom <6" above grade) in plan warnings + red note on elevations (Dec 2026).
+- Elevation color key (elevationLegend) under front/side views in app (testID elevation-legend) and under each elevation sheet in PDF (Dec 2026).

@@ -4,7 +4,7 @@ import Svg, { Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
 
 import { DeckPlan } from "@/src/deck";
 import { buildDrawing, footingCoord, footingPoints, Layer, legendEntries, Prim } from "@/src/diagram";
-import { buildElevation, viewTitle, View as ElevView } from "@/src/elevation";
+import { buildElevation, elevationLegend, viewTitle, View as ElevView } from "@/src/elevation";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
 
@@ -42,7 +42,19 @@ export function DeckDiagram({ plan, initialLayer = "framing", layers: only }: { 
             </View>
           );
         })}
+      {layer === "framing" && (
+        <View style={s.legend} testID="elevation-legend">
+          <Text style={[s.elevTitle, s.keyTitle]}>ELEVATION KEY</Text>
+          {elevationLegend(plan, colors).map((e) => (
+            <View key={e.label} style={s.legendItem}>
+              <View style={[s.swatch, { backgroundColor: e.swatch }, s.swatchBorder]} />
+              <Text style={s.legendText}>{e.label}</Text>
+            </View>
+          ))}
+        </View>
+      )}
       <View style={s.legend}>
+        {layer === "framing" && <Text style={[s.elevTitle, s.keyTitle]}>TOP-DOWN PLAN KEY</Text>}
         {legendEntries(plan, layer, colors).map((e) => (
           <View key={e.label} style={s.legendItem}>
             <View style={[s.swatch, { backgroundColor: e.swatch }, e.thin && s.swatchThin]} />
@@ -116,6 +128,7 @@ const useStyles = makeStyles((c) => ({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 8 },
   swatch: { width: 16, height: 10, borderRadius: 2 },
   swatchThin: { height: 3 },
+  swatchBorder: { borderWidth: StyleSheet.hairlineWidth, borderColor: c.onDiagram },
   table: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border, padding: 16, paddingTop: 12, backgroundColor: c.diagram },
   note: { fontFamily: fonts.text, fontSize: 12, color: c.onDiagram, lineHeight: 17, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 36, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.border },
@@ -126,5 +139,6 @@ const useStyles = makeStyles((c) => ({
   right: { textAlign: "right" },
   bold: { fontFamily: fonts.textBold },
   elevTitle: { alignSelf: "flex-start", marginLeft: 18, marginTop: 8, fontFamily: fonts.textBold, fontSize: 12, letterSpacing: 1, color: c.diagramMuted },
+  keyTitle: { marginLeft: 0, marginTop: 0 },
   legendText: { fontFamily: fonts.text, fontSize: 12, color: c.onDiagram },
 }));

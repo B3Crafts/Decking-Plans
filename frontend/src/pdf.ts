@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 
 import { money, orderList, planCost, priceOf, type Prices } from "@/src/pricing";
 import { DeckPlan, ftIn, PATTERN_LABEL } from "@/src/deck";
-import { buildElevation, viewTitle } from "@/src/elevation";
+import { buildElevation, elevationLegend, viewTitle } from "@/src/elevation";
 import { buildDrawing, drawingToSvg, esc, footingCoord, footingPoints, Layer, legendEntries } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 import { finishLabel } from "@/src/trex";
@@ -93,7 +93,9 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
   </header>
   <table class="specs">${specs.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("")}</table>
   ${sheet("framing", "FRAMING PLAN")}
-  ${(["front", "side"] as const).map((v) => `<section class="sheet"><h2>FRAMING · ${viewTitle(plan, v)}</h2><div class="svg">${drawingToSvg(buildElevation(plan, v, c))}</div></section>`).join("")}
+  ${(["front", "side"] as const).map((v) => `<section class="sheet"><h2>FRAMING · ${viewTitle(plan, v)}</h2><div class="svg">${drawingToSvg(buildElevation(plan, v, c))}</div><div class="legend">${elevationLegend(plan, c)
+    .map((e) => `<span><i style="background:${e.swatch};height:10px;outline:1px solid #0A0A0A"></i>${esc(e.label)}</span>`)
+    .join("")}</div></section>`).join("")}
   <div class="page-break"></div>
   ${sheet("decking", "DECKING PLAN")}
   <div class="page-break"></div>

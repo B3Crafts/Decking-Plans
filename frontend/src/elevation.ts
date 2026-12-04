@@ -1,6 +1,6 @@
 // Front and side elevations of the framing (posts, beams, joists, decking, railing, stairs), shared by screen and PDF.
 import { DeckPlan, ftIn, Pt } from "@/src/deck";
-import type { Prim } from "@/src/diagram";
+import type { LegendEntry, Prim } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 
 export type View = "front" | "side";
@@ -14,6 +14,22 @@ const RAIL_H = 36;
 const FOOT_D = 36; // 12" dia x 36" footing, matches the material list
 const ACTUAL: Record<string, number> = { "6": 5.5, "8": 7.25, "10": 9.25, "12": 11.25 };
 const depthOf = (size: string) => ACTUAL[size.match(/2x(\d+)/)?.[1] ?? "8"] ?? 7.25;
+
+// Colour key for the front and side views (same swatches the drawing uses).
+export function elevationLegend(plan: DeckPlan, c: ThemeColors): LegendEntry[] {
+  const i = plan.input;
+  const out: LegendEntry[] = [
+    { swatch: plan.finish?.frame.hex ?? c.diagramFrame, label: plan.finish ? `Decking · ${plan.finish.frame.name}` : "Decking" },
+    { swatch: c.diagramFill, label: `Joists / rim · ${plan.joistSize}` },
+    { swatch: c.diagramMuted, label: `Beam · ${plan.beamSize}` },
+  ];
+  if (i.attached && plan.frames.some((f) => f.s.support === "ledger")) out.push({ swatch: c.brand, label: "Ledger (bolted to house)" });
+  out.push({ swatch: c.info, label: `Posts · ${plan.postSize}` });
+  out.push({ swatch: c.diagramStairs, label: `${i.footing === "diamond" ? "Diamond Pier footings" : '12" x 36" concrete footings'}${plan.stairs ? " · stair treads & landing pads" : ""}` });
+  if (plan.rail || plan.stairs?.rail) out.push({ swatch: c.success, label: "Railing, stair rail & landing guards" });
+  out.push({ swatch: EARTH, label: "Soil below grade" });
+  return out;
+}
 
 export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
   const i = plan.input;
