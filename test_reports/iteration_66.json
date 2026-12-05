@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the wraparound (sh=corner) cross-framed side section on web at 390x844 with a throwaway leader account (deleted afterwards), plus node unit tests of deck.ts and diagram.ts. Working: framing for side-right and side-left (mirror). Main joists run front-back from the back-wall ledger. Side joists run left-right from a side-wall ledger drawn only along wd. The side beam runs front-back 1' in from the outer edge with 4 posts. Materials (w=192, wd=120): Ledger board 2 pcs, ledger lags 40, joist hangers 27, 14 x 12' joists (13 + doubled end joist), 18 x 8' side joists, rim 3, beam plies 6, posts 7. The wraparound warning shows. Decking: main boards run left-right, side boards run front-back, and the square-edge divider sits at the seam on both mirrors, with no extra breaker in the 16' main field. Footings: 7 rows match the drawing and the side footings sit on the side beam. Elevations and drainage (rx=1, not re=1) render correctly. PDF export works (7 sections, 6 SVGs, wraparound text). Regression: rect 24' and L side-right composite each have 1 breaker; U and Double Wing unit tests pass (480/480), as do landing_world_grid 535/535, beam_inset 31/31 and angled_corners 86/86. 2 bugs found: (1) side-section composite column boards longer than 20' with no breaker; (2) a misleading 'Field over 20': 0 breaker line(s)' warning on every composite wraparound.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Decking (composite) - wraparound side section", "issue": "Side-section column boards run the full wd+D length with no breaker. Example URL: columns are 252.8\" (21'1\"), but composite boards max out at 20' (COMPOSITE_MAX_IN=240). Material list orders grooved-20 x17, which is too short, and the drawing shows no breaker. With ww=wd=D=240 the columns reach 469\". Breakers only split the main rows (segCount uses rowSecs only); the colSecs loop (deck.ts ~907-921) never splits columns. Wood is fine (it splices with BOARD_LENGTH_FT).", "testID": "diagram-layer-decking", "priority": "HIGH"},
+      {"component": "results-warnings", "issue": "Every composite wraparound shows 'Field over 20': 0 breaker line(s) added with doubled joists below.' (seen on the example URL in the UI). Cause: deck.ts:935 checks breakers.length, and the seam divider board is pushed into breakers. It should check segCount > 1 (or keep dividers separate). Also fires on diagonal/herringbone wraparounds.", "testID": "results-warnings", "priority": "MEDIUM"},
+      {"component": "Footing legend/table (side-left)", "issue": "The 0,0 text 'line of the side section's back edge x main deck's left edge' only fits side-right. On side-left, (0,0) is the side section's real back-left corner, and the main deck's left edge is at x=ww. diagram.ts:343, DeckDiagram.tsx:99", "testID": "footing-table", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/wraparound_cross.test.mjs"],
+  "action_items": [
+    "Composite wraparound: split side-section column boards longer than 20' with a left-right breaker (plus a doubled side joist under it, i.e. breakerJoists) and include it in the breaker material run.",
+    "deck.ts:935: base the 'Field over 20'' warning on segCount-1 > 0 (or column breakers), not on breakers.length, which includes the seam divider.",
+    "Optional: make the side-left 0,0 description match that layout.",
+    "Optional: the ledger line reads '2x10 x 16' | 2 pcs' for 16' + 10' runs. Could list the 10' side ledger as its own length."
+  ],
+  "critical_code_review_comments": [
+    "deck.ts is 1298 lines (well over 700): split framing/decking/stairs/materials into modules.",
+    "squareEdgePieces adds +10% to the piece count, so a single 11.5' divider orders 2 x 16' breaker boards. This is the same on every shape, so it is a pricing nit, not a regression.",
+    "tests/unit/footing_build.cjs cannot transpile pdf.ts (pricing.ts imports expo-router/react/session), so board_pattern, footing_layout and landing_pattern tests no longer run. angled_corners_edge has 2 failures (12x12 max cuts / diamond area); these look like stale expectations after the 'leave 1' straight edge' limit."
+  ],
+  "updated_files": ["/app/tests/unit/wraparound_cross.test.mjs (new)"],
+  "success_rate": {"backend": "N/A", "frontend": "~92% (47/51 wraparound unit assertions; all UI flows render, 2 real bugs)"},
+  "seed_data_creation": "Throwaway leader test_wrap11199 registered with promo KrummBoys and deleted via /api/auth/delete-account (login now 401).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "RainEscape URL param is rx=1 (not re=1). Unit tests: node tests/unit/build.cjs && node tests/unit/wraparound_cross.test.mjs (4 current FAILs = the 2 bugs, on both mirrors). Login on /login, then open /results via history.pushState + popstate. Layer tabs: diagram-layer-{framing|decking|footing|drainage}. Materials: material-{key}. PDF: menu-button then export-pdf-button; stub iframe print with a MutationObserver.",
+  "rca_of_issue": "Long side columns: in calculateDeck the breaker segmentation uses fieldLen over rowSecs only, and the column-board loop over colSecs measures runs with coverY([cs]) minus strips/breakers, with no >240\" split. compositeLen() falls back to 20' for longer runs, which hides the shortfall. Misleading warning: the seam divider is pushed into the same breakers array that drives the 'Field over 20'' warning."
+}

@@ -1,5 +1,5 @@
 // Diagram primitives shared by the on-screen SVG and the PDF export.
-import { clipSegs, cutsAt, cutTri, DeckPlan, ftIn, landingPattern, subtract, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
+import { clipSegs, cutsAt, cutTri, DeckPlan, FramePlan, frameToReal, ftIn, landingPattern, subtract, Landing, LANDING_FRAME_IN, landingDeckRows, landingHung, MAX_POST_SPACING_IN, Pt, TREAD_RUN_IN } from "@/src/deck";
 import type { ThemeColors } from "@/src/theme";
 
 export type Layer = "framing" | "decking" | "footing" | "drainage";
@@ -50,6 +50,13 @@ export function footingPoints(plan: DeckPlan): Footing[] {
     }
   });
   return [...seen.values()].sort((a, b) => a.y - b.y || a.x - b.x).map((f, i) => ({ ...f, n: i + 1 }));
+}
+
+// Real-coordinate beam pieces at framing-space position y, split around angled corners.
+function beamSegs(f: FramePlan, y: number, tris: Pt[][]): [Pt, Pt][] {
+  const at = frameToReal(f, 0, y);
+  const cut = f.cross ? cutsAt(tris, false, at.x) : cutsAt(tris, true, y);
+  return subtract([[f.ts.x, f.ts.x + f.ts.w]], cut).map(([a, b]) => [frameToReal(f, a, y), frameToReal(f, b, y)]);
 }
 
 export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
@@ -185,36 +192,50 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
       plan.composite.angleStrips.forEach((q) => poly(q, c.diagramFrame, c.onDiagram, u * 0.3));
       plan.composite.breakers.forEach((r) => rect(r.x, r.y, r.w, r.d, c.brandPrimary, c.onDiagram, u * 0.3));
     }
-    plan.rowLines.forEach((r) => line(r.x0, r.y, r.x1, r.y, c.diagramMuted, u * 0.25));
+    plan.rowLines.forEach((r) => (r.vertical ? line(r.y, r.x0, r.y, r.x1, c.diagramMuted, u * 0.25) : line(r.x0, r.y, r.x1, r.y, c.diagramMuted, u * 0.25)));
     st?.landings.forEach((l) => landingBoards(l, !!plan.composite));
   } else if (layer === "footing") {
     // Beam lines faint for reference; numbered footings on top.
-    for (const f of plan.frames) f.beamYs.forEach((y) => subtract([[f.s.x, f.s.x + f.s.w]], cutsAt(tris, true, y)).forEach(([a, b]) => line(a, y, b, y, c.diagramMuted, u * 0.5, dash)));
+    for (const f of plan.frames) f.beamYs.forEach((y) => beamSegs(f, y, tris).forEach(([a, b]) => line(a.x, a.y, b.x, b.y, c.diagramMuted, u * 0.5, dash)));
   } else if (layer === "drainage") {
     // Trex RainEscape: a trough in every joist bay sloping away from the support, draining to a downspout + gutter at the low edge.
     for (const f of plan.frames) {
-      const y0 = f.s.y;
-      const y1 = f.s.y + f.s.d;
+      // Drawn in framing space (troughs along the joists) and mapped to the plan; M maps (across, along).
+      const M = (a: number, b: number) => frameToReal(f, a, b);
+      const seg = (a0: number, b0: number, a1: number, b1: number) => {
+        const p = M(a0, b0);
+        const q = M(a1, b1);
+        return { x0: p.x, y0: p.y, x1: q.x, y1: q.y };
+      };
+      const y0 = f.ts.y;
+      const y1 = f.ts.y + f.ts.d;
       for (let k = 0; k + 1 < f.joistXs.length; k++) {
         const xa = f.joistXs[k];
         const xb = f.joistXs[k + 1];
         const cx = (xa + xb) / 2;
         const bay = Math.max(0, xb - xa - 1.5);
-        clipSegs([{ x0: cx, y0, x1: cx, y1 }], tris).forEach((g) => {
+        clipSegs([seg(cx, y0, cx, y1)], tris).forEach((g) => {
           line(g.x0, g.y0, g.x1, g.y1, WATER, bay);
-          // Flow arrow down the bay, head at the low end.
-          const len = g.y1 - g.y0;
+          // Flow arrow down the bay, head at the low end (framing-space b runs from the support outward).
+          const bOf = (p: { x: number; y: number }) => (!f.cross ? p.y : f.s.flip ? 2 * f.s.x + f.s.w - p.x : p.x);
+          const [g0, g1] = [bOf({ x: g.x0, y: g.y0 }), bOf({ x: g.x1, y: g.y1 })].sort((m, n) => m - n);
+          const len = g1 - g0;
           const ah = Math.min(bay * 0.45, len * 0.12, u * 3);
-          line(cx, g.y0 + len * 0.18, cx, g.y1 - len * 0.18, WATER_LINE, u * 0.7);
-          poly([{ x: cx - ah, y: g.y1 - len * 0.18 - ah * 1.4 }, { x: cx + ah, y: g.y1 - len * 0.18 - ah * 1.4 }, { x: cx, y: g.y1 - len * 0.18 }], WATER_LINE);
+          const s0 = seg(cx, g0 + len * 0.18, cx, g1 - len * 0.18);
+          line(s0.x0, s0.y0, s0.x1, s0.y1, WATER_LINE, u * 0.7);
+          poly([M(cx - ah, g1 - len * 0.18 - ah * 1.4), M(cx + ah, g1 - len * 0.18 - ah * 1.4), M(cx, g1 - len * 0.18)], WATER_LINE);
           // Downspout where the trough drains.
-          rect(cx - bay * 0.3, g.y1 - u * 2.6, bay * 0.6, u * 2.2, WATER_LINE, c.onDiagram, u * 0.2);
+          poly([M(cx - bay * 0.3, g1 - u * 2.6), M(cx + bay * 0.3, g1 - u * 2.6), M(cx + bay * 0.3, g1 - u * 0.4), M(cx - bay * 0.3, g1 - u * 0.4)], WATER_LINE);
         });
       }
-      f.joistXs.forEach((x) => clipSegs([{ x0: x, y0, x1: x, y1 }], tris).forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.onDiagram, u * 0.4)));
+      f.joistXs.forEach((x) => clipSegs([seg(x, y0, x, y1)], tris).forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.onDiagram, u * 0.4)));
       // Gutter (by others) along the low edge.
-      subtract([[f.s.x, f.s.x + f.s.w]], cutsAt(tris, true, y1 - 0.5)).forEach(([a, b]) => line(a, y1 + u * 1.6, b, y1 + u * 1.6, WATER_LINE, u * 1.6));
-      if (f.s.d > u * 20) text(f.s.x + f.s.w / 2, y0 + f.s.d * 0.5, `SLOPE 1/4" PER FT`, u * 3.4);
+      beamSegs(f, y1 - 0.5, tris).forEach(([a, b]) => {
+        const p = M(f.cross ? a.y : a.x, y1 + u * 1.6);
+        const q = M(f.cross ? b.y : b.x, y1 + u * 1.6);
+        line(p.x, p.y, q.x, q.y, WATER_LINE, u * 1.6);
+      });
+      if (f.ts.d > u * 20) text(f.s.x + f.s.w / 2, f.s.y + f.s.d * 0.5, `SLOPE 1/4" PER FT`, u * 3.4, f.cross ? -90 : undefined);
     }
   } else {
     st?.landings.forEach(landingJoists);
@@ -223,9 +244,22 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
     plan.composite?.breakerJoists.forEach((j) => rect(j.x - 1.5, j.y0, 3, j.y1 - j.y0, c.brandSecondary, c.onDiagram, u * 0.2));
     for (const f of plan.frames) {
       // Joists and beams stop at angled corners.
-      f.joistXs.forEach((x) => clipSegs([{ x0: x, y0: f.s.y, x1: x, y1: f.s.y + f.s.d }], tris).forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.onDiagram, u * 0.5)));
-      if (f.s.support !== "free") rect(f.s.x, f.s.y - u * 0.8, f.s.w, u * 1.6, c.onDiagram);
-      f.beamYs.forEach((y) => subtract([[f.s.x, f.s.x + f.s.w]], cutsAt(tris, true, y)).forEach(([a, b]) => rect(a - u, y - u * 1.2, b - a + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3)));
+      f.joistXs.forEach((x) => {
+        const p = frameToReal(f, x, f.ts.y);
+        const q = frameToReal(f, x, f.ts.y + f.ts.d);
+        clipSegs([{ x0: p.x, y0: p.y, x1: q.x, y1: q.y }], tris).forEach((g) => line(g.x0, g.y0, g.x1, g.y1, c.onDiagram, u * 0.5));
+      });
+      if (f.s.support !== "free") {
+        // Ledger / header on the supported side (a wraparound side ledger covers only the house wall).
+        const len = f.s.ledgerIn ?? f.ts.w;
+        if (!f.cross) rect(f.s.x, f.s.y - u * 0.8, len, u * 1.6, c.onDiagram);
+        else rect((f.s.flip ? f.s.x + f.s.w : f.s.x) - u * 0.8, f.s.y, u * 1.6, len, c.onDiagram);
+      }
+      f.beamYs.forEach((y) =>
+        beamSegs(f, y, tris).forEach(([a, b]) =>
+          f.cross ? rect(a.x - u * 1.2, a.y - u, u * 2.4, b.y - a.y + u * 2, c.brand, c.onDiagram, u * 0.3) : rect(a.x - u, a.y - u * 1.2, b.x - a.x + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3),
+        ),
+      );
       f.posts.forEach((p) => rect(p.x - drawPost / 2, p.y - drawPost / 2, drawPost, drawPost, c.info));
     }
   }
@@ -306,7 +340,7 @@ export function legendEntries(plan: DeckPlan, layer: Layer, theme: ThemeColors):
     const landing = fs.filter((f) => f.kind === "landing").length;
     out.push({ swatch: c.info, label: `Footing / post center (${fs.length - landing} deck${landing ? `, ${landing} landing` : ""})` });
     out.push({ swatch: c.diagramMuted, thin: true, label: "Beam line" });
-    out.push({ swatch: c.error, thin: true, label: plan.input.shape === "corner" ? "0,0 = back-left corner of the overall outline (line of the side section's back edge × main deck's left edge)" : "0,0 = back-left corner of deck" });
+    out.push({ swatch: c.error, thin: true, label: plan.input.shape === "corner" ? plan.input.wingPos === "side-left" ? "0,0 = back-left corner of the side section" : "0,0 = back-left corner of the overall outline (line of the side section's back edge × main deck's left edge)" : "0,0 = back-left corner of deck" });
     return out;
   }
   if (layer === "framing") {

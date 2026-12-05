@@ -143,7 +143,9 @@ export function encodeLandings(l: StairLandings) {
   };
 }
 
-export type Section = Rect & { name: "main" | "wing" | "wing2"; support: "ledger" | "hung" | "free" };
+// cross: joists run left-right (off a side house wall) instead of front-back; flip: the house wall is on the section's right side.
+// ledgerIn: ledger length when only part of the supported side is on the house.
+export type Section = Rect & { name: "main" | "wing" | "wing2"; support: "ledger" | "hung" | "free"; cross?: boolean; flip?: boolean; ledgerIn?: number };
 export type Edge = { key: string; label: string; a: Pt; b: Pt; out: Pt; house: boolean; len: number; vertical: boolean };
 
 const DIRS = { front: { x: 0, y: 1 }, back: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -174,14 +176,15 @@ export function deckShape(i: ShapeInput) {
     poly = [{ x: 0, y: 0 }, { x: R, y: 0 }, { x: R, y: d2 }, { x: ww + W, y: d2 }, { x: ww + W, y: D }, { x: ww, y: D }, { x: ww, y: wd }, { x: 0, y: wd }];
   } else if (i.shape === "corner") {
     // Wraps around an outside corner of the house: main deck on the back wall (ledger at y = wd),
-    // side section runs along the house side wall and past the corner (freestanding, joists parallel to that wall).
+    // side section runs along the house side wall and past the corner, its joists perpendicular to that wall
+    // (ledger on the side wall; past the corner they hang from the main deck's doubled end joist).
     main.y = wd;
     if (i.wingPos === "side-left") {
       main.x = ww;
-      wing = { name: "wing", x: 0, y: 0, w: ww, d: wd + D, support: "free" };
+      wing = { name: "wing", x: 0, y: 0, w: ww, d: wd + D, support: attached ? "ledger" : "free", cross: true, flip: true, ledgerIn: wd };
       poly = [{ x: 0, y: 0 }, { x: ww, y: 0 }, { x: ww, y: wd }, { x: ww + W, y: wd }, { x: ww + W, y: wd + D }, { x: 0, y: wd + D }];
     } else {
-      wing = { name: "wing", x: W, y: 0, w: ww, d: wd + D, support: "free" };
+      wing = { name: "wing", x: W, y: 0, w: ww, d: wd + D, support: attached ? "ledger" : "free", cross: true, ledgerIn: wd };
       poly = [{ x: 0, y: wd }, { x: W, y: wd }, { x: W, y: 0 }, { x: W + ww, y: 0 }, { x: W + ww, y: wd + D }, { x: 0, y: wd + D }];
     }
   } else if (isL) {
@@ -349,7 +352,7 @@ export function ftIn(inches: number) {
 // ---------- types ----------
 export type MaterialItem = { key: string; name: string; spec: string; qty: number; unit: string };
 export type MaterialGroup = { title: string; items: MaterialItem[] };
-export type RowLine = { y: number; x0: number; x1: number };
+export type RowLine = { y: number; x0: number; x1: number; vertical?: boolean }; // vertical: line at x = y running x0..x1 in y
 export type Seg = { x0: number; y0: number; x1: number; y1: number };
 
 // Board edges at 45° (slope s = ±1: y - s*x = c) clipped to a rect, spaced one board apart on a global grid.
@@ -385,7 +388,11 @@ export type StairPlan = {
   rail: { lines: [Pt, Pt][]; posts: Pt[] } | null; // stair handrails + landing guards (plan view)
 };
 
-export type FramePlan = { s: Section; spanCount: number; span: number; joistXs: number[]; beamYs: number[]; posts: Pt[]; postBayIn: number; inset: number };
+// Framing is laid out in "framing space": joistXs are positions across the joists, beamYs positions along them, over ts.
+// For normal sections ts = s (joists run front-back); for cross sections the axes are swapped (see frameToReal).
+export type FramePlan = { s: Section; ts: Rect; cross: boolean; spanCount: number; span: number; joistXs: number[]; beamYs: number[]; posts: Pt[]; postBayIn: number; inset: number };
+export const frameToReal = (f: FramePlan, a: number, b: number): Pt =>
+  !f.cross ? { x: a, y: b } : { x: f.s.flip ? 2 * f.s.x + f.s.w - b : b, y: a };
 
 export type DeckPlan = {
   input: DeckInput;
@@ -414,7 +421,9 @@ export type DeckPlan = {
 // Front beam (and its posts) sits 1' back from the outer edge; joists overhang it.
 const BEAM_INSET_IN = 12;
 
-function frameSection(s: Section, spacing: number, maxSpanIn: number, insetIn: number): FramePlan {
+function frameSection(real: Section, spacing: number, maxSpanIn: number, insetIn: number): FramePlan {
+  const cross = !!real.cross;
+  const s = cross ? { ...real, x: real.y, y: real.x, w: real.d, d: real.w } : real;
   const inset = s.d - insetIn >= 24 ? insetIn : 0;
   const reach = s.d - inset;
   const spanCount = Math.max(1, Math.ceil(reach / maxSpanIn));
@@ -426,8 +435,9 @@ function frameSection(s: Section, spacing: number, maxSpanIn: number, insetIn: n
   joistXs.push(s.x + s.w);
   const bays = Math.max(1, Math.ceil(s.w / MAX_POST_SPACING_IN));
   const postXs = Array.from({ length: bays + 1 }, (_, k) => s.x + (k * s.w) / bays);
-  const posts = beamYs.flatMap((y) => postXs.map((x) => ({ x, y })));
-  return { s, spanCount, span, joistXs, beamYs, posts, postBayIn: s.w / bays, inset };
+  const f: FramePlan = { s: real, ts: { x: s.x, y: s.y, w: s.w, d: s.d }, cross, spanCount, span, joistXs, beamYs, posts: [], postBayIn: s.w / bays, inset };
+  f.posts = beamYs.flatMap((y) => postXs.map((x) => frameToReal(f, x, y)));
+  return f;
 }
 
 const add = (p: Pt, v: Pt, k = 1): Pt => ({ x: p.x + v.x * k, y: p.y + v.y * k });
@@ -728,12 +738,15 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   // Beam ends / posts that fall in an angled corner move in to where the beam meets the angled rim.
   for (const f of frames) {
     for (const p of f.posts) {
-      const at = cutsAt(cutTris, true, p.y);
-      if (!at.some(([a, b]) => p.x >= a - 0.01 && p.x <= b + 0.01)) continue;
-      const beam = subtract([[f.s.x, f.s.x + f.s.w]], at);
+      // Beams run along x (normal) or y (cross sections).
+      const [along, at0] = f.cross ? (["y", p.x] as const) : (["x", p.y] as const);
+      const at = cutsAt(cutTris, !f.cross, at0);
+      const v = p[along];
+      if (!at.some(([a, b]) => v >= a - 0.01 && v <= b + 0.01)) continue;
+      const beam = subtract([[f.ts.x, f.ts.x + f.ts.w]], at);
       if (!beam.length) continue;
       const ends = beam.flatMap(([a, b]) => [a, b]);
-      p.x = ends.reduce((m, e) => (Math.abs(e - p.x) < Math.abs(m - p.x) ? e : m), ends[0]);
+      p[along] = ends.reduce((m, e) => (Math.abs(e - v) < Math.abs(m - v) ? e : m), ends[0]);
     }
   }
   const postCount = new Set(frames.flatMap((f) => f.posts.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`))).size; // shared corner posts count once
@@ -756,18 +769,30 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     const lastFt = lumberLen((f.span + f.inset) / 12);
     if (f.spanCount > 1) joistByFt[ft] = (joistByFt[ft] ?? 0) + f.joistXs.length * (f.spanCount - 1);
     joistByFt[lastFt] = (joistByFt[lastFt] ?? 0) + f.joistXs.length;
-    rimPieces += pieces16(f.s.w) * (f.s.support === "free" ? 2 : 1);
+    rimPieces += pieces16(f.ts.w) * (f.s.support === "free" ? 2 : 1);
     if (f.s.support === "ledger") {
-      ledgerPieces += pieces16(f.s.w);
-      ledgerLags += Math.ceil(f.s.w / 16) * 2;
+      const len = f.s.ledgerIn ?? f.ts.w;
+      ledgerPieces += pieces16(len);
+      ledgerLags += Math.ceil(len / 16) * 2;
     }
-    if (f.s.support === "hung") headerPieces += pieces16(f.s.w);
+    if (f.s.support === "hung") headerPieces += pieces16(f.ts.w);
     if (f.s.support !== "free") hangers += Math.max(0, f.joistXs.length - 2);
-    beamPieces += f.beamYs.length * 2 * pieces16(f.s.w);
+    beamPieces += f.beamYs.length * 2 * pieces16(f.ts.w);
     ties += f.joistXs.length * f.beamYs.length;
     if (f.span > 96) blocking += (f.joistXs.length - 1) * f.spanCount;
   }
-  const joistsAt = (y: number) => sum(frames.filter((f) => y > f.s.y && y < f.s.y + f.s.d).map((f) => f.joistXs.length));
+  // Wraparound side joists past the house corner hang from the main deck's end joist: double it.
+  const crossFrame = frames.find((f) => f.cross && f.s.support === "ledger");
+  if (crossFrame) {
+    const mainF = frames.find((f) => f.s.name === "main")!;
+    const ft = lumberLen((mainF.span * mainF.spanCount + mainF.inset) / 12);
+    joistByFt[ft] = (joistByFt[ft] ?? 0) + 1;
+    warnings.push(`Wraparound: side-section joists run perpendicular to the house side wall on a ${ftIn(crossFrame.s.ledgerIn ?? 0)} ledger; past the house corner they hang from the main deck's doubled end joist.`);
+  }
+  // Joists crossed by a board row (rows run along x; cross sections take column boards instead).
+  const joistsAt = (y: number) => sum(frames.filter((f) => !f.cross && y > f.s.y && y < f.s.y + f.s.d).map((f) => f.joistXs.length));
+  const rowSecs = sections.filter((s) => !s.cross);
+  const colSecs = sections.filter((s) => s.cross);
 
   // Trex RainEscape under-deck drainage: one HDPE trough per joist bay (12' or 16', never spliced longer),
   // a downspout where each trough drains, 4" butyl tape over every joist + the perimeter, caulk along the house.
@@ -833,21 +858,46 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
         : { x: Math.min(e.a.x, e.b.x), y: e.out.y === 1 ? e.a.y - f : e.a.y, w: e.len, d: f },
     );
     // Breakers split any field run longer than 20'
-    const fieldLen = totalW - 2 * (f + GAP);
+    // Measured over the row sections only (a wraparound side section has its own column boards).
+    const rx0 = Math.min(...rowSecs.map((r) => r.x));
+    const fieldLen = Math.max(...rowSecs.map((r) => r.x + r.w)) - rx0 - 2 * (f + GAP);
     const segCount = patterned ? 1 : Math.max(1, Math.ceil(fieldLen / COMPOSITE_MAX_IN)); // angled boards: no breakers
     const segLen = (fieldLen - (segCount - 1) * (f + 2 * GAP)) / segCount;
     const breakers: Rect[] = [];
     const breakerJoists: { x: number; y0: number; y1: number }[] = [];
     for (let k = 0; k < segCount - 1; k++) {
-      const bx = f + GAP + (k + 1) * segLen + k * (f + 2 * GAP) + GAP;
+      const bx = rx0 + f + GAP + (k + 1) * segLen + k * (f + 2 * GAP) + GAP;
       const cx = bx + f / 2;
       const cuts = strips.filter((st) => cx > st.x && cx < st.x + st.w).map((st): Iv => [st.y - GAP, st.y + st.d + GAP]);
-      subtract(coverY(sections, cx), [...cuts, ...cutsAt(fieldTris, false, cx)]).forEach(([y0, y1]) => breakers.push({ x: bx, y: y0, w: f, d: y1 - y0 }));
+      subtract(coverY(rowSecs, cx), [...cuts, ...cutsAt(fieldTris, false, cx)]).forEach(([y0, y1]) => breakers.push({ x: bx, y: y0, w: f, d: y1 - y0 }));
       for (const fr of frames) {
-        if (cx > fr.s.x && cx < fr.s.x + fr.s.w) {
+        if (!fr.cross && cx > fr.s.x && cx < fr.s.x + fr.s.w) {
           breakerJoistCount += 2 * fr.spanCount;
           breakerJoists.push({ x: bx - 1.5, y0: fr.s.y, y1: fr.s.y + fr.s.d }, { x: bx + f + 1.5, y0: fr.s.y, y1: fr.s.y + fr.s.d });
         }
+      }
+    }
+    // Divider board where the main rows butt into a cross section's column boards.
+    for (const cs of colSecs) {
+      const seamX = cs.flip ? cs.x + cs.w - f : cs.x;
+      const ys = merge(rowSecs.filter((r) => (cs.flip ? r.x === cs.x + cs.w : r.x + r.w === cs.x)).map((r): Iv => [r.y, r.y + r.d]));
+      subtract(ys, strips.filter((st) => seamX + f / 2 > st.x && seamX + f / 2 < st.x + st.w).map((st): Iv => [st.y - GAP, st.y + st.d + GAP])).forEach(([y0, y1]) =>
+        breakers.push({ x: seamX, y: y0, w: f, d: y1 - y0 }),
+      );
+    }
+    // Side-section columns longer than 20' get cross breakers (with a doubled joist each side, parallel to the joists).
+    let colBreakLines = 0;
+    for (const cs of colSecs) {
+      const runLen = cs.d - 2 * (f + GAP);
+      const n = patterned ? 1 : Math.max(1, Math.ceil(runLen / COMPOSITE_MAX_IN));
+      const seg = (runLen - (n - 1) * (f + 2 * GAP)) / n;
+      for (let k = 0; k < n - 1; k++) {
+        const by = cs.y + f + GAP + (k + 1) * seg + k * (f + 2 * GAP) + GAP;
+        const yc = by + f / 2;
+        const cuts = [...strips, ...breakers].filter((st) => yc > st.y && yc < st.y + st.d).map((st): Iv => [st.x - GAP, st.x + st.w + GAP]);
+        subtract([[cs.x, cs.x + cs.w]], [...cuts, ...cutsAt(fieldTris, true, yc)]).forEach(([x0, x1]) => breakers.push({ x: x0, y: by, w: x1 - x0, d: f }));
+        breakerJoistCount += 2;
+        colBreakLines++;
       }
     }
     // Grooved field rows between frame strips and breakers
@@ -859,7 +909,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       const y0 = yStart + r * pitch;
       const yc = y0 + pitch / 2;
       const cuts = [...strips, ...breakers].filter((st) => yc > st.y && yc < st.y + st.d).map((st): Iv => [st.x - GAP, st.x + st.w + GAP]);
-      const iv = subtract(coverX(sections, yc), [...cuts, ...cutsAt(fieldTris, true, yc)]).filter(([a, b]) => b - a > 1);
+      const iv = subtract(coverX(rowSecs, yc), [...cuts, ...cutsAt(fieldTris, true, yc)]).filter(([a, b]) => b - a > 1);
       for (const [a, b] of iv) {
         const ft = compositeLen((b - a) / 12);
         groovedByFt[ft] = (groovedByFt[ft] ?? 0) + 1;
@@ -868,6 +918,22 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       crossings += joistsAt(yc);
     }
     boardRows = rows;
+    // Column boards on cross sections (run front-back, across their left-right joists).
+    for (const cs of colSecs) {
+      const fr = frames.find((q) => q.s === cs)!;
+      for (let x0 = cs.x; x0 < cs.x + cs.w - 1; x0 += pitch) {
+        const xc = x0 + pitch / 2;
+        const cuts = [...strips, ...breakers].filter((st) => xc > st.x && xc < st.x + st.w).map((st): Iv => [st.y - GAP, st.y + st.d + GAP]);
+        const iv = subtract(coverY([cs], xc), [...cuts, ...cutsAt(fieldTris, false, xc)]).filter(([a, b]) => b - a > 1);
+        for (const [a, b] of iv) {
+          const ft = compositeLen((b - a) / 12);
+          groovedByFt[ft] = (groovedByFt[ft] ?? 0) + 1;
+          if (x0 > cs.x) rowLines.push({ y: x0, x0: a, x1: b, vertical: true });
+        }
+        if (iv.length) crossings += fr.joistXs.length;
+        boardRows++;
+      }
+    }
     const breakerRuns = breakers.map((b) => b.d);
     const clips = Math.ceil(crossings * 1.05);
     const squareScrews = Math.ceil(((sum(exposedRuns) + sum(breakerRuns)) / 16) * 2 * 1.05);
@@ -881,7 +947,8 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       { key: "clips", name: "Hidden fasteners", spec: `Grooved-edge clips (${clips} ct)`, qty: Math.ceil(clips / 90), unit: "box" },
       { key: "screws", name: "Composite screws", spec: `Square-edge face screws (${squareScrews} ct)`, qty: Math.ceil(squareScrews / 350), unit: "box" },
     ];
-    if (breakers.length) warnings.push(`Field over 20': ${segCount - 1} breaker line(s) added with doubled joists below.`);
+    const breakLines = segCount - 1 + colBreakLines;
+    if (breakLines > 0) warnings.push(`Field over 20': ${breakLines} breaker line(s) added with doubled joists below.`);
     composite = { frameW: f, strips, angleStrips, breakers, breakerJoists };
   } else {
     const rows = Math.ceil(totalD / pitch);
@@ -890,12 +957,22 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     for (let r = 0; r < rows; r++) {
       const y0 = r * pitch;
       const yc = Math.min(y0 + pitch / 2, totalD - 0.01);
-      const iv = subtract(coverX(sections, yc), cutsAt(cutTris, true, yc));
+      const iv = subtract(coverX(rowSecs, yc), cutsAt(cutTris, true, yc));
       boards += sum(iv.map(([a, b]) => Math.ceil((b - a) / 12 / BOARD_LENGTH_FT)));
       crossings += joistsAt(yc);
       if (r > 0) iv.forEach(([a, b]) => rowLines.push({ y: y0, x0: a, x1: b }));
     }
     boardRows = rows;
+    for (const cs of colSecs) {
+      const fr = frames.find((q) => q.s === cs)!;
+      for (let x0 = cs.x; x0 < cs.x + cs.w - 1; x0 += pitch) {
+        const iv = subtract(coverY([cs], x0 + pitch / 2), cutsAt(cutTris, false, x0 + pitch / 2));
+        boards += sum(iv.map(([a, b]) => Math.ceil((b - a) / 12 / BOARD_LENGTH_FT)));
+        if (iv.length) crossings += fr.joistXs.length;
+        if (x0 > cs.x) iv.forEach(([a, b]) => rowLines.push({ y: x0, x0: a, x1: b, vertical: true }));
+        boardRows++;
+      }
+    }
     const screws = Math.ceil(crossings * 2 * 1.05);
     deckingItems = [
       { key: "boards", name: "Deck boards", spec: `5/4x6 wood deck board x ${BOARD_LENGTH_FT}' (+10%)`, qty: Math.ceil(boards * 1.1), unit: "pcs" },
@@ -922,7 +999,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     for (let k = 1; k < bands; k++) {
       const x = k * bandW;
       for (const fr of frames) {
-        if (x <= fr.s.x || x >= fr.s.x + fr.s.w) continue;
+        if (fr.cross || x <= fr.s.x || x >= fr.s.x + fr.s.w) continue;
         seams.push({ x0: x, y0: fr.s.y, x1: x, y1: fr.s.y + fr.s.d });
         seamJoists.push({ x: x - 1.5, y0: fr.s.y, y1: fr.s.y + fr.s.d }, { x: x + 1.5, y0: fr.s.y, y1: fr.s.y + fr.s.d });
         breakerJoistCount += 2 * fr.spanCount;
@@ -1152,7 +1229,7 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     angleRimByFt[ft] = (angleRimByFt[ft] ?? 0) + 1;
   });
   const angleRimItems = Object.entries(angleRimByFt).map(([ft, n]) => ({ key: `angle-rim-${ft}`, name: "Angled rim joists", spec: `${joistSize} x ${ft}' (45° corner)`, qty: n, unit: "pcs" }));
-  const skewHangers = sum(cuts.map((t) => sum(frames.map((f) => f.joistXs.filter((x) => x > Math.min(t.a.x, t.b.x) + 0.5 && x < Math.max(t.a.x, t.b.x) - 0.5 && x > f.s.x && x < f.s.x + f.s.w && t.v.y >= f.s.y - 0.01 && t.v.y <= f.s.y + f.s.d + 0.01).length))));
+  const skewHangers = sum(cuts.map((t) => sum(frames.filter((f) => !f.cross).map((f) => f.joistXs.filter((x) => x > Math.min(t.a.x, t.b.x) + 0.5 && x < Math.max(t.a.x, t.b.x) - 0.5 && x > f.s.x && x < f.s.x + f.s.w && t.v.y >= f.s.y - 0.01 && t.v.y <= f.s.y + f.s.d + 0.01).length))));
   cuts.forEach((t) => {
     const want = input.corners?.[t.idx] ?? 0;
     if (want > t.c + 0.5) warnings.push(`${t.label} angled corner limited to ${ftIn(t.c)} (leaves at least 1' of straight edge on each side).`);

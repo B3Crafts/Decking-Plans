@@ -1,5 +1,5 @@
 // Front and side elevations of the framing (posts, beams, joists, decking, railing, stairs), shared by screen and PDF.
-import { DeckPlan, ftIn, Pt } from "@/src/deck";
+import { DeckPlan, frameToReal, ftIn, Pt } from "@/src/deck";
 import { footingPoints, type LegendEntry, type Prim } from "@/src/diagram";
 import type { ThemeColors } from "@/src/theme";
 
@@ -88,14 +88,22 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
   );
 
   plan.frames.forEach((f) => {
-    const s = f.s;
-    if (view === "front") {
-      if (f.beamYs.length) box(s.x, s.x + s.w, bBot, jBot, c.diagramMuted); // beam face
-      box(s.x, s.x + s.w, jBot, jTop, c.diagramFill); // rim joist
+    // A cross section (joists running left-right) shows its joist profile in the front view and its rim in the side view.
+    const profile = (view === "side") !== f.cross;
+    const real = (b: number) => (!f.cross ? b : frameToReal(f, 0, b).x); // framing "along" coordinate → this view's h
+    const [r0, r1] = [real(f.ts.y), real(f.ts.y + f.ts.d)].sort((m, n) => m - n);
+    const [a0, a1] = [f.ts.x, f.ts.x + f.ts.w];
+    if (!profile) {
+      if (f.beamYs.length) box(a0, a1, bBot, jBot, c.diagramMuted); // beam face
+      box(a0, a1, jBot, jTop, c.diagramFill); // rim joist
     } else {
-      box(s.y, s.y + s.d, jBot, jTop, c.diagramFill); // joist side
-      f.beamYs.forEach((y) => box(y - 1.5, y + 1.5, bBot, jBot, c.diagramMuted)); // beam ends (2-ply)
-      if (s.support === "ledger") box(s.y - 1.5, s.y, jBot, jTop, c.brand); // ledger
+      box(r0, r1, jBot, jTop, c.diagramFill); // joist side
+      f.beamYs.forEach((y) => box(real(y) - 1.5, real(y) + 1.5, bBot, jBot, c.diagramMuted)); // beam ends (2-ply)
+      if (f.s.support === "ledger") {
+        const at = real(f.ts.y);
+        const out = f.cross && f.s.flip ? 1.5 : -1.5;
+        box(at, at + out, jBot, jTop, c.brand); // ledger
+      }
     }
   });
   // Decking surface across the full outline in this view

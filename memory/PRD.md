@@ -121,3 +121,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Elevations: landing guards + landing post footings; side title shows "(HOUSE AT LEFT)" only when house drawn; low-deck warning (beam bottom <6" above grade) in plan warnings + red note on elevations (Dec 2026).
 - Elevation color key (elevationLegend) under front/side views in app (testID elevation-legend) and under each elevation sheet in PDF (Dec 2026).
 - Elevations: landing posts drawn at actual landing footing positions and labeled #n to match the footing table; key entry explains (Dec 2026).
+- Wraparound side section now framed with joists perpendicular to the house side wall (Section.cross/flip/ledgerIn, FramePlan.ts + frameToReal); side ledger = length along house; main end joist doubled; side decking runs front-back (vertical rowLines) with a square-edge divider at the seam (composite). Framing/footing/drainage/elevations all handle cross frames (Dec 2026).

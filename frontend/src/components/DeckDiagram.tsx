@@ -96,7 +96,7 @@ function FootingTable({ plan, attached }: { plan: DeckPlan; attached: boolean })
   return (
     <View style={s.table} testID="footing-table">
       <Text style={s.note}>
-        To post centers from the back-left corner{plan.input.shape === "corner" ? " of the overall outline, where the side section's back edge and the main deck's left edge lines meet" : attached ? " at the house" : ""} (0,0). X runs left to right, Y runs out toward the front. Negative X is left of the corner.
+        To post centers from the back-left corner{plan.input.shape === "corner" ? (plan.input.wingPos === "side-left" ? " of the side section" : " of the overall outline, where the side section's back edge and the main deck's left edge lines meet") : attached ? " at the house" : ""} (0,0). X runs left to right, Y runs out toward the front. Negative X is left of the corner.
       </Text>
       <View style={[s.row, s.headRow]}>
         <Text style={[s.cell, s.num, s.head]}>#</Text>
