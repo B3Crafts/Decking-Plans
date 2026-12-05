@@ -459,7 +459,11 @@ export default function InputScreen() {
               )}
             </View>
           ) : (
-            <Segmented testID="seg-shape" label="Deck shape" value={shape} onChange={resetCorners(setShape)} columns={2} options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }, { label: "U-shape", value: "u" }, { label: "Double Wing", value: "wrap" }, { label: "Wraparound", value: "corner" }]} />
+            <Segmented testID="seg-shape" label="Deck shape" value={shape as Shape | "custom"}
+              onChange={(v) => v !== "custom" && resetCorners(setShape)(v)} // "Custom" is a placeholder for now: tapping it does nothing
+              columns={2}
+              options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }, { label: "U-shape", value: "u" }, { label: "Double Wing", value: "wrap" }, { label: "Wraparound", value: "corner" }, { label: "Custom", value: "custom" }]}
+            />
           )}
           <DimInput testID="input-width" label={hasWing ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
           <DimInput testID="input-depth" label={hasWing ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
