@@ -89,7 +89,7 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
 
   // House hatching
   // Hatches lean along each house wall on its outward side; a wraparound keeps them off the deck at the inside corner.
-  const inner = plan.input.shape === "corner";
+  const inner = plan.input.shape === "corner" || plan.input.shape === "custom";
   for (const e of edges.filter((x) => x.house)) {
     const t = { x: (e.b.x - e.a.x) / e.len, y: (e.b.y - e.a.y) / e.len };
     const [from, to] = inner ? [0, e.len - pad * 0.5] : [-u * 4, e.len + u * 4];

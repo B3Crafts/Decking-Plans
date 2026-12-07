@@ -1,9 +1,10 @@
+import { customGeometry, type CustomSide } from "@/src/custom-shape";
 import type { Finish } from "@/src/trex";
 // Deck framing + material calculator (imperial, rectangular & L-shaped decks).
 // Simplified prescriptive rules; always verify with local building codes.
 
-export type Shape = "rect" | "l" | "u" | "wrap" | "corner"; // u = two front wings, wrap = two side wings, corner = wraps around a house corner
-export const SHAPE_LABEL: Record<Shape, string> = { rect: "Rectangle", l: "L-shape", u: "U-shape", wrap: "Double Wing", corner: "Wraparound" };
+export type Shape = "rect" | "l" | "u" | "wrap" | "corner" | "custom"; // u = two front wings, wrap = two side wings, corner = wraps around a house corner
+export const SHAPE_LABEL: Record<Shape, string> = { rect: "Rectangle", l: "L-shape", u: "U-shape", wrap: "Double Wing", corner: "Wraparound", custom: "Custom" };
 export type WingPos = "front-left" | "front-right" | "side-left" | "side-right";
 export type JoistSize = "2x8" | "2x10" | "2x12";
 export type Railing = "none" | "wood" | "aluminum";
@@ -22,6 +23,7 @@ export type ShapeInput = {
   wing2DepthIn?: number;
   attached: boolean; // ledger-attached to house vs freestanding
   corners?: Record<number, number>; // outer corner index (see cornerOptions) -> 45° cut length along each side (in)
+  custom?: CustomSide[]; // custom shape: every side with its following turn and house flag
 };
 
 // ---------- angled corners ----------
@@ -145,7 +147,7 @@ export function encodeLandings(l: StairLandings) {
 
 // cross: joists run left-right (off a side house wall) instead of front-back; flip: the house wall is on the section's right side.
 // ledgerIn: ledger length when only part of the supported side is on the house.
-export type Section = Rect & { name: "main" | "wing" | "wing2"; support: "ledger" | "hung" | "free"; cross?: boolean; flip?: boolean; ledgerIn?: number };
+export type Section = Rect & { name: "main" | "wing" | "wing2" | "part"; support: "ledger" | "hung" | "free"; cross?: boolean; flip?: boolean; ledgerIn?: number };
 export type Edge = { key: string; label: string; a: Pt; b: Pt; out: Pt; house: boolean; len: number; vertical: boolean };
 
 const DIRS = { front: { x: 0, y: 1 }, back: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -153,6 +155,7 @@ const inside = (r: Rect, p: Pt) => p.x >= r.x - 0.01 && p.x <= r.x + r.w + 0.01 
 
 // Main section touches the house along y=0; an optional wing makes the L.
 export function deckShape(i: ShapeInput) {
+  if (i.shape === "custom") return customGeometry(i.custom ?? [], i.attached);
   const { widthIn: W, depthIn: D, attached } = i;
   const ww = i.wingWidthIn;
   const wd = i.wingDepthIn;

@@ -1,0 +1,46 @@
+{
+  "summary": "Tested the Custom Shape Builder on web at 390x844 with a throwaway leader account (it and its saved build were deleted afterwards). Also ran node unit tests in tests/unit/custom_shape.test.mjs (123/123 pass). WORKING: the Custom segment opens custom-shape-editor and hides Width/Depth. The default is a 16'x12' rectangle with side 1 as house. Per side, length, turn chips and House/Remove all work; the last side has no turn chips, 45° sides show '· 45°' with no House chip, and + Add side works. The live sketch draws the red dashed gap while the outline is open. Validation messages appear for not closed, side < 1 ft, no house side when Attached, 45° house side and crossing sides (unit test). A valid outline goes to /colors and then the blueprint. Both direct URLs render: the 45° corner is 20'x12', 232 sq ft, with 1 cut; the CCW L is rotated so the house is at top, 20'x8', 112 sq ft, with stairs on side-3. Framing, decking, footing and drainage layers, elevations, materials and PDF (6 SVGs) work with no page errors. Invalid cs shows results-empty. Saving and then Edit restores sides, turns and house flags. Regression: rect, L, U, Double Wing and Wraparound results render. Existing unit tests are unchanged versus HEAD (the angled_corners_edge 2 fails and wraparound_cross 2 fails are pre-existing). BUGS: 1 HIGH (near-closed outlines make a fake 45° closing side), 1 MEDIUM (a stale hidden house flag), several LOW. No deprecated Expo packages detected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "custom-shape.ts customGeometry: closing side", "issue": "customError accepts gaps up to 1\". customGeometry then uses tracePoints().slice(0,n), so the leftover gap gets folded into the last edge. That edge is classified as diagonal by coordinates (|dx|>0.01 && |dy|>0.01), so it becomes 'SIDE n (45°)' with a tiny cut (c≈0.06-0.6\"). Effects: (1) the side disappears from the stair picker. In the UI with side 3 = 5'7\", stair options were only Side 2 and Side 4, with Side 5 missing. (2) If the closing side is the house wall, house=false, so an Attached deck gets NO ledger and is framed freestanding. Repro: cs=240:R90:0|96:R45:0|68:R45:0|192:R90:0|144:R90:1 gives no house edges, sections ['free'] and no ledger items. Root cause is made worse because DimInput's inches field strips '.', so 45° sides (e.g. 48√2 = 67.88\") can never be entered exactly. Almost every real 45° outline the user enters will hit this.", "testID": "custom-side-N-len-inches / seg-stair-side", "priority": "HIGH"},
+      {"component": "CustomShapeEditor house flag on 45° side", "issue": "If a side is marked House and a turn change then makes it 45°, its House chip is hidden but house stays true. The sketch still draws it thick, and submit shows '45° sides can't be house walls.' with no control to clear it. The only fix is to revert the turn, untoggle House, and re-apply the turn. Reproduced in the UI on side 3.", "testID": "custom-side-3-house", "priority": "MEDIUM"},
+      {"component": "customError message", "issue": "Grammar: \"the last side ends 2' below of where side 1 starts\" ('below of'). Should read 'below where' (keep 'to the right of').", "testID": "custom-shape-error", "priority": "LOW"},
+      {"component": "Stair side picker (custom CCW outline)", "issue": "Options are listed in polygon order after reversal: 'Side 5, Side 4, Side 3, Side 2, Side 6'. They should be sorted by side number.", "testID": "seg-stair-side", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Planner - Custom editor", "issues": [
+        "Sketch side numbers are offset assuming a clockwise walk, so on counter-clockwise outlines they render inside the shape (CustomShapeEditor.tsx:110-112). Flip the offset when the signed area is < 0.",
+        "SvgText side numbers have no fontFamily, so they render in the browser's default serif font.",
+        "Turn/House/Remove chips are 40px tall (below 44); hitSlop is only 2-4px.",
+        "The same error text shows twice: custom-shape-error inside the editor and input-error in the sticky footer."
+      ]},
+      {"screen": "Blueprint - custom framing", "issues": [
+        "Slabs next to the house whose top is a squared 45° corner (for example a chamfer right next to the house wall), and slabs beside a recessed house wall, become separate freestanding 'part' sections with their own posts.",
+        "A second house side facing left/right gets no ledger: houseTop only counts top-facing edges. This may be acceptable, but the main agent should confirm the intent."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/unit/custom_shape.test.mjs", "/app/tests/unit/build.cjs"],
+  "action_items": [
+    "HIGH: In customGeometry, classify edges by their entered heading (sideHeadings) rather than by coordinates. Also snap or distribute the closure gap so axis-aligned sides stay axis-aligned, or have the last point land exactly on the start. Then the closing side keeps its key 'side-n', its house flag and its stair eligibility. Also allow decimal inches (or 1/8\") in DimInput for custom sides, or auto-compute 45° lengths.",
+    "MEDIUM: Clear side.house when a turn change makes that side 45° (in CustomShapeEditor set()/planner), or keep the House chip visible so the user can untoggle it.",
+    "LOW: Fix 'below of where' wording in customError.",
+    "LOW: Sort custom stair-side options by side number.",
+    "LOW: Offset sketch labels by winding direction, set fontFamily on SvgText, raise chip minHeight to 44, and show the custom error only once."
+  ],
+  "critical_code_review_comments": [
+    "custom-shape.ts:94 drops the final traced point, so any closure error is silently absorbed into the last edge (the root cause of the HIGH bug).",
+    "custom-shape.ts:123 decides diagonals by coordinates, while customError:86 checks 45° by heading. The two can disagree for near-closed outlines.",
+    "planner.tsx:479 shows the editor error only after the submit tap (error ? customErr : null). After that it updates live, which is fine."
+  ],
+  "updated_files": ["/app/tests/unit/build.cjs (added custom-shape to the transpile list; regex now allows '-')", "/app/tests/unit/custom_shape.test.mjs (new)"],
+  "success_rate": {"backend": "N/A", "frontend": "~85% (all listed flows work; 1 HIGH geometry bug on near-closed 45° outlines, 1 MEDIUM UX bug)"},
+  "seed_data_creation": "Throwaway leader test_cs1796676441 (promo KrummBoys) and 1 build 'TEST_Custom CCW L'. Both deleted (build by id, then account via delete-account).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the unit tests with: node tests/unit/build.cjs && node tests/unit/custom_shape.test.mjs. The near-closure repro is cs=240:R90:0|96:R45:0|68:R45:0|192:R90:0|144:R90:1 (it should have a house edge and a ledger). In the UI, entering 45° outlines with integer inches (5'8\") shows the problem through the stair picker missing the last side. Pre-existing fails, not from this feature: angled_corners_edge (2) and wraparound_cross (2). board_pattern, footing_layout and landing_pattern need footing_build.cjs.",
+  "rca_of_issue": "Near-closed outline: tracePoints gives n+1 points, and the last one is off from the start by up to 1\" (allowed by customError). customGeometry keeps only the first n points, so the last edge runs from p[n-1] to p[0] and picks up the gap as both a dx and a dy. The diag test treats it as 45°, so house=false and key='angle-side-n'. The stair picker filters out 'angle' keys and ledger detection misses it. Mitigation: use the headings for edge orientation and correct the points (for example, set the shared coordinate of axis-aligned edges from their neighbours) before snapping."
+}

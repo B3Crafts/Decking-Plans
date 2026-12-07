@@ -5,7 +5,7 @@ import type { ThemeColors } from "@/src/theme";
 
 export type View = "front" | "side";
 // The side view draws the house wall only for a ledger-attached deck (a wraparound's side section hides it).
-const showsHouse = (plan: DeckPlan) => plan.input.attached && plan.input.shape !== "corner";
+const showsHouse = (plan: DeckPlan) => plan.input.attached && plan.input.shape !== "corner" && plan.input.shape !== "custom";
 export const viewTitle = (plan: DeckPlan, v: View) => (v === "front" ? "FRONT ELEVATION" : showsHouse(plan) ? "SIDE ELEVATION (HOUSE AT LEFT)" : "SIDE ELEVATION");
 
 const EARTH = "rgba(120,100,80,0.18)"; // soil band, reads on light and dark backgrounds

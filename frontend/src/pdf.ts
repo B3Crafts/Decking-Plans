@@ -33,12 +33,12 @@ export function blueprintHtml(plan: DeckPlan, c: ThemeColors, customer?: string,
         .join("")}</div>
     </section>`;
   const footings = footingPoints(plan);
-  const origin = i.shape === "corner" ? "back-left corner of the overall deck outline" : i.attached ? "back-left corner of the deck at the house (ledger line)" : "back-left corner of the deck";
+  const origin = i.shape === "custom" ? "top-left corner of the outline's bounding box (house wall at the top)" : i.shape === "corner" ? "back-left corner of the overall deck outline" : i.attached ? "back-left corner of the deck at the house (ledger line)" : "back-left corner of the deck";
   const footingRows = footings
     .map((f) => `<tr><td><b>${f.n}</b></td><td>${f.kind === "deck" ? "Deck" : "Landing"}</td><td>${footingCoord(f.x)}</td><td>${footingCoord(f.y)}</td></tr>`)
     .join("");
   const specs = [
-    ["Shape", i.shape === "l" ? `L-shape (wing ${i.wingPos.replace("-", " ")})` : i.shape === "u" ? `U-shape (left wing ${ftIn(i.wingWidthIn)} x ${ftIn(i.wingDepthIn)}, right wing ${ftIn(i.wing2WidthIn ?? 0)} x ${ftIn(i.wing2DepthIn ?? 0)})` : i.shape === "corner" ? `Wraparound (${i.wingPos === "side-left" ? "left" : "right"} house corner; side ${ftIn(i.wingWidthIn)} wide, runs ${ftIn(i.wingDepthIn)} along the house side wall)` : i.shape === "wrap" ? `Double Wing (left wing ${ftIn(i.wingWidthIn)} x ${ftIn(i.wingDepthIn)}, right wing ${ftIn(i.wing2WidthIn ?? 0)} x ${ftIn(i.wing2DepthIn ?? 0)})` : "Rectangle"],
+    ["Shape", i.shape === "custom" ? `Custom outline (${i.custom?.length ?? 0} sides${i.custom?.some((s) => s.house) ? `, house on side ${i.custom.flatMap((s, k) => (s.house ? [k + 1] : [])).join(", ")}` : ""})` : i.shape === "l" ? `L-shape (wing ${i.wingPos.replace("-", " ")})` : i.shape === "u" ? `U-shape (left wing ${ftIn(i.wingWidthIn)} x ${ftIn(i.wingDepthIn)}, right wing ${ftIn(i.wing2WidthIn ?? 0)} x ${ftIn(i.wing2DepthIn ?? 0)})` : i.shape === "corner" ? `Wraparound (${i.wingPos === "side-left" ? "left" : "right"} house corner; side ${ftIn(i.wingWidthIn)} wide, runs ${ftIn(i.wingDepthIn)} along the house side wall)` : i.shape === "wrap" ? `Double Wing (left wing ${ftIn(i.wingWidthIn)} x ${ftIn(i.wingDepthIn)}, right wing ${ftIn(i.wing2WidthIn ?? 0)} x ${ftIn(i.wing2DepthIn ?? 0)})` : "Rectangle"],
     ["Overall size", `${ftIn(plan.shape.totalW)} x ${ftIn(plan.shape.totalD)}`],
     ["Area", `${plan.areaSqFt.toFixed(1)} sq ft`],
     ["Height", ftIn(i.heightIn)],

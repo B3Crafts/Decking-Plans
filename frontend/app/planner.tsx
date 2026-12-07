@@ -10,6 +10,8 @@ import { TopBar } from "@/src/components/AppMenu";
 import { UnsavedDialog } from "@/src/components/UnsavedDialog";
 import { defaultLandings, fromLandings, LandingFields, landingError, LandingsForm, toLandings } from "@/src/components/LandingFields";
 import { BigButton, Card, DimInput, SectionLabel, Segmented } from "@/src/components/ui";
+import { CustomShapeEditor, fromCustom, toCustom, type EditSide } from "@/src/components/CustomShapeEditor";
+import { customError, DEFAULT_CUSTOM, encodeCustom, parseCustom } from "@/src/custom-shape";
 import { deckShape, encodeCorners, encodeLandings, ftIn, parseCorners, NO_LANDINGS, parseLandings } from "@/src/deck";
 import type { JoistSize, Pattern, Railing, Shape, StairSide, WingPos } from "@/src/deck";
 import { fonts } from "@/src/fonts";
@@ -70,6 +72,7 @@ export default function InputScreen() {
   const [attached, setAttached] = useState(DEFAULTS.attached);
   const [shape, setShape] = useState(DEFAULTS.shape);
   const [corners, setCorners] = useState<Record<number, { ft: string; in: string }>>({}); // angled corner cuts
+  const [customSides, setCustomSides] = useState<EditSide[]>(() => fromCustom(DEFAULT_CUSTOM));
   const { guest, needsPayment, needsFirstPayment, status, user, refresh, authFetch, ackNotice } = useSession();
   const monthly = useSubscription().offerings?.current?.monthly?.product.priceString;
   const fee = monthly ? `${monthly}/month` : "the monthly fee";
@@ -130,7 +133,8 @@ export default function InputScreen() {
     setRainEscape(ep.rx === "1");
     setLandings(fromLandings(parseLandings(ep.lt, ep.lm, ep.lb)));
     setAttached(ep.at === "1");
-    setShape(ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" || ep.sh === "corner" ? ep.sh : "rect");
+    setShape(ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" || ep.sh === "corner" || ep.sh === "custom" ? ep.sh : "rect");
+    setCustomSides(fromCustom(ep.sh === "custom" && parseCustom(ep.cs).length ? parseCustom(ep.cs) : DEFAULT_CUSTOM));
     if (["front-left", "front-right", "side-left", "side-right"].includes(ep.wp)) setWingPos(ep.wp as WingPos);
     if (ep.sh === "l" || ep.sh === "u" || ep.sh === "wrap" || ep.sh === "corner") {
       setWingW(split(ep.ww));
@@ -207,14 +211,19 @@ export default function InputScreen() {
   const isL = shape === "l" && !guest;
   const twoWings = (shape === "u" || shape === "wrap") && !guest;
   const isCorner = shape === "corner" && !guest;
-  const hasWing = isL || twoWings || isCorner;
+  const isCustom = shape === "custom" && !guest;
+  const custom = toCustom(customSides);
+  const customErr = isCustom ? customError(custom, attached) : null;
+  const hasWing = isL || twoWings || isCorner || isCustom;
   const frontWing = shape === "u" || wingPos.startsWith("front");
 
   // Stair locations follow the deck outline (house edges excluded).
   const wing2 = { wing2WidthIn: Math.max(w2w, 1), wing2DepthIn: Math.max(w2d, 1) };
-  const stairEdges = deckEdges({ shape: guest ? "rect" : shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), ...wing2, attached }).filter((e) => !e.house && !e.key.startsWith("angle"));
+  // An unfinished custom outline falls back to a rectangle until it closes.
+  const liveKind = guest || customErr ? "rect" : shape;
+  const stairEdges = deckEdges({ custom, shape: liveKind, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), ...wing2, attached }).filter((e) => !e.house && !e.key.startsWith("angle"));
   const cornerIn: Record<number, number> = Object.fromEntries(Object.entries(corners).map(([k, v]) => [k, toIn(v.ft, v.in)]));
-  const liveShape = deckShape({ shape: guest ? "rect" : shape, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), ...wing2, attached, corners: guest ? {} : cornerIn });
+  const liveShape = deckShape({ custom, shape: liveKind, wingPos, widthIn: Math.max(w, 1), depthIn: Math.max(d, 1), wingWidthIn: Math.max(ww, 1), wingDepthIn: Math.max(wd, 1), ...wing2, attached, corners: guest ? {} : cornerIn });
   const cornerOpts = liveShape.cornerOptions;
   const outlineArea = Math.abs(liveShape.outline.reduce((a, p, k) => { const q = liveShape.outline[(k + 1) % liveShape.outline.length]; return a + p.x * q.y - q.x * p.y; }, 0)) / 2 / 144;
   const resetCorners = <T,>(set: (v: T) => void) => (v: T) => {
@@ -254,8 +263,9 @@ export default function InputScreen() {
   };
 
   const validate = (): string | null => {
-    if (w < 48 || d < 48) return "Width and depth must be at least 4 ft.";
-    if (w > 1200 || d > 1200) return "Max size is 100 ft per side.";
+    if (customErr) return customErr;
+    if (!isCustom && (w < 48 || d < 48)) return "Width and depth must be at least 4 ft.";
+    if (!isCustom && (w > 1200 || d > 1200)) return "Max size is 100 ft per side.";
     if (h < 6) return "Height must be at least 6 in.";
     if (activeStair) {
       const le = landingError(landings, stairWidth);
@@ -269,7 +279,8 @@ export default function InputScreen() {
   const currentParams = (): Record<string, string> => ({
     w: String(w), d: String(d), h: String(h), sp: String(spacing), js: joistSize, bt: boardType, pat: pattern, rl: railing, ft: footing,
     ss: stairValue, spos: stairPos, sw: String(stairWidth), stf: activeStair && stairFrame ? "1" : "0", rx: rainEscape ? "1" : "0", at: attached ? "1" : "0",
-    sh: hasWing ? shape : "rect", wp: isCorner ? (wingPos === "side-left" ? "side-left" : "side-right") : wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest ? "" : encodeCorners(cornerIn),
+    sh: hasWing ? shape : "rect", wp: isCorner ? (wingPos === "side-left" ? "side-left" : "side-right") : wingPos, ww: String(ww), wd: String(wd), w2w: twoWings ? String(w2w) : "", w2d: twoWings ? String(w2d) : "", ch: guest || isCustom ? "" : encodeCorners(cornerIn),
+    cs: isCustom ? encodeCustom(custom) : "",
     ...encodeLandings(activeStair ? toLandings(landings) : NO_LANDINGS),
     // Colours chosen on the colour page travel with a saved build being edited.
     ...(editing ? { dl: ep.dl ?? "", dc: ep.dc ?? "", fc: ep.fc ?? "" } : {}),
@@ -459,14 +470,19 @@ export default function InputScreen() {
               )}
             </View>
           ) : (
-            <Segmented testID="seg-shape" label="Deck shape" value={shape as Shape | "custom"}
-              onChange={(v) => v !== "custom" && resetCorners(setShape)(v)} // "Custom" is a placeholder for now: tapping it does nothing
+            <Segmented testID="seg-shape" label="Deck shape" value={shape}
+              onChange={resetCorners(setShape)}
               columns={2}
               options={[{ label: "Rectangle", value: "rect" }, { label: "L-shape", value: "l" }, { label: "U-shape", value: "u" }, { label: "Double Wing", value: "wrap" }, { label: "Wraparound", value: "corner" }, { label: "Custom", value: "custom" }]}
             />
           )}
+          {isCustom && <CustomShapeEditor sides={customSides} onChange={setCustomSides} error={error ? customErr : null} attached={attached} />}
+          {!isCustom && (
+            <>
           <DimInput testID="input-width" label={hasWing ? "Main width · along house" : "Width · along house"} feet={width.ft} inches={width.in} onFeet={(v) => setWidth({ ...width, ft: v })} onInches={(v) => setWidth({ ...width, in: v })} error={!!error && (w < 48 || w > 1200)} />
           <DimInput testID="input-depth" label={hasWing ? "Main depth · projection" : "Depth · projection"} feet={depth.ft} inches={depth.in} onFeet={(v) => setDepth({ ...depth, ft: v })} onInches={(v) => setDepth({ ...depth, in: v })} error={!!error && (d < 48 || d > 1200)} />
+            </>
+          )}
           <DimInput testID="input-height" label="Height · above grade" feet={height.ft} inches={height.in} onFeet={(v) => setHeight({ ...height, ft: v })} onInches={(v) => setHeight({ ...height, in: v })} error={!!error && h < 6} />
           {isL && (
             <>

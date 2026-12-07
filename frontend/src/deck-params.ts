@@ -1,4 +1,5 @@
 import { calculateDeck, DeckInput, encodeLandings, ftIn, parseCorners, parseLandings, SHAPE_LABEL, StairSide, WingPos } from "@/src/deck";
+import { customError, encodeCustom, parseCustom } from "@/src/custom-shape";
 import { finishFromParams, finishLabel, type Finish } from "@/src/trex";
 
 export type DeckParams = Record<string, string | undefined>;
@@ -28,7 +29,8 @@ export function planFromParams(p: DeckParams, guest: boolean): Plan | null {
     railing: p.rl === "wood" || p.rl === "aluminum" ? p.rl : "none",
     footing: p.ft === "diamond" ? "diamond" : "concrete",
     stairSide: (p.ss || "none") as StairSide,
-    shape: !guest && (p.sh === "l" || p.sh === "u" || p.sh === "wrap" || p.sh === "corner") ? p.sh : "rect",
+    shape: !guest && (p.sh === "l" || p.sh === "u" || p.sh === "wrap" || p.sh === "corner" || p.sh === "custom") ? p.sh : "rect",
+    custom: parseCustom(p.cs),
     wing2WidthIn: Number(p.w2w) || 0,
     wing2DepthIn: Number(p.w2d) || 0,
     wingPos: (["front-left", "front-right", "side-left", "side-right"].includes(p.wp ?? "") ? p.wp : "front-left") as WingPos,
@@ -44,9 +46,11 @@ export function planFromParams(p: DeckParams, guest: boolean): Plan | null {
     pattern: p.pat === "diagonal" || p.pat === "herringbone" ? p.pat : "straight",
   };
   const front = input.wingPos.startsWith("front");
-  const wingOk = input.shape === "rect" || (input.wingWidthIn > 0 && input.wingDepthIn > 0 && (input.shape === "corner" || (front ? input.wingWidthIn < input.widthIn : input.wingDepthIn < input.depthIn)));
+  const wingOk = input.shape === "rect" || input.shape === "custom" || (input.wingWidthIn > 0 && input.wingDepthIn > 0 && (input.shape === "corner" || (front ? input.wingWidthIn < input.widthIn : input.wingDepthIn < input.depthIn)));
+  if (input.shape === "custom" && customError(input.custom ?? [], input.attached)) return null;
+  const sized = input.shape === "custom" || (input.widthIn > 0 && input.depthIn > 0);
   const valid =
-    input.widthIn > 0 && input.depthIn > 0 && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
+    sized && input.heightIn > 0 && wingOk && [12, 16, 24].includes(input.joistSpacing) && ["2x8", "2x10", "2x12"].includes(input.joistSize);
   if (!valid) return null;
   const plan = calculateDeck(input);
   const finish = finishFromParams(p);
@@ -69,7 +73,7 @@ export function saveParams(p: DeckParams, plan: Plan): Record<string, string> {
   const i = plan.input;
   return {
     w: p.w ?? "", d: p.d ?? "", h: p.h ?? "", sp: p.sp ?? "", js: p.js ?? "", bt: p.bt ?? "", rl: p.rl ?? "", ft: p.ft ?? "", ss: p.ss ?? "", spos: p.spos ?? "", sw: p.sw ?? "", stf: p.stf ?? "", rx: p.rx ?? "", at: p.at ?? "",
-    pat: i.pattern ?? "straight", ch: p.ch ?? "", w2w: p.w2w ?? "", w2d: p.w2d ?? "", sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0", ...encodeLandings(i.landings),
+    pat: i.pattern ?? "straight", ch: p.ch ?? "", w2w: p.w2w ?? "", w2d: p.w2d ?? "", sh: p.sh ?? "rect", wp: p.wp ?? "front-left", ww: p.ww ?? "0", wd: p.wd ?? "0", cs: i.shape === "custom" ? encodeCustom(i.custom ?? []) : "", ...encodeLandings(i.landings),
     dl: p.dl ?? "", dc: p.dc ?? "", fc: p.fc ?? "",
   };
 }
