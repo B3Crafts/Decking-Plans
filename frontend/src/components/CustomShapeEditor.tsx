@@ -99,6 +99,9 @@ function Sketch({ sides }: { sides: CustomSide[] }) {
   const vb = `${x0 - pad} ${y0 - pad} ${Math.max(...xs) - x0 + pad * 2} ${Math.max(...ys) - y0 + pad * 2}`;
   const end = pts[pts.length - 1];
   const open = Math.hypot(end.x, end.y) > 1;
+  // (dy, -dx) points outside a clockwise walk; flip it when the outline was walked the other way.
+  const area = pts.reduce((a, p, k) => (k ? a + pts[k - 1].x * p.y - p.x * pts[k - 1].y : a), 0);
+  const side = area < 0 ? -1 : 1;
   return (
     <View style={s.sketch} testID="custom-sketch">
       <Svg width="100%" height={220} viewBox={vb}>
@@ -112,11 +115,11 @@ function Sketch({ sides }: { sides: CustomSide[] }) {
           const a = pts[k];
           const b = pts[k + 1];
           const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-          // Number sits on the outside of a clockwise walk.
-          const nx = ((b.y - a.y) / len) * u * 6;
-          const ny = (-(b.x - a.x) / len) * u * 6;
+          // Number sits just outside the outline.
+          const nx = ((b.y - a.y) / len) * u * 7 * side;
+          const ny = (-(b.x - a.x) / len) * u * 7 * side;
           return (
-            <SvgText key={k} x={(a.x + b.x) / 2 + nx} y={(a.y + b.y) / 2 + ny + u * 2} fontSize={u * 6} fill={c.onDiagram} textAnchor="middle" fontWeight="bold">
+            <SvgText key={k} x={(a.x + b.x) / 2 + nx} y={(a.y + b.y) / 2 + ny + u * 2} fontSize={u * 6} fill={c.onDiagram} textAnchor="middle" fontFamily={fonts.textBold}>
               {k + 1}
             </SvgText>
           );
@@ -135,12 +138,12 @@ const useStyles = makeStyles((c) => ({
   turns: { paddingHorizontal: 16, paddingBottom: 8, gap: 6 },
   turnLabel: { fontFamily: fonts.text, fontSize: 13, color: c.muted },
   turnRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { minHeight: 40, paddingHorizontal: 12, justifyContent: "center", borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  chip: { minHeight: 44, paddingHorizontal: 14, justifyContent: "center", borderRadius: 20, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
   chipOn: { backgroundColor: c.brandPrimary, borderColor: c.brandPrimary },
-  chipText: { fontFamily: fonts.textBold, fontSize: 13, color: c.onSurface },
+  chipText: { fontFamily: fonts.textBold, fontSize: 14, color: c.onSurface },
   chipTextOn: { color: c.onBrandPrimary },
   pressed: { opacity: 0.7 },
-  add: { margin: 16, minHeight: 48, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: c.brand, alignItems: "center", justifyContent: "center" },
+  add: { margin: 16, minHeight: 52, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: c.brand, alignItems: "center", justifyContent: "center" },
   addText: { fontFamily: fonts.textBold, fontSize: 15, color: c.brand },
   error: { fontFamily: fonts.text, fontSize: 13, color: c.error, paddingHorizontal: 16, paddingBottom: 12 },
 }));
