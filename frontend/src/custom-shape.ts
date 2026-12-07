@@ -153,8 +153,9 @@ export function customGeometry(sides: CustomSide[], attached: boolean) {
     return Math.abs(a.y - b.y) < 0.01 && Math.abs(a.x - b.x) > 0.01 ? [{ y: a.y, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x) }] : [];
   });
   const xs = [...new Set(rect.map((p) => p.x))].sort((p, q) => p - q);
-  const houseTop = (y: number, x0: number, x1: number) =>
-    edges.some((e) => e.house && Math.abs(e.a.y - y) < 0.01 && Math.abs(e.b.y - y) < 0.01 && e.out.y === -1 && Math.min(e.a.x, e.b.x) <= x0 + 0.01 && Math.max(e.a.x, e.b.x) >= x1 - 0.01);
+  const houseAt = (y: number, x0: number, x1: number, outY: number) =>
+    edges.some((e) => e.house && Math.abs(e.a.y - y) < 0.01 && Math.abs(e.b.y - y) < 0.01 && e.out.y === outY && Math.min(e.a.x, e.b.x) <= x0 + 0.01 && Math.max(e.a.x, e.b.x) >= x1 - 0.01);
+  const houseTop = (y: number, x0: number, x1: number) => houseAt(y, x0, x1, -1);
   const sections: Section[] = [];
   for (let k = 0; k < xs.length - 1; k++) {
     const [x0, x1] = [xs[k], xs[k + 1]];
@@ -163,17 +164,23 @@ export function customGeometry(sides: CustomSide[], attached: boolean) {
     const ys = hEdges.filter((e) => e.x0 < xm && e.x1 > xm).map((e) => e.y).sort((p, q) => p - q);
     for (let m = 0; m + 1 < ys.length; m += 2) {
       const [y0, y1] = [ys[m], ys[m + 1]];
-      const support: Section["support"] = attached && houseTop(y0, x0, x1) ? "ledger" : "free";
-      const prev = sections.find((s) => Math.abs(s.x + s.w - x0) < 0.01 && Math.abs(s.y - y0) < 0.01 && Math.abs(s.y + s.d - y1) < 0.01 && s.support === support);
+      const top = attached && houseTop(y0, x0, x1);
+      const bottom = attached && houseAt(y1, x0, x1, 1);
+      const support: Section["support"] = top || bottom ? "ledger" : "free";
+      // House on the front edge: a second ledger there (house at the back too), or the deck hangs off it alone (flipped).
+      const extra = top && bottom ? { frontLedger: true } : !top && bottom ? { flipY: true } : {};
+      const prev = sections.find(
+        (s) => Math.abs(s.x + s.w - x0) < 0.01 && Math.abs(s.y - y0) < 0.01 && Math.abs(s.y + s.d - y1) < 0.01 && s.support === support && !!s.frontLedger === !!extra.frontLedger && !!s.flipY === !!extra.flipY,
+      );
       if (prev) prev.w = x1 - prev.x;
-      else sections.push({ name: "part", x: x0, y: y0, w: x1 - x0, d: y1 - y0, support });
+      else sections.push({ name: "part", x: x0, y: y0, w: x1 - x0, d: y1 - y0, support, ...extra });
     }
   }
   // Sections not hung on a back wall but sitting beside a left/right house wall turn their joists to run off that wall
   // (ledger along the shared stretch, measured from the section's back edge), saving a beam line and its footings.
   if (attached)
     sections.forEach((s) => {
-      if (s.support !== "free") return;
+      if (s.support !== "free" || s.flipY) return;
       for (const side of [-1, 1] as const) {
         const x = side === -1 ? s.x : s.x + s.w;
         const e = edges.find((q) => q.house && q.vertical && Math.abs(q.a.x - x) < 0.01 && q.out.x === side && Math.min(q.a.y, q.b.y) <= s.y + 0.5 && Math.max(q.a.y, q.b.y) > s.y + 12);

@@ -129,3 +129,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Custom sketch: side numbers always outside (orientation-aware) in app bold font; editor chips 44px, add button 52px (Dec 2026).
 - Custom sketch labels now "n · length" (ftIn), offset outside; larger sketch padding (Dec 2026).
 - Custom sketch: tap a side (wide invisible hit line or its label) to highlight it and focus that side's feet box (DimInput feetRef) (Dec 2026).
+- Custom footing fixes: front-edge house walls get a ledger (frontLedger / flipY sections); beams lost in 45° sides dropped; long 45° sides (>24") get angled beams 12" in with posts (FramePlan.angled); posts on house walls become beam hangers (warning); near-duplicate posts merged across sections (Dec 2026).

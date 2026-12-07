@@ -90,7 +90,7 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
   plan.frames.forEach((f) => {
     // A cross section (joists running left-right) shows its joist profile in the front view and its rim in the side view.
     const profile = (view === "side") !== f.cross;
-    const real = (b: number) => (!f.cross ? b : frameToReal(f, 0, b).x); // framing "along" coordinate → this view's h
+    const real = (b: number) => (f.cross ? frameToReal(f, 0, b).x : frameToReal(f, 0, b).y); // framing "along" coordinate → this view's h
     const [r0, r1] = [real(f.ts.y), real(f.ts.y + f.ts.d)].sort((m, n) => m - n);
     const [a0, a1] = [f.ts.x, f.ts.x + f.ts.w];
     if (!profile) {
@@ -101,10 +101,16 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
       f.beamYs.forEach((y) => box(real(y) - 1.5, real(y) + 1.5, bBot, jBot, c.diagramMuted)); // beam ends (2-ply)
       if (f.s.support === "ledger") {
         const at = real(f.ts.y);
-        const out = f.cross && f.s.flip ? 1.5 : -1.5;
+        const out = (f.cross && f.s.flip) || f.s.flipY ? 1.5 : -1.5;
         box(at, at + out, jBot, jTop, c.brand); // ledger
+        if (f.s.frontLedger) box(real(f.ts.y + f.ts.d), real(f.ts.y + f.ts.d) + 1.5, jBot, jTop, c.brand);
       }
     }
+    // Angled beams show as a beam face over the stretch they cover in this view.
+    f.angled.forEach(([a, b]) => {
+      const [lo, hi] = [h(a), h(b)].sort((m, n) => m - n);
+      if (hi - lo > 1) box(lo, hi, bBot, jBot, c.diagramMuted);
+    });
   });
   // Decking surface across the full outline in this view
   plan.frames.forEach((f) => {

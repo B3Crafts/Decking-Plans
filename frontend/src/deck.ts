@@ -147,7 +147,8 @@ export function encodeLandings(l: StairLandings) {
 
 // cross: joists run left-right (off a side house wall) instead of front-back; flip: the house wall is on the section's right side.
 // ledgerIn: ledger length when only part of the supported side is on the house.
-export type Section = Rect & { name: "main" | "wing" | "wing2" | "part"; support: "ledger" | "hung" | "free"; cross?: boolean; flip?: boolean; ledgerIn?: number };
+export type Section = Rect & { name: "main" | "wing" | "wing2" | "part"; support: "ledger" | "hung" | "free"; cross?: boolean; flip?: boolean; ledgerIn?: number; frontLedger?: boolean; flipY?: boolean };
+// frontLedger: the front edge is a house wall too (joists end on a second ledger); flipY: the only house wall is the front edge.
 export type Edge = { key: string; label: string; a: Pt; b: Pt; out: Pt; house: boolean; len: number; vertical: boolean };
 
 const DIRS = { front: { x: 0, y: 1 }, back: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -393,9 +394,9 @@ export type StairPlan = {
 
 // Framing is laid out in "framing space": joistXs are positions across the joists, beamYs positions along them, over ts.
 // For normal sections ts = s (joists run front-back); for cross sections the axes are swapped (see frameToReal).
-export type FramePlan = { s: Section; ts: Rect; cross: boolean; spanCount: number; span: number; joistXs: number[]; beamYs: number[]; posts: Pt[]; postBayIn: number; inset: number };
+export type FramePlan = { s: Section; ts: Rect; cross: boolean; angled: [Pt, Pt][]; spanCount: number; span: number; joistXs: number[]; beamYs: number[]; posts: Pt[]; postBayIn: number; inset: number };
 export const frameToReal = (f: FramePlan, a: number, b: number): Pt =>
-  !f.cross ? { x: a, y: b } : { x: f.s.flip ? 2 * f.s.x + f.s.w - b : b, y: a };
+  !f.cross ? { x: a, y: f.s.flipY ? 2 * f.s.y + f.s.d - b : b } : { x: f.s.flip ? 2 * f.s.x + f.s.w - b : b, y: a };
 
 export type DeckPlan = {
   input: DeckInput;
@@ -427,18 +428,18 @@ const BEAM_INSET_IN = 12;
 function frameSection(real: Section, spacing: number, maxSpanIn: number, insetIn: number): FramePlan {
   const cross = !!real.cross;
   const s = cross ? { ...real, x: real.y, y: real.x, w: real.d, d: real.w } : real;
-  const inset = s.d - insetIn >= 24 ? insetIn : 0;
+  const inset = !real.frontLedger && s.d - insetIn >= 24 ? insetIn : 0;
   const reach = s.d - inset;
   const spanCount = Math.max(1, Math.ceil(reach / maxSpanIn));
   const span = reach / spanCount;
   const beamYs: number[] = [];
-  for (let k = s.support === "free" ? 0 : 1; k <= spanCount; k++) beamYs.push(s.y + k * span);
+  for (let k = s.support === "free" ? 0 : 1; k <= (real.frontLedger ? spanCount - 1 : spanCount); k++) beamYs.push(s.y + k * span);
   const joistXs: number[] = [];
   for (let x = s.x; x < s.x + s.w - 0.5; x += spacing) joistXs.push(x);
   joistXs.push(s.x + s.w);
   const bays = Math.max(1, Math.ceil(s.w / MAX_POST_SPACING_IN));
   const postXs = Array.from({ length: bays + 1 }, (_, k) => s.x + (k * s.w) / bays);
-  const f: FramePlan = { s: real, ts: { x: s.x, y: s.y, w: s.w, d: s.d }, cross, spanCount, span, joistXs, beamYs, posts: [], postBayIn: s.w / bays, inset };
+  const f: FramePlan = { s: real, ts: { x: s.x, y: s.y, w: s.w, d: s.d }, cross, angled: [], spanCount, span, joistXs, beamYs, posts: [], postBayIn: s.w / bays, inset };
   f.posts = beamYs.flatMap((y) => postXs.map((x) => frameToReal(f, x, y)));
   return f;
 }
@@ -752,6 +753,77 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       p[along] = ends.reduce((m, e) => (Math.abs(e - v) < Math.abs(m - v) ? e : m), ends[0]);
     }
   }
+  // Custom outlines: beam lines lost in a 45° side are dropped, long 45° sides get an angled beam 12" in from the edge,
+  // posts that land on a house wall become beam hangers on the wall, and near-duplicate posts merge.
+  let wallHangers = 0;
+  if (input.shape === "custom") {
+    const onHouse = (p: Pt) =>
+      edges.some((e) => {
+        if (!e.house) return false;
+        const L = e.len || 1;
+        const t = ((p.x - e.a.x) * (e.b.x - e.a.x) + (p.y - e.a.y) * (e.b.y - e.a.y)) / (L * L);
+        if (t < -0.01 || t > 1.01) return false;
+        return Math.hypot(e.a.x + (e.b.x - e.a.x) * t - p.x, e.a.y + (e.b.y - e.a.y) * t - p.y) < 2;
+      });
+    for (const f of frames) {
+      if (f.cross) continue;
+      const live = (y: number) => {
+        const ry = frameToReal(f, 0, y).y;
+        const yy = ry <= f.s.y + 0.5 ? ry + 0.5 : ry >= f.s.y + f.s.d - 0.5 ? ry - 0.5 : ry;
+        return subtract([[f.ts.x, f.ts.x + f.ts.w]], cutsAt(cutTris, true, yy)).some(([a, b]) => b - a > 1);
+      };
+      const bands: [number, number][] = []; // y-ranges already carried by an angled beam
+      for (const t of cuts) {
+        if (t.c <= 24) continue;
+        const mid = { x: (t.a.x + t.b.x) / 2, y: (t.a.y + t.b.y) / 2 };
+        const m = Math.hypot(mid.x - t.v.x, mid.y - t.v.y) || 1;
+        const n = { x: (mid.x - t.v.x) / m, y: (mid.y - t.v.y) / m }; // into the deck
+        const p0 = { x: t.a.x + n.x * 12, y: t.a.y + n.y * 12 };
+        const p1 = { x: t.b.x + n.x * 12, y: t.b.y + n.y * 12 };
+        // Clip the shifted line to this section (parametric clip on both axes).
+        let [t0, t1] = [0, 1];
+        for (const [d0, lo, hi] of [[p1.x - p0.x, f.s.x - p0.x, f.s.x + f.s.w - p0.x], [p1.y - p0.y, f.s.y - p0.y, f.s.y + f.s.d - p0.y]] as const) {
+          if (Math.abs(d0) < 1e-9) continue;
+          const [ta, tb] = [lo / d0, hi / d0].sort((q, r) => q - r);
+          t0 = Math.max(t0, ta);
+          t1 = Math.min(t1, tb);
+        }
+        if (t1 <= t0) continue;
+        const a = { x: p0.x + (p1.x - p0.x) * t0, y: p0.y + (p1.y - p0.y) * t0 };
+        const b = { x: p0.x + (p1.x - p0.x) * t1, y: p0.y + (p1.y - p0.y) * t1 };
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 24) continue;
+        f.angled.push([a, b]);
+        bands.push([Math.min(t.v.y, t.a.y, t.b.y), Math.max(t.v.y, t.a.y, t.b.y)]);
+        const k = Math.max(1, Math.ceil(len / MAX_POST_SPACING_IN));
+        for (let i = 0; i <= k; i++) f.posts.push({ x: a.x + ((b.x - a.x) * i) / k, y: a.y + ((b.y - a.y) * i) / k });
+      }
+      // Straight beams lost in a 45° side, or inside a stretch an angled beam already carries, go (with their posts).
+      const keep = (y: number) => {
+        const ry = frameToReal(f, 0, y).y;
+        return live(y) && !bands.some(([lo, hi]) => ry > lo + 0.5 && ry < hi - 0.5);
+      };
+      const dead = f.beamYs.filter((y) => !keep(y)).map((y) => frameToReal(f, 0, y).y);
+      f.beamYs = f.beamYs.filter(keep);
+      f.posts = f.posts.filter((p) => !dead.some((y) => Math.abs(y - p.y) < 0.5));
+      const kept: Pt[] = [];
+      for (const p of f.posts) {
+        if (onHouse(p)) {
+          wallHangers++;
+          continue;
+        }
+        if (!kept.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 8)) kept.push(p);
+      }
+      f.posts = kept;
+    }
+    // Posts a few inches apart in neighbouring sections share one footing.
+    const placed: Pt[] = [];
+    for (const f of frames) {
+      f.posts = f.posts.filter((p) => !placed.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 8));
+      placed.push(...f.posts);
+    }
+    if (wallHangers) warnings.push(`${wallHangers} beam end(s) land on the house wall: fasten them to the wall with beam hangers or ledger brackets instead of posts and footings.`);
+  }
   const postCount = new Set(frames.flatMap((f) => f.posts.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`))).size; // shared corner posts count once
   const postStockFt = lumberLen(Math.max(heightIn / 12 + 1, 8));
   const maxSpanCount = Math.max(...frames.map((f) => f.spanCount));
@@ -775,12 +847,14 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     rimPieces += pieces16(f.ts.w) * (f.s.support === "free" ? 2 : 1);
     if (f.s.support === "ledger") {
       const len = f.s.ledgerIn ?? f.ts.w;
-      ledgerPieces += pieces16(len);
-      ledgerLags += Math.ceil(len / 16) * 2;
+      const n = f.s.frontLedger ? 2 : 1; // a second house wall on the front edge gets its own ledger
+      ledgerPieces += pieces16(len) * n;
+      ledgerLags += Math.ceil(len / 16) * 2 * n;
+      if (f.s.frontLedger) hangers += Math.max(0, f.joistXs.length - 2);
     }
     if (f.s.support === "hung") headerPieces += pieces16(f.ts.w);
     if (f.s.support !== "free") hangers += Math.max(0, f.joistXs.length - 2);
-    beamPieces += f.beamYs.length * 2 * pieces16(f.ts.w);
+    beamPieces += f.beamYs.length * 2 * pieces16(f.ts.w) + sum(f.angled.map(([a, b]) => 2 * pieces16(Math.hypot(b.x - a.x, b.y - a.y))));
     ties += f.joistXs.length * f.beamYs.length;
     if (f.span > 96) blocking += (f.joistXs.length - 1) * f.spanCount;
   }

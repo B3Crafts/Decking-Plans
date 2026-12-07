@@ -196,7 +196,10 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
     st?.landings.forEach((l) => landingBoards(l, !!plan.composite));
   } else if (layer === "footing") {
     // Beam lines faint for reference; numbered footings on top.
-    for (const f of plan.frames) f.beamYs.forEach((y) => beamSegs(f, y, tris).forEach(([a, b]) => line(a.x, a.y, b.x, b.y, c.diagramMuted, u * 0.5, dash)));
+    for (const f of plan.frames) {
+      f.beamYs.forEach((y) => beamSegs(f, y, tris).forEach(([a, b]) => line(a.x, a.y, b.x, b.y, c.diagramMuted, u * 0.5, dash)));
+      f.angled.forEach(([a, b]) => line(a.x, a.y, b.x, b.y, c.diagramMuted, u * 0.5, dash));
+    }
   } else if (layer === "drainage") {
     // Trex RainEscape: a trough in every joist bay sloping away from the support, draining to a downspout + gutter at the low edge.
     for (const f of plan.frames) {
@@ -252,9 +255,18 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
       if (f.s.support !== "free") {
         // Ledger / header on the supported side (a wraparound side ledger covers only the house wall).
         const len = f.s.ledgerIn ?? f.ts.w;
-        if (!f.cross) rect(f.s.x, f.s.y - u * 0.8, len, u * 1.6, c.onDiagram);
+        if (!f.cross) {
+          if (!f.s.flipY) rect(f.s.x, f.s.y - u * 0.8, len, u * 1.6, c.onDiagram);
+          if (f.s.flipY || f.s.frontLedger) rect(f.s.x, f.s.y + f.s.d - u * 0.8, len, u * 1.6, c.onDiagram);
+        }
         else rect((f.s.flip ? f.s.x + f.s.w : f.s.x) - u * 0.8, f.s.y, u * 1.6, len, c.onDiagram);
       }
+      // Angled beams under long 45° sides (custom outlines)
+      f.angled.forEach(([a, b]) => {
+        const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const [nx, ny] = [(-(b.y - a.y) / L) * u * 1.2, ((b.x - a.x) / L) * u * 1.2];
+        poly([{ x: a.x + nx, y: a.y + ny }, { x: b.x + nx, y: b.y + ny }, { x: b.x - nx, y: b.y - ny }, { x: a.x - nx, y: a.y - ny }], c.brand, c.onDiagram);
+      });
       f.beamYs.forEach((y) =>
         beamSegs(f, y, tris).forEach(([a, b]) =>
           f.cross ? rect(a.x - u * 1.2, a.y - u, u * 2.4, b.y - a.y + u * 2, c.brand, c.onDiagram, u * 0.3) : rect(a.x - u, a.y - u * 1.2, b.x - a.x + u * 2, u * 2.4, c.brand, c.onDiagram, u * 0.3),
