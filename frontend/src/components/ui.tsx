@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { ReactNode } from "react";
+import { ComponentRef, ReactNode, Ref } from "react";
 import { Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, View, ViewStyle } from "react-native";
 
 import { fonts } from "@/src/fonts";
@@ -28,9 +28,10 @@ type DimProps = {
   onInches: (v: string) => void;
   testID: string;
   error?: boolean;
+  feetRef?: Ref<ComponentRef<typeof TextInput>>; // lets a parent focus the feet box (e.g. tapping a side in the custom sketch)
 };
 
-export function DimInput({ label, feet, inches, onFeet, onInches, testID, error }: DimProps) {
+export function DimInput({ label, feet, inches, onFeet, onInches, testID, error, feetRef }: DimProps) {
   const s = useStyles();
   const { colors } = useTheme();
   const clean = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 3);
@@ -40,6 +41,7 @@ export function DimInput({ label, feet, inches, onFeet, onInches, testID, error 
       <View style={s.dimRow}>
         <View style={[s.dimCell, error && s.dimCellError]}>
           <TextInput
+            ref={feetRef}
             testID={`${testID}-feet`}
             value={feet}
             onChangeText={(v) => onFeet(clean(v))}

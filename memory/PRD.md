@@ -128,3 +128,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Custom outlines: free sections beside a left/right house wall become cross sections (ledger on side wall, ledgerIn from section back edge), removing a beam line + footings; generalized side-wall ledger warning/doubled end joist in deck.ts (Dec 2026).
 - Custom sketch: side numbers always outside (orientation-aware) in app bold font; editor chips 44px, add button 52px (Dec 2026).
 - Custom sketch labels now "n · length" (ftIn), offset outside; larger sketch padding (Dec 2026).
+- Custom sketch: tap a side (wide invisible hit line or its label) to highlight it and focus that side's feet box (DimInput feetRef) (Dec 2026).

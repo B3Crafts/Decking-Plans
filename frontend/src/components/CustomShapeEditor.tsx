@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from "react-native";
+import { ComponentRef, useRef, useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
 
 import { DimInput } from "@/src/components/ui";
@@ -19,6 +20,13 @@ type Props = { sides: EditSide[]; onChange: (s: EditSide[]) => void; error: stri
 export function CustomShapeEditor({ sides, onChange, error, attached }: Props) {
   const s = useStyles();
   const custom = toCustom(sides);
+  const feetRefs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
+  const [active, setActive] = useState<number | null>(null);
+  // Tapping a side in the sketch jumps to (and focuses) that side's length box.
+  const pick = (k: number) => {
+    setActive(k);
+    feetRefs.current[k]?.focus();
+  };
   const heads = sideHeadings(custom);
   // A side that turns into a 45° side can't stay a house wall (its House chip is hidden).
   const update = (next: EditSide[]) => {
@@ -29,10 +37,10 @@ export function CustomShapeEditor({ sides, onChange, error, attached }: Props) {
   return (
     <View testID="custom-shape-editor">
       <Text style={s.hint}>
-        Walk around the deck: side 1 starts at the dot heading right. Enter each side&apos;s length and the turn to the next side, and tap House on the sides that sit
+        Walk around the deck: side 1 starts at the dot heading right. Enter each side&apos;s length (or tap a side in the sketch to jump to it) and the turn to the next side, and tap House on the sides that sit
         against the house. The last side must end back at the dot.
       </Text>
-      <Sketch sides={custom} />
+      <Sketch sides={custom} active={active} onPick={pick} />
       {sides.map((side, k) => {
         const angled = heads[k] % 2 === 1;
         const last = k === sides.length - 1;
@@ -54,7 +62,12 @@ export function CustomShapeEditor({ sides, onChange, error, attached }: Props) {
                 </Pressable>
               )}
             </View>
-            <DimInput testID={`custom-side-${k + 1}-len`} label="Length" feet={side.ft} inches={side.in} onFeet={(v) => set(k, { ft: v })} onInches={(v) => set(k, { in: v })} error={!!error && toIn(side.ft, side.in) < 12} />
+            <DimInput
+              feetRef={(r) => {
+                feetRefs.current[k] = r;
+              }}
+              testID={`custom-side-${k + 1}-len`}
+              label="Length" feet={side.ft} inches={side.in} onFeet={(v) => set(k, { ft: v })} onInches={(v) => set(k, { in: v })} error={!!error && toIn(side.ft, side.in) < 12} />
             {!last && (
               <View style={s.turns}>
                 <Text style={s.turnLabel}>Then turn</Text>
@@ -87,7 +100,7 @@ export function CustomShapeEditor({ sides, onChange, error, attached }: Props) {
   );
 }
 
-function Sketch({ sides }: { sides: CustomSide[] }) {
+function Sketch({ sides, active, onPick }: { sides: CustomSide[]; active: number | null; onPick: (k: number) => void }) {
   const s = useStyles();
   const { colors: c } = useTheme();
   const pts = tracePoints(sides);
@@ -110,6 +123,13 @@ function Sketch({ sides }: { sides: CustomSide[] }) {
         {sides.map((sd, k) =>
           sd.house ? <Line key={`h${k}`} x1={pts[k].x} y1={pts[k].y} x2={pts[k + 1].x} y2={pts[k + 1].y} stroke={c.brand} strokeWidth={u * 3} /> : null,
         )}
+        {active !== null && active < sides.length && (
+          <Line x1={pts[active].x} y1={pts[active].y} x2={pts[active + 1].x} y2={pts[active + 1].y} stroke={c.info} strokeWidth={u * 2.2} strokeLinecap="round" />
+        )}
+        {/* Wide invisible hit lines so each side is easy to tap */}
+        {sides.map((_, k) => (
+          <Line key={`t${k}`} testID={`custom-sketch-side-${k + 1}`} x1={pts[k].x} y1={pts[k].y} x2={pts[k + 1].x} y2={pts[k + 1].y} stroke="transparent" strokeWidth={u * 12} onPress={() => onPick(k)} />
+        ))}
         {open && <Line x1={end.x} y1={end.y} x2={0} y2={0} stroke={c.error} strokeWidth={u * 0.8} strokeDasharray={`${u * 3} ${u * 2}`} />}
         <Circle cx={0} cy={0} r={u * 2.2} fill={c.brand} />
         {sides.map((_, k) => {
@@ -123,7 +143,7 @@ function Sketch({ sides }: { sides: CustomSide[] }) {
           const oy = (-(b.x - a.x) / len) * side;
           const off = u * 5 + Math.abs(ox) * label.length * fs * 0.28;
           return (
-            <SvgText key={k} testID={`custom-sketch-label-${k + 1}`} x={(a.x + b.x) / 2 + ox * off} y={(a.y + b.y) / 2 + oy * off + fs * 0.35} fontSize={fs} fill={c.onDiagram} textAnchor="middle" fontFamily={fonts.textBold}>
+            <SvgText key={k} testID={`custom-sketch-label-${k + 1}`} x={(a.x + b.x) / 2 + ox * off} y={(a.y + b.y) / 2 + oy * off + fs * 0.35} fontSize={fs} fill={c.onDiagram} textAnchor="middle" fontFamily={fonts.textBold} onPress={() => onPick(k)}>
               {label}
             </SvgText>
           );
