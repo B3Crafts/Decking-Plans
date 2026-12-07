@@ -2,6 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import Svg, { Circle, Line, Polyline, Text as SvgText } from "react-native-svg";
 
 import { DimInput } from "@/src/components/ui";
+import { ftIn } from "@/src/deck";
 import { sideHeadings, tracePoints, TURNS, type CustomSide, type Turn } from "@/src/custom-shape";
 import { fonts } from "@/src/fonts";
 import { makeStyles, useTheme } from "@/src/theme";
@@ -94,7 +95,7 @@ function Sketch({ sides }: { sides: CustomSide[] }) {
   const ys = pts.map((p) => p.y);
   const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
   const span = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 48);
-  const pad = span * 0.14;
+  const pad = span * 0.3; // room for "n · length" labels
   const u = span / 100;
   const vb = `${x0 - pad} ${y0 - pad} ${Math.max(...xs) - x0 + pad * 2} ${Math.max(...ys) - y0 + pad * 2}`;
   const end = pts[pts.length - 1];
@@ -115,12 +116,15 @@ function Sketch({ sides }: { sides: CustomSide[] }) {
           const a = pts[k];
           const b = pts[k + 1];
           const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-          // Number sits just outside the outline.
-          const nx = ((b.y - a.y) / len) * u * 7 * side;
-          const ny = (-(b.x - a.x) / len) * u * 7 * side;
+          // "n · length" sits just outside the outline; beside up/down sides it moves out by half its width.
+          const label = `${k + 1} · ${ftIn(sides[k].len)}`;
+          const fs = u * 7.5;
+          const ox = ((b.y - a.y) / len) * side;
+          const oy = (-(b.x - a.x) / len) * side;
+          const off = u * 5 + Math.abs(ox) * label.length * fs * 0.28;
           return (
-            <SvgText key={k} x={(a.x + b.x) / 2 + nx} y={(a.y + b.y) / 2 + ny + u * 2} fontSize={u * 6} fill={c.onDiagram} textAnchor="middle" fontFamily={fonts.textBold}>
-              {k + 1}
+            <SvgText key={k} testID={`custom-sketch-label-${k + 1}`} x={(a.x + b.x) / 2 + ox * off} y={(a.y + b.y) / 2 + oy * off + fs * 0.35} fontSize={fs} fill={c.onDiagram} textAnchor="middle" fontFamily={fonts.textBold}>
+              {label}
             </SvgText>
           );
         })}
