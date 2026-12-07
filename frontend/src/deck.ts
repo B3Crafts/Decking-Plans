@@ -784,13 +784,19 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
     ties += f.joistXs.length * f.beamYs.length;
     if (f.span > 96) blocking += (f.joistXs.length - 1) * f.spanCount;
   }
-  // Wraparound side joists past the house corner hang from the main deck's end joist: double it.
-  const crossFrame = frames.find((f) => f.cross && f.s.support === "ledger");
-  if (crossFrame) {
-    const mainF = frames.find((f) => f.s.name === "main")!;
-    const ft = lumberLen((mainF.span * mainF.spanCount + mainF.inset) / 12);
-    joistByFt[ft] = (joistByFt[ft] ?? 0) + 1;
-    warnings.push(`Wraparound: side-section joists run perpendicular to the house side wall on a ${ftIn(crossFrame.s.ledgerIn ?? 0)} ledger; past the house corner they hang from the main deck's doubled end joist.`);
+  // Side-wall (cross) sections: joists run off a ledger on the house side wall. Where the ledger stops short of the
+  // section's length (past a house corner) those joists hang from the neighbouring deck's end joist: double it.
+  for (const crossFrame of frames.filter((f) => f.cross && f.s.support === "ledger")) {
+    const len = crossFrame.s.ledgerIn ?? crossFrame.s.d;
+    const short = len < crossFrame.s.d - 0.5;
+    const mainF = frames.find((f) => f.s.name === "main" && !f.cross);
+    if (short && mainF) {
+      const ft = lumberLen((mainF.span * mainF.spanCount + mainF.inset) / 12);
+      joistByFt[ft] = (joistByFt[ft] ?? 0) + 1;
+    }
+    warnings.push(
+      `Side-wall ledger: ${ftIn(crossFrame.s.w)}-deep section's joists run perpendicular to the house side wall on a ${ftIn(len)} ledger${short ? "; past the house corner they hang from the main deck's doubled end joist" : ", so no beam or footings are needed along that wall"}.`,
+    );
   }
   // Joists crossed by a board row (rows run along x; cross sections take column boards instead).
   const joistsAt = (y: number) => sum(frames.filter((f) => !f.cross && y > f.s.y && y < f.s.y + f.s.d).map((f) => f.joistXs.length));

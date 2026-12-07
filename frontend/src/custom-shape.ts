@@ -169,7 +169,20 @@ export function customGeometry(sides: CustomSide[], attached: boolean) {
       else sections.push({ name: "part", x: x0, y: y0, w: x1 - x0, d: y1 - y0, support });
     }
   }
-  const main = sections.find((s) => s.support === "ledger") ?? sections.reduce((m, s) => (s.w * s.d > m.w * m.d ? s : m), sections[0]);
+  // Sections not hung on a back wall but sitting beside a left/right house wall turn their joists to run off that wall
+  // (ledger along the shared stretch, measured from the section's back edge), saving a beam line and its footings.
+  if (attached)
+    sections.forEach((s) => {
+      if (s.support !== "free") return;
+      for (const side of [-1, 1] as const) {
+        const x = side === -1 ? s.x : s.x + s.w;
+        const e = edges.find((q) => q.house && q.vertical && Math.abs(q.a.x - x) < 0.01 && q.out.x === side && Math.min(q.a.y, q.b.y) <= s.y + 0.5 && Math.max(q.a.y, q.b.y) > s.y + 12);
+        if (!e) continue;
+        Object.assign(s, { support: "ledger", cross: true, flip: side === 1, ledgerIn: Math.min(Math.max(e.a.y, e.b.y), s.y + s.d) - s.y });
+        return;
+      }
+    });
+  const main = sections.find((s) => s.support === "ledger" && !s.cross) ?? sections.reduce((m, s) => (s.w * s.d > m.w * m.d ? s : m), sections[0]);
   main.name = "main";
   const totalW = Math.max(...pts.map((p) => p.x));
   const totalD = Math.max(...pts.map((p) => p.y));
