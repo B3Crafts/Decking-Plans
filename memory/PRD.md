@@ -137,3 +137,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Custom: 45° sides can be house walls (Cut.house): angled ledger drawn + counted as ledger/lags, joists hang in skewed hangers, beams in that band dropped, posts on it removed; rotation prefers square house walls (Dec 2026).
 - 45° house walls: HOUSE label written along the wall (upright), offset past hatching (Dec 2026).
 - App icon (Dec 2026): icon.png = dark green (#0B4F2E) D on white; adaptive-icon foreground green D, background #FFFFFF; favicon regenerated.
+- App icon switched to white D on deep green #0B4F2E (icon, adaptive bg, favicon) (Dec 2026).
