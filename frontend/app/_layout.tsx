@@ -35,7 +35,7 @@ export default function RootLayout() {
           <KeyboardProvider>
             <SubscriptionProvider>
               <SessionProvider>
-                <StatusBar style="light" />
+                <StatusBar style="dark" />
                 <Stack screenOptions={{ headerShown: false }} />
               </SessionProvider>
             </SubscriptionProvider>

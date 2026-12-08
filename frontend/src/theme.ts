@@ -40,7 +40,7 @@ const light = {
   // Surfaces: backgrounds, from the screen down to small fills.
   // Each `on` key is the text and icon color for that background.
   // ---------------------------------------------------------------------------
-  surface: "#F7F7F6", // primary canvas, most of every screen
+  surface: "#F2F7F4", // primary canvas, most of every screen (faint mint)
   onSurface: "#1C1C1E", // text and icons on the canvas
   surfaceSecondary: "#FFFFFF", // cards, sheets, list rows
   onSurfaceSecondary: "#1C1C1E", // text and icons on cards, sheets, rows
@@ -91,6 +91,15 @@ const light = {
   diagramFill: "#F4F4F4",
   diagramStairs: "#E2E2E2",
   diagramFrame: "#D5E6DC",
+
+  // Decorative waves (Home header/footer, mint header on other screens)
+  waveDeep: "#0B4F2E",
+  waveMid: "#167D4B",
+  waveBright: "#34C27A",
+  waveMist: "#CDEBDA",
+  waveMistSoft: "#E6F5EC",
+  onWave: "#FFFFFF", // text on the deep green header
+  tileBorder: "#9AD4B4",
 
   // Soft tints for inline banners
   errorSoft: "#FFEDEC",

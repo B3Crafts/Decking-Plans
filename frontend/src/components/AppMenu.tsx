@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { HeaderMenu, MenuItem } from "@/src/components/HeaderMenu";
+import { WaveBackground } from "@/src/components/WaveBackground";
 import { useSession } from "@/src/session";
 import { makeStyles } from "@/src/theme";
 
@@ -71,10 +72,11 @@ export function AppMenu({ extra = [] }: { extra?: MenuItem[] }) {
 }
 
 // Top bar of a screen: Back (or another control) on the left, Menu on the right.
-export function TopBar({ children, extra }: { children?: React.ReactNode; extra?: MenuItem[] }) {
+export function TopBar({ children, extra, wave = true }: { children?: React.ReactNode; extra?: MenuItem[]; wave?: boolean }) {
   const s = useStyles();
   return (
     <View style={s.bar}>
+      {wave && <WaveBackground variant="header" />}
       <View style={s.left}>{children}</View>
       <AppMenu extra={extra} />
     </View>
