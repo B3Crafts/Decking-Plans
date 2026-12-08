@@ -14,7 +14,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#2C5A48"
+        "backgroundColor": "#FFFFFF"
       },
       "package": "com.emergent.planmydeck.rgioh8"
     },
