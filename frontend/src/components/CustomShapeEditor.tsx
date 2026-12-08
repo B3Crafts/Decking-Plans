@@ -100,6 +100,8 @@ export function CustomShapeEditor({ sides, onChange, error, attached }: Props) {
   );
 }
 
+const SKETCH_H = 220;
+
 function Sketch({ sides, active, onPick }: { sides: CustomSide[]; active: number | null; onPick: (k: number) => void }) {
   const s = useStyles();
   const { colors: c } = useTheme();
@@ -110,15 +112,43 @@ function Sketch({ sides, active, onPick }: { sides: CustomSide[]; active: number
   const span = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 48);
   const pad = span * 0.3; // room for "n · length" labels
   const u = span / 100;
-  const vb = `${x0 - pad} ${y0 - pad} ${Math.max(...xs) - x0 + pad * 2} ${Math.max(...ys) - y0 + pad * 2}`;
+  const [vx, vy, vw, vh] = [x0 - pad, y0 - pad, Math.max(...xs) - x0 + pad * 2, Math.max(...ys) - y0 + pad * 2];
+  const vb = `${vx} ${vy} ${vw} ${vh}`;
+  const [boxW, setBoxW] = useState(0);
+  const boxRef = useRef<ComponentRef<typeof View>>(null);
+  // Taps are resolved here (nearest side within reach) instead of on SVG shapes, which warn on web.
+  const tap = (lx: number, ly: number) => {
+    const k = Math.min(boxW / vw, SKETCH_H / vh);
+    const px = vx + (lx - (boxW - vw * k) / 2) / k;
+    const py = vy + (ly - (SKETCH_H - vh * k) / 2) / k;
+    let best = -1;
+    let bestD = u * 14;
+    sides.forEach((_, i) => {
+      const [a, b] = [pts[i], pts[i + 1]];
+      const L2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((px - a.x) * (b.x - a.x) + (py - a.y) * (b.y - a.y)) / L2));
+      const d = Math.hypot(a.x + (b.x - a.x) * t - px, a.y + (b.y - a.y) * t - py);
+      if (d < bestD) [best, bestD] = [i, d];
+    });
+    if (best >= 0) onPick(best);
+  };
   const end = pts[pts.length - 1];
   const open = Math.hypot(end.x, end.y) > 1;
   // (dy, -dx) points outside a clockwise walk; flip it when the outline was walked the other way.
   const area = pts.reduce((a, p, k) => (k ? a + pts[k - 1].x * p.y - p.x * pts[k - 1].y : a), 0);
   const side = area < 0 ? -1 : 1;
   return (
-    <View style={s.sketch} testID="custom-sketch">
-      <Svg width="100%" height={220} viewBox={vb}>
+    <Pressable
+      ref={boxRef}
+      style={s.sketch}
+      testID="custom-sketch"
+      onLayout={(ev) => setBoxW(ev.nativeEvent.layout.width)}
+      // Page coordinates minus the box's window position: locationX/Y can be relative to an inner SVG node on web.
+      onPress={(ev) => {
+        const { pageX, pageY } = ev.nativeEvent;
+        boxRef.current?.measureInWindow((bx, by) => tap(pageX - bx, pageY - by));
+      }} accessibilityLabel="Outline sketch: tap a side to edit it">
+      <Svg width="100%" height={SKETCH_H} viewBox={vb} pointerEvents="none">
         <Polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill={open ? "none" : c.diagramFrame} stroke={c.onDiagram} strokeWidth={u * 0.8} />
         {sides.map((sd, k) =>
           sd.house ? <Line key={`h${k}`} x1={pts[k].x} y1={pts[k].y} x2={pts[k + 1].x} y2={pts[k + 1].y} stroke={c.brand} strokeWidth={u * 3} /> : null,
@@ -126,10 +156,6 @@ function Sketch({ sides, active, onPick }: { sides: CustomSide[]; active: number
         {active !== null && active < sides.length && (
           <Line x1={pts[active].x} y1={pts[active].y} x2={pts[active + 1].x} y2={pts[active + 1].y} stroke={c.info} strokeWidth={u * 2.2} strokeLinecap="round" />
         )}
-        {/* Wide invisible hit lines so each side is easy to tap */}
-        {sides.map((_, k) => (
-          <Line key={`t${k}`} testID={`custom-sketch-side-${k + 1}`} x1={pts[k].x} y1={pts[k].y} x2={pts[k + 1].x} y2={pts[k + 1].y} stroke="transparent" strokeWidth={u * 12} onPress={() => onPick(k)} />
-        ))}
         {open && <Line x1={end.x} y1={end.y} x2={0} y2={0} stroke={c.error} strokeWidth={u * 0.8} strokeDasharray={`${u * 3} ${u * 2}`} />}
         <Circle cx={0} cy={0} r={u * 2.2} fill={c.brand} />
         {sides.map((_, k) => {
@@ -143,13 +169,13 @@ function Sketch({ sides, active, onPick }: { sides: CustomSide[]; active: number
           const oy = (-(b.x - a.x) / len) * side;
           const off = u * 5 + Math.abs(ox) * label.length * fs * 0.28;
           return (
-            <SvgText key={k} testID={`custom-sketch-label-${k + 1}`} x={(a.x + b.x) / 2 + ox * off} y={(a.y + b.y) / 2 + oy * off + fs * 0.35} fontSize={fs} fill={c.onDiagram} textAnchor="middle" fontFamily={fonts.textBold} onPress={() => onPick(k)}>
+            <SvgText key={k} testID={`custom-sketch-label-${k + 1}`} x={(a.x + b.x) / 2 + ox * off} y={(a.y + b.y) / 2 + oy * off + fs * 0.35} fontSize={fs} fill={c.onDiagram} textAnchor="middle" fontFamily={fonts.textBold}>
               {label}
             </SvgText>
           );
         })}
       </Svg>
-    </View>
+    </Pressable>
   );
 }
 
