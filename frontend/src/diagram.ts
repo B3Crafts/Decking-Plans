@@ -100,6 +100,18 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
       line(p.x + e.out.x * u, p.y + e.out.y * u, p.x + t.x * (pad * 0.5 - u) + e.out.x * pad * 0.5, p.y + t.y * (pad * 0.5 - u) + e.out.y * pad * 0.5, c.onDiagram, u * 0.5);
     }
     // Rotated text grows toward -x from its baseline, so a wall facing +x needs the glyph height added.
+    const diag = Math.abs(t.x) > 0.1 && Math.abs(t.y) > 0.1;
+    if (diag) {
+      // 45° wall: write along the wall (kept upright), past the hatch; add the glyph height when letters grow toward the deck.
+      let deg = (Math.atan2(t.y, t.x) * 180) / Math.PI;
+      if (deg > 90) deg -= 180;
+      if (deg < -90) deg += 180;
+      const r = (deg * Math.PI) / 180;
+      const up = { x: Math.sin(r), y: -Math.cos(r) };
+      const dOff = pad * 0.5 + u * 5.5 + (up.x * e.out.x + up.y * e.out.y < 0 ? u * 4 : 0);
+      text((e.a.x + e.b.x) / 2 + e.out.x * dOff, (e.a.y + e.b.y) / 2 + e.out.y * dOff, "HOUSE", u * 4, deg);
+      continue;
+    }
     const off = pad * 0.5 + u * 1.5 + (e.vertical && e.out.x > 0 ? u * 4 : 0);
     text((e.a.x + e.b.x) / 2 + e.out.x * off, (e.a.y + e.b.y) / 2 + e.out.y * off, "HOUSE", u * 4, e.vertical ? -90 : undefined);
   }
