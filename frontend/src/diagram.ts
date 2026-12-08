@@ -261,6 +261,12 @@ export function buildDrawing(plan: DeckPlan, layer: Layer, theme: ThemeColors) {
         }
         else rect((f.s.flip ? f.s.x + f.s.w : f.s.x) - u * 0.8, f.s.y, u * 1.6, len, c.onDiagram);
       }
+      // Angled ledgers on 45° house walls (custom outlines)
+      plan.shape.cuts.filter((t) => t.house).forEach((t) => {
+        const L = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y) || 1;
+        const [nx, ny] = [(-(t.b.y - t.a.y) / L) * u * 0.8, ((t.b.x - t.a.x) / L) * u * 0.8];
+        poly([{ x: t.a.x + nx, y: t.a.y + ny }, { x: t.b.x + nx, y: t.b.y + ny }, { x: t.b.x - nx, y: t.b.y - ny }, { x: t.a.x - nx, y: t.a.y - ny }], c.onDiagram);
+      });
       // Angled beams under long 45° sides (custom outlines)
       f.angled.forEach(([a, b]) => {
         const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;

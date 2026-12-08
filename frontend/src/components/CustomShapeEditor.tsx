@@ -28,11 +28,7 @@ export function CustomShapeEditor({ sides, onChange, error, attached }: Props) {
     feetRefs.current[k]?.focus();
   };
   const heads = sideHeadings(custom);
-  // A side that turns into a 45° side can't stay a house wall (its House chip is hidden).
-  const update = (next: EditSide[]) => {
-    const hs = sideHeadings(toCustom(next));
-    onChange(next.map((x, j) => (x.house && hs[j] % 2 === 1 ? { ...x, house: false } : x)));
-  };
+  const update = onChange;
   const set = (k: number, patch: Partial<EditSide>) => update(sides.map((x, j) => (j === k ? { ...x, ...patch } : x)));
   return (
     <View testID="custom-shape-editor">
@@ -51,7 +47,7 @@ export function CustomShapeEditor({ sides, onChange, error, attached }: Props) {
                 Side {k + 1}
                 {angled ? " · 45°" : ""}
               </Text>
-              {attached && !angled && (
+              {attached && (
                 <Pressable testID={`custom-side-${k + 1}-house`} onPress={() => set(k, { house: !side.house })} style={({ pressed }) => [s.chip, side.house && s.chipOn, pressed && s.pressed]} hitSlop={4}>
                   <Text style={[s.chipText, side.house && s.chipTextOn]}>House</Text>
                 </Pressable>

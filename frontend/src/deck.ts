@@ -27,7 +27,7 @@ export type ShapeInput = {
 };
 
 // ---------- angled corners ----------
-export type Cut = { idx: number; v: Pt; a: Pt; b: Pt; c: number; label: string };
+export type Cut = { idx: number; v: Pt; a: Pt; b: Pt; c: number; label: string ; house?: boolean }; // house: this 45° side is a house wall (custom outlines) carrying an angled ledger
 // Corner triangle cut off the rectangle; grow > 0 pushes the hypotenuse inward (field boards stop at the angled frame).
 export const cutTri = (t: Cut, grow = 0): Pt[] => {
   const k = (t.c + grow) / t.c;
@@ -774,6 +774,11 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
       };
       const bands: [number, number][] = []; // y-ranges already carried by an angled beam
       for (const t of cuts) {
+        if (t.house) {
+          // Angled ledger on a 45° house wall: joists here hang from it in skewed hangers, no beam or posts needed.
+          bands.push([Math.min(t.v.y, t.a.y, t.b.y), Math.max(t.v.y, t.a.y, t.b.y)]);
+          continue;
+        }
         if (t.c <= 24) continue;
         const mid = { x: (t.a.x + t.b.x) / 2, y: (t.a.y + t.b.y) / 2 };
         const m = Math.hypot(mid.x - t.v.x, mid.y - t.v.y) || 1;
@@ -1304,10 +1309,15 @@ export function calculateDeck(raw: DeckInput): DeckPlan {
   if (maxSpanCount > 1) warnings.push(`${joistSize} joists span max ${ftIn(maxSpanIn)} at ${joistSpacing}" OC: intermediate beam(s) added.`);
   if (boardType === "composite" && joistSpacing > 16) warnings.push("Composite decking typically requires joists at 16\" OC or less.");
 
+  for (const t of cuts.filter((q) => q.house)) {
+    const len = Math.hypot(t.b.x - t.a.x, t.b.y - t.a.y);
+    ledgerPieces += pieces16(len);
+    ledgerLags += Math.ceil(len / 16) * 2;
+  }
   const hasLedger = ledgerPieces > 0;
   // Angled corners: a rim joist along each 45° cut, with skewed hangers where joists land on it.
   const angleRimByFt: Record<number, number> = {};
-  cuts.forEach((t) => {
+  cuts.filter((t) => !t.house).forEach((t) => {
     const ft = lumberLen((t.c * Math.SQRT2) / 12);
     angleRimByFt[ft] = (angleRimByFt[ft] ?? 0) + 1;
   });

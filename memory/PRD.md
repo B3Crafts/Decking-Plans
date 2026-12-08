@@ -134,3 +134,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - LogoBadge (green D tinted adaptive-icon on white rounded square) on Home title + login; login/signup/forgot headers use WaveBackground "banner" with white title/back (Dec 2026).
 - Matching accents (Dec 2026): BigButton variant info + UnsavedDialog save use waveMid green; brand palette shifted to wave greens (brand/brandPrimary #167D4B, brandSecondary #2E9B62, brandTertiary #E2F4EA). Diagram post color (info blue) unchanged.
 - Custom sketch taps resolved on a wrapping Pressable (nearest side by distance) instead of SVG onPress, removing web "Unknown event handler" console errors (Dec 2026).
+- Custom: 45° sides can be house walls (Cut.house): angled ledger drawn + counted as ledger/lags, joists hang in skewed hangers, beams in that band dropped, posts on it removed; rotation prefers square house walls (Dec 2026).

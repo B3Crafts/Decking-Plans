@@ -107,6 +107,11 @@ export function buildElevation(plan: DeckPlan, view: View, c: ThemeColors) {
       }
     }
     // Angled beams show as a beam face over the stretch they cover in this view.
+    if (f === plan.frames[0])
+      plan.shape.cuts.filter((t) => t.house).forEach((t) => {
+        const [lo, hi] = [h(t.a), h(t.b)].sort((m, n) => m - n);
+        if (hi - lo > 1) box(lo, hi, jBot, jTop, c.brand); // angled ledger on a 45° house wall
+      });
     f.angled.forEach(([a, b]) => {
       const [lo, hi] = [h(a), h(b)].sort((m, n) => m - n);
       if (hi - lo > 1) box(lo, hi, bBot, jBot, c.diagramMuted);

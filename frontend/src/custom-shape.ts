@@ -95,8 +95,6 @@ export function customError(sides: CustomSide[], attached: boolean): string | nu
       if (a === 0 && b === n - 1) continue;
       if (segsCross(pts[a], pts[a + 1], pts[b], pts[b + 1])) return `Sides ${a + 1} and ${b + 1} cross each other.`;
     }
-  const hs = sideHeadings(sides);
-  if (sides.some((s, k) => s.house && hs[k] % 2)) return "45° sides can't be house walls.";
   if (attached && !sides.some((s) => s.house)) return "Tap at least one side as the house wall, or choose Freestanding.";
   return null;
 }
@@ -115,12 +113,14 @@ export function customGeometry(sides: CustomSide[], attached: boolean) {
   }
   const house = (j: number) => sides[sideOf[j]].house;
   // Turn the outline so the first house wall faces back (top of the drawing).
-  const hj = pts.findIndex((_, j) => house(j));
+  // A square house wall decides; with only 45° house walls, turn so one faces back-left or back-right.
+  const square = (j: number) => Math.abs(pts[j].x - pts[(j + 1) % n].x) < 0.01 || Math.abs(pts[j].y - pts[(j + 1) % n].y) < 0.01;
+  const hj = [pts.findIndex((_, j) => house(j) && square(j)), pts.findIndex((_, j) => house(j))].find((j) => j >= 0) ?? -1;
   if (hj >= 0) {
     const a = pts[hj];
     const b = pts[(hj + 1) % n];
     const out = { x: Math.sign(b.y - a.y), y: -Math.sign(b.x - a.x) };
-    const rot = (p: Pt): Pt => (out.y === 1 ? { x: -p.x, y: -p.y } : out.x === -1 ? { x: -p.y, y: p.x } : out.x === 1 ? { x: p.y, y: -p.x } : p);
+    const rot = (p: Pt): Pt => (out.y === 1 ? { x: -p.x, y: -p.y } : out.y === 0 && out.x === -1 ? { x: -p.y, y: p.x } : out.y === 0 && out.x === 1 ? { x: p.y, y: -p.x } : p);
     pts = pts.map(rot);
   }
   const minX = Math.min(...pts.map((p) => p.x));
@@ -137,13 +137,13 @@ export function customGeometry(sides: CustomSide[], attached: boolean) {
     const diag = heads[sideOf[j]] % 2 === 1; // from the entered turns, not the (gap-adjusted) coordinates
     const out = diag ? { x: (b.y - a.y) / len, y: -(b.x - a.x) / len } : { x: Math.sign(b.y - a.y), y: -Math.sign(b.x - a.x) };
     const no = sideOf[j] + 1;
-    edges.push({ key: diag ? `angle-side-${no}` : `side-${no}`, label: diag ? `SIDE ${no} (45°)` : `SIDE ${no}`, a, b, out, house: attached && !diag && house(j), len, vertical: Math.abs(a.x - b.x) < 0.01 });
+    edges.push({ key: diag ? `angle-side-${no}` : `side-${no}`, label: diag ? `SIDE ${no} (45°)` : `SIDE ${no}`, a, b, out, house: attached && house(j), len, vertical: Math.abs(a.x - b.x) < 0.01 });
     rect.push(a);
     if (diag) {
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const v = [{ x: b.x, y: a.y }, { x: a.x, y: b.y }].find((c) => (c.x - mid.x) * out.x + (c.y - mid.y) * out.y > 0)!;
       rect.push(v);
-      cuts.push({ idx: 100 + j, v, a, b, c: Math.min(Math.abs(b.x - a.x), Math.abs(b.y - a.y)), label: `Side ${no}` });
+      cuts.push({ idx: 100 + j, v, a, b, c: Math.min(Math.abs(b.x - a.x), Math.abs(b.y - a.y)), label: `Side ${no}`, house: attached && house(j) });
     }
   });
 
