@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
+import { LogoBadge } from "@/src/components/ScreenTitle";
+import { WaveBackground } from "@/src/components/WaveBackground";
 import { MaterialDesignIcons } from "@react-native-vector-icons/material-design-icons";
 import { useEffect, useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -64,11 +66,12 @@ export default function LoginScreen() {
       {/* Header scrolls with the form so the keyboard never pushes the username box behind it. */}
       <KeyboardAwareScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} bottomOffset={24} keyboardShouldPersistTaps="handled">
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
+        <WaveBackground variant="banner" />
         {status === "guest" && (
-          <BackButton testID="login-back-button" onPress={back} />
+          <BackButton testID="login-back-button" onPress={back} light />
         )}
-        <Image source={require("../assets/images/icon.png")} style={s.logo} testID="login-logo" accessibilityLabel="Deck-It logo" />
-        <Text style={s.title} testID="login-title">DECK-IT</Text>
+        <LogoBadge testID="login-logo" size={64} />
+        <Text style={[s.title, s.titleLight]} testID="login-title">DECK-IT</Text>
       </View>
 
       <View style={s.scroll}>
@@ -133,9 +136,9 @@ export default function LoginScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
+  titleLight: { color: c.onWave },
+  header: { paddingHorizontal: 16, paddingBottom: 56, marginBottom: 8 },
   backPressed: { backgroundColor: c.surfaceTertiary },
-  logo: { width: 72, height: 72, borderRadius: 16, marginTop: 8, marginBottom: 8 },
   title: { fontFamily: fonts.display, fontSize: 36, fontWeight: "900", color: c.onSurface, letterSpacing: -1, marginTop: 4 },
   scroll: { padding: 16 },
   label: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, letterSpacing: 1, marginTop: 16, marginBottom: 8 },

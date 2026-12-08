@@ -6,6 +6,7 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ScreenTitle } from "@/src/components/ScreenTitle";
+import { WaveBackground } from "@/src/components/WaveBackground";
 import { BackButton } from "@/src/components/BackButton";
 import { PasswordInput } from "@/src/components/PasswordInput";
 import { BigButton, Segmented } from "@/src/components/ui";
@@ -63,8 +64,11 @@ export default function SignupScreen() {
   return (
     <View style={s.root}>
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
-        <BackButton testID="signup-back-button" onPress={back} />
-        <ScreenTitle testID="signup-title">CREATE ACCOUNT</ScreenTitle>
+        <WaveBackground variant="banner" />
+        <BackButton testID="signup-back-button" onPress={back} light />
+        <ScreenTitle testID="signup-title" light>
+          CREATE ACCOUNT
+        </ScreenTitle>
       </View>
 
       <KeyboardAwareScrollView contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]} bottomOffset={24} keyboardShouldPersistTaps="handled">
@@ -128,7 +132,7 @@ export default function SignupScreen() {
 
 const useStyles = makeStyles((c) => ({
   root: { flex: 1, backgroundColor: c.surface },
-  header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 2, borderColor: c.border },
+  header: { paddingHorizontal: 16, paddingBottom: 56, marginBottom: 8 },
   backPressed: { backgroundColor: c.surfaceTertiary },
   scroll: { padding: 16 },
   legal: { fontFamily: fonts.mono, fontSize: 12, color: c.muted, lineHeight: 18, marginTop: 16, textAlign: "center" },

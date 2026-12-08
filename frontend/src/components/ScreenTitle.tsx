@@ -1,14 +1,14 @@
 import { Image, Text, View } from "react-native";
 
 import { fonts } from "@/src/fonts";
-import { makeStyles } from "@/src/theme";
+import { makeStyles, useTheme } from "@/src/theme";
 
 // Screen title with the Deck-It logo beside it, used at the top of every screen.
 export function ScreenTitle({ children, testID, light }: { children: React.ReactNode; testID: string; light?: boolean }) {
   const s = useStyles();
   return (
     <View style={s.row}>
-      <Image source={require("../../assets/images/icon.png")} style={s.logo} testID={`${testID}-logo`} accessibilityLabel="Deck-It logo" />
+      {light ? <LogoBadge testID={`${testID}-logo`} /> : <Image source={require("../../assets/images/icon.png")} style={s.logo} testID={`${testID}-logo`} accessibilityLabel="Deck-It logo" />}
       <Text style={[s.title, light && s.titleLight]} testID={testID} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
         {children}
       </Text>
@@ -16,7 +16,19 @@ export function ScreenTitle({ children, testID, light }: { children: React.React
   );
 }
 
+// Green D on a white rounded square, for titles sitting on the deep green wave.
+export function LogoBadge({ testID, size = 44 }: { testID: string; size?: number }) {
+  const s = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={[s.badge, { width: size, height: size, borderRadius: size * 0.26 }]} testID={testID} accessibilityLabel="Deck-It logo">
+      <Image source={require("../../assets/images/adaptive-icon.png")} style={{ width: size * 1.9, height: size * 1.9 }} tintColor={colors.waveDeep} />
+    </View>
+  );
+}
+
 const useStyles = makeStyles((c) => ({
+  badge: { alignItems: "center", justifyContent: "center", overflow: "hidden", backgroundColor: c.surfaceSecondary, shadowColor: c.shadow, shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 },
   logo: { width: 40, height: 40, borderRadius: 10 },
   titleLight: { color: c.onWave },
