@@ -35,10 +35,10 @@ const useStyles = makeStyles((c) => ({
   title: { fontFamily: fonts.display, fontSize: 22, fontWeight: "900", color: c.onSurface },
   body: { fontFamily: fonts.text, fontSize: 15, lineHeight: 21, color: c.onSurface, marginBottom: 6 },
   btn: { minHeight: 50, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceSecondary },
-  btnSave: { backgroundColor: c.info },
+  btnSave: { backgroundColor: c.waveMid },
   btnDiscard: { backgroundColor: c.errorSoft },
   btnText: { fontFamily: fonts.textBold, fontSize: 16, color: c.onSurface },
-  btnSaveText: { color: c.onInfo },
+  btnSaveText: { color: c.onWave },
   btnDiscardText: { color: c.error },
   pressed: { opacity: 0.7 },
 }));
