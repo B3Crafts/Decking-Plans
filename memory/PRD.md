@@ -140,3 +140,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - App icon switched to white D on deep green #0B4F2E (icon, adaptive bg, favicon) (Dec 2026).
 - Splash: white D on transparent, bg #0B4F2E. Play Store build showing old deck-picture icon = build made from pre-D-logo snapshot (baseline icon); needs new build (Dec 2026).
 - Removed unused template images (app-image, react-logos) and duplicate store images from frontend assets; Play icon (backend/play-store-icon-512.png) regenerated as white D on #0B4F2E. No old deck logo remains in working tree (Dec 2026).
+- LogoBadge uses fixed #FFFFFF bg + #0B4F2E D (was invisible in dark mode on device) (Dec 2026).
