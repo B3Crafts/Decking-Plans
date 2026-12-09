@@ -1080,6 +1080,12 @@ async def play_store_icon():
     return FileResponse(ROOT_DIR / "play-store-icon-512.png", media_type="image/png", filename="deck-it-play-icon-512.png")
 
 
+@api_router.get("/store/app-icon.png")
+async def store_app_icon():
+    # 1024x1024 app icon to upload as the app's logo in the publish settings.
+    return FileResponse(ROOT_DIR / "app-icon-1024.png", media_type="image/png", filename="deck-it-app-icon-1024.png")
+
+
 @api_router.get("/store/play-feature.png")
 async def play_feature_graphic():
     # 1024x500 feature graphic for the Google Play listing.

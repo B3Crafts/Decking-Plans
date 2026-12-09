@@ -141,3 +141,4 @@ Rectangle only · full framing + decking + hardware materials · calculate-only 
 - Splash: white D on transparent, bg #0B4F2E. Play Store build showing old deck-picture icon = build made from pre-D-logo snapshot (baseline icon); needs new build (Dec 2026).
 - Removed unused template images (app-image, react-logos) and duplicate store images from frontend assets; Play icon (backend/play-store-icon-512.png) regenerated as white D on #0B4F2E. No old deck logo remains in working tree (Dec 2026).
 - LogoBadge uses fixed #FFFFFF bg + #0B4F2E D (was invisible in dark mode on device) (Dec 2026).
+- Store builds overwrite icon.png/adaptive-icon.png with uploaded app logo (_APP_LOGO_URL). In-app logos now use assets/images/logo-d.png (ScreenTitle tile + LogoBadge). 1024 icon served at /api/store/app-icon.png (backend/app-icon-1024.png) for user to upload in publish settings (Dec 2026).
