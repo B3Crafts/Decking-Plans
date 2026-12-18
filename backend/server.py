@@ -29,6 +29,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 import secrets  # noqa: E402
 from email_service import reset_code_email, send_email  # noqa: E402  (needs env loaded first)
+import payments  # noqa: E402
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -45,6 +46,13 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("username", ASCENDING)], name="username", unique=True),
         IndexModel([("team", ASCENDING)], name="team"),
         IndexModel([("team_invite", ASCENDING)], name="team_invite"),
+        IndexModel([("uid", ASCENDING)], name="uid"),
+        IndexModel([("web_sub.subscription_id", ASCENDING)], name="web_sub_id", sparse=True),
+    ],
+    "payment_transactions": [
+        IndexModel([("session_id", ASCENDING)], name="session_id", unique=True),
+        IndexModel([("stripe_subscription_id", ASCENDING)], name="sub_id"),
+        IndexModel([("stripe_payment_intent_id", ASCENDING)], name="pi_id"),
     ],
     "login_failures": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
     "forgot_counts": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
@@ -107,6 +115,8 @@ class PublicUser(BaseModel):
     invite: str = ""  # member: Leader who invited them (pending)
     invite_replies: list[InviteReply] = []  # leader: Members who answered their invites, until dismissed
     uid: str = ""  # stable account id (payments identity; never reused like usernames)
+    web_subscribed: bool = False  # active Stripe subscription bought on the website
+    mobile_subscribed: bool = False  # active App Store / Play subscription (reported by the app or store webhook)
 
 
 def to_public(u: dict) -> PublicUser:
@@ -125,6 +135,8 @@ def to_public(u: dict) -> PublicUser:
         invite=u.get("team_invite", ""),
         invite_replies=u.get("invite_replies", []) if level_of(u) == "leader" else [],
         uid=u.get("uid", ""),
+        web_subscribed=payments.web_active(u),
+        mobile_subscribed=payments.mobile_active(u),
     )
 
 
@@ -1142,6 +1154,26 @@ h2{{font-size:17px;margin:24px 0 6px}}p{{margin:0 0 10px;font-size:15px}}a{{colo
 
 
 app.include_router(api_router)
+app.include_router(payments.build_router(db, current_user, ACTIVE))
+
+# ---------- Website (separate project in /app/web, built to web/dist) ----------
+# Served at /api/web in the preview; it can also be hosted on its own and pointed at this API.
+WEB_DIST = Path(os.environ.get("WEB_DIST_DIR") or (ROOT_DIR.parent / "web" / "dist")).resolve()
+
+
+@app.get("/api/web", include_in_schema=False)
+@app.get("/api/web/{path:path}", include_in_schema=False)
+async def website(path: str = ""):
+    index = WEB_DIST / "index.html"
+    if not index.is_file():
+        return HTMLResponse("<h1>Deck-It website isn't built yet</h1><p>Run <code>yarn build</code> in /app/web.</p>", status_code=503)
+    target = (WEB_DIST / path).resolve()
+    if path and target.is_file() and WEB_DIST in target.parents:
+        cache = "public, max-age=31536000, immutable" if "/assets/" in f"/{path}" else "no-cache"
+        return FileResponse(target, headers={"Cache-Control": cache})
+    if path.startswith("assets/") or path == "favicon.png":
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 app.add_middleware(
     CORSMiddleware,
@@ -1163,6 +1195,7 @@ async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
     await seed_admin()
     await seed_promos()
+    await payments.sync_catalog_on_startup()
     # No more admin approval: requests still waiting become approved (the app then asks them to pay).
     await db.users.update_many({"access_request": "pending", **ACTIVE}, {"$set": {"tier": "full", "access_request": "approved"}})
     async for u in db.users.find({"uid": {"$exists": False}}, {"_id": 1}):  # backfill stable ids

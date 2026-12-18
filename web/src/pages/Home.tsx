@@ -1,0 +1,64 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
+import { Banner, Button, PageHeader } from "../components/ui";
+import { api } from "../lib/api";
+import { fmtDate, listBuilds, type SavedBuild } from "../lib/data";
+import { useSession } from "../lib/session";
+
+export default function Home() {
+  const nav = useNavigate();
+  const [sp, setSp] = useSearchParams();
+  const { user, full, guest, needsPayment, admin, refresh } = useSession();
+  const [teamName, setTeamName] = useState("");
+  const [recent, setRecent] = useState<SavedBuild[]>([]);
+  useEffect(() => {
+    if (!full) return;
+    api<{ team_name: string }>("/api/team").then((t) => setTeamName(t.team_name || "")).catch(() => {});
+    listBuilds().then((b) => setRecent(b.slice(0, 5))).catch(() => {});
+  }, [full]);
+  const ack = (path: string) => api(path, { method: "POST" }).then(refresh).catch(() => {});
+  const welcome = sp.get("welcome") === "1";
+  const tiles = useMemo(
+    () => [
+      { to: "/planner", t: "New deck plan", d: "Measurements, structure, stairs and landings with a live drawing.", show: true, id: "tile-planner" },
+      { to: "/saved", t: "Saved builds", d: "Open, edit, duplicate and export your team's builds.", show: full, id: "tile-saved" },
+      { to: "/team", t: "Team", d: "Invite Members, name your team, share builds.", show: full, id: "tile-team" },
+      { to: "/pricing", t: "Pricing", d: "Set product prices and markups for quotes.", show: full && user?.level === "leader", id: "tile-pricing" },
+      { to: "/calculators", t: "Quick calculators", d: "Stairs, boards, footing concrete and railing.", show: true, id: "tile-calculators" },
+      { to: "/admin", t: "Admin", d: "Requests, users and promo codes.", show: admin, id: "tile-admin" },
+    ].filter((t) => t.show),
+    [full, admin, user?.level],
+  );
+  return (
+    <div className="page">
+      <PageHeader title={`Welcome${user ? `, @${user.username}` : ""}`} kicker={teamName ? `Team · ${teamName}` : guest ? "Limited features" : "Deck-It on the web"} />
+      {welcome && <Banner testId="welcome-card" title="Your account is ready" text={full ? "Full access is on. Start designing." : needsPayment ? "Subscribe for $9.99/month to unlock every feature." : "You can design rectangle decks and view the blueprint."} action="Got it" onAction={() => setSp({})} />}
+      {needsPayment && <Banner tone="warn" testId="home-subscribe-banner" title="Subscription needed" text="Subscribe for $9.99/month on the web, or use the subscription from your phone, to unlock every feature." action="Subscribe" onAction={() => nav("/subscribe")} />}
+      {!!user?.invite && <Banner testId="home-invite-banner" title={`@${user.invite} invited you to their team`} action="View" onAction={() => nav("/team")} />}
+      {!!user?.team_notice && <Banner testId="team-notice" title={`@${user.team_notice} is now your team's Leader`} action="Got it" onAction={() => ack("/api/auth/team-notice/ack")} />}
+      {!!user?.invite_replies?.length && (
+        <Banner testId="invite-replies" title="Invite update" text={user.invite_replies.map((r) => `@${r.username} ${r.decision === "accept" ? "joined your team" : "declined your invite"}`).join(" · ")} action="Got it" onAction={() => ack("/api/auth/invite-replies/ack")} />
+      )}
+      <div className="tiles">
+        {tiles.map((t) => (
+          <button key={t.to} className="tile" onClick={() => nav(t.to)} data-testid={t.id}>
+            <strong>{t.t}</strong>
+            <span>{t.d}</span>
+          </button>
+        ))}
+      </div>
+      {full && recent.length > 0 && (
+        <section className="card" data-testid="recent-builds">
+          <header className="card-head"><h3>Recent builds</h3><Button variant="ghost" small onClick={() => nav("/saved")}>See all</Button></header>
+          {recent.map((b) => (
+            <div className="list-row" key={b.id}>
+              <div><strong>{b.customer}</strong><small>{b.summary}</small></div>
+              <div className="row gap"><span className="muted">{fmtDate(b.saved_at)}</span><Button small variant="secondary" onClick={() => nav(`/blueprint?${new URLSearchParams({ ...b.params, bid: b.id, cn: b.customer })}`)}>Open</Button></div>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

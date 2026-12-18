@@ -21,7 +21,7 @@ async function deviceId(): Promise<string> {
   return id;
 }
 
-export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; team_notice?: string; fee_exempt?: boolean; pending_payment?: boolean; level?: string; team?: string; invite?: string; invite_replies?: InviteReply[]; uid?: string };
+export type User = { username: string; role: string; tier: string; access_request: string; notice?: string; team_notice?: string; fee_exempt?: boolean; pending_payment?: boolean; level?: string; team?: string; invite?: string; invite_replies?: InviteReply[]; uid?: string; web_subscribed?: boolean; mobile_subscribed?: boolean };
 export type InviteReply = { username: string; decision: "accept" | "decline" };
 type Status = "loading" | "signedOut" | "guest" | "user";
 export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member"; promo?: string };
@@ -29,7 +29,7 @@ type Session = {
   status: Status;
   full: boolean; // full access to every feature
   guest: boolean; // restricted planner
-  needsPayment: boolean; // approved Leader/Member without an active $5/month subscription
+  needsPayment: boolean; // approved Leader/Member without an active $9.99/month subscription (store or website)
   needsFirstPayment: boolean; // ...who has never subscribed: app is locked to the pay screen
   paymentChecking: boolean; // still confirming the subscription
   paymentsLinked: boolean; // RevenueCat identity bound to this account
@@ -247,9 +247,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     authFetch("/api/auth/paid", { method: "POST" }).then(() => refresh()).catch(() => {});
   }, [user?.pending_payment, hasPro, rcBoundTo, username, authFetch, refresh]);
 
+  // Tell the server this account's store subscription, so the Deck-It website honors it too.
+  const proExpires = sub.customerInfo?.entitlements.active?.pro?.expirationDate ?? null;
+  const reported = useRef<string>("");
+  useEffect(() => {
+    if (!rcEnabled || status !== "user" || !username || rcBoundTo !== username || sub.isLoading) return;
+    const key = `${username}|${sub.isSubscribed}|${proExpires}`;
+    if (reported.current === key) return;
+    reported.current = key;
+    authFetch("/api/auth/mobile-subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: sub.isSubscribed, expires_at: proExpires }) }).catch(() => {
+      reported.current = "";
+    });
+  }, [status, username, rcBoundTo, sub.isLoading, sub.isSubscribed, proExpires, authFetch]);
+
   const value = useMemo(() => {
     const approved = status === "user" && !!user && (user.role === "admin" || user.tier === "full");
-    const exempt = !!user && (user.role === "admin" || !!user.fee_exempt);
+    // Admin, promo-code accounts and card subscribers from the website skip the store subscription.
+    const exempt = !!user && (user.role === "admin" || !!user.fee_exempt || !!user.web_subscribed);
     const paymentChecking = approved && !exempt && rcEnabled && (!username || rcBoundTo !== username || sub.isLoading);
     const needsPayment = approved && !exempt && !paymentChecking && !sub.isSubscribed;
     // Never subscribed (new sign-up): must pay before using the app. Lapsed subscribers keep guest features.
