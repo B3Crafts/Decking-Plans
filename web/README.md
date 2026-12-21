@@ -13,8 +13,10 @@ web/
 
 ## Website server (web/backend)
 Settings (environment variables):
-- `WEB_MONGO_URL` - your database link (if unset, uses `MONGO_URL`'s server)
-- `WEB_DB_NAME`  - database name (default `<DB_NAME>_web`, never the phone app's database)
+- `WEB_MONGO_URL` / `WEB_DB_NAME` - the website's own database. When either is set, collections use plain names (users, builds, ...).
+- If neither is set (preview and Emergent deploy, which allow one database per app), the website uses the `DB_NAME` database
+  but every collection is prefixed `web_` (web_users, web_builds, ...), so it still shares no data with the phone app.
+  `WEB_COLLECTION_PREFIX` changes the prefix.
 - `WEB_JWT_SECRET_KEY` - sign-in key (default: derived from `JWT_SECRET_KEY`, so phone logins never work on the web)
 - `ADMIN_USERNAME`, `ADMIN_PASSWORD` - admin account, created in the website database on start-up
 - `JWT_ALGORITHM`, `JWT_EXPIRE_MINUTES`, `PROMO_CODES`, `EMERGENT_EMAIL_KEY`, `EMAIL_FROM_NAME`, `STRIPE_*`, optional `WEB_APP_HOSTS`
@@ -22,7 +24,7 @@ Settings (environment variables):
 Run it on its own: `cd web/backend && pip install -r requirements.txt && uvicorn server:app --host 0.0.0.0 --port 8001`
 (routes are under `/api/...`; it also serves `../dist` at `/api/web/`).
 
-In this preview it is mounted inside the phone server at `/api/site` (same process, its own database `test_database_web`),
+In this preview it is mounted inside the phone server at `/api/site` (same process, its own `web_*` collections),
 and the website is served at `/api/web/`. Stripe's webhook (`/api/stripe/webhook`) is forwarded to it.
 
 ## Website build

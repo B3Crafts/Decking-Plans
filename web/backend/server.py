@@ -32,12 +32,33 @@ from email_service import reset_code_email, send_email  # noqa: E402  (needs env
 import web_payments as payments  # noqa: E402
 
 # MongoDB connection
-# The website has its OWN database (separate accounts, builds, teams, prices and payments from the phone app).
-# WEB_MONGO_URL: your database link when hosted on its own; else the same server as MONGO_URL.
-# WEB_DB_NAME: database name; defaults to "<DB_NAME>_web" so it never touches the phone app's data.
+# The website keeps its OWN data (accounts, builds, teams, prices, payments), separate from the phone app.
+# - Hosted with its own database: set WEB_MONGO_URL (+ optional WEB_DB_NAME); collections keep their plain names.
+# - Otherwise (preview + Emergent deploy, where the app may use only the DB_NAME database): it shares that
+#   database but every website collection is prefixed "web_" (web_users, web_builds, ...), so no data is shared.
 mongo_url = os.environ.get('WEB_MONGO_URL') or os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ.get('WEB_DB_NAME') or f"{os.environ['DB_NAME']}_web"]
+OWN_DB = bool(os.environ.get('WEB_MONGO_URL') or os.environ.get('WEB_DB_NAME'))
+COLLECTION_PREFIX = "" if OWN_DB else os.environ.get('WEB_COLLECTION_PREFIX', 'web_')
+
+
+class PrefixedDB:
+    """Database handle whose collections (db.users / db["users"]) map to "<prefix>users"."""
+
+    def __init__(self, real, prefix: str):
+        self._real, self._prefix = real, prefix
+
+    def __getitem__(self, name: str):
+        return self._real[self._prefix + name]
+
+    def __getattr__(self, name: str):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return self._real[self._prefix + name]
+
+
+_real_db = client[os.environ.get('WEB_DB_NAME') or os.environ['DB_NAME']]
+db = PrefixedDB(_real_db, COLLECTION_PREFIX) if COLLECTION_PREFIX else _real_db
 
 # One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
 INDEXES: dict[str, list[IndexModel]] = {

@@ -114,7 +114,7 @@ backend:
     status_history:
         - working: "NA"
           agent: "main"
-          comment: "All website endpoints are /api/site/api/... (auth, builds, team, prices, admin, promos, payments). Website DB = test_database_web; phone DB = test_database. Website tokens are rejected by phone /api/auth/me and vice versa. Phone server no longer has /api/payments/* or /api/auth/mobile-subscription (404). /api/stripe/webhook forwards to website (bogus -> 400). /api/site/api/auth/me has web_subscribed but no mobile_subscribed."
+          comment: "DB FIX: website now uses the DB_NAME database with web_-prefixed collections (web_users, web_builds, web_team_prices, web_promo_codes, web_payment_transactions, ...) instead of a second database; phone collections untouched. All website endpoints are /api/site/api/... (auth, builds, team, prices, admin, promos, payments). Website data = test_database.web_* collections; phone data = test_database plain collections. Website tokens are rejected by phone /api/auth/me and vice versa. Phone server no longer has /api/payments/* or /api/auth/mobile-subscription (404). /api/stripe/webhook forwards to website (bogus -> 400). /api/site/api/auth/me has web_subscribed but no mobile_subscribed."
         - working: true
           agent: "testing"
           comment: "All backend checks passed via public URL."
@@ -147,3 +147,6 @@ agent_communication:
 
     - agent: "testing"
       message: "Website split + Stripe backend tested via public URL (/app/backend_test.py): all checks in review request PASS (isolation, web me fields, builds CRUD, team, prices, admin users/promos web-only, payments plans/checkout/status/cancel/resume/portal, phone 404s, stripe webhook 400, /api/web/ 200 HTML). TEST_ data cleaned. No payment completed. Note: login endpoints take form-encoded data (OAuth2 form)."
+
+    - agent: "testing"
+      message: "DB-prefix deployment fix verified (public URL + localhost:8001): startup complete, no Unauthorized after last restart, no '_web\"' refs in web server.py; isolation holds (webpro 200 site / 401 phone, tokens not interchangeable, admin both, site admin users web-only); TEST_ build landed in test_database.web_builds not builds, deleted; team prices GET/PUT/restore OK; payments plans 999 usd month, webpay checkout -> checkout.stripe.com and txn in web_payment_transactions (not payment_transactions); phone login/me/builds OK; /api/web/ 200 HTML. Localhost checkout returns 400 Invalid return_url only because the return_url host is the public host (expected). One pending webpay checkout txn left in web_payment_transactions per run (no payment made)."
