@@ -1,9 +1,5 @@
-"""Web subscriptions (Stripe Checkout) + phone subscription records (RevenueCat).
-
-Web: $9.99/month Stripe subscription; status lives on the user record as `web_sub`.
-Phone: the app reports its RevenueCat entitlement (`mobile_sub`, source "app"); a RevenueCat
-webhook (Authorization header = RC_WEBHOOK_AUTH) records store-verified status (source "store").
-"""
+"""Website subscriptions (Stripe Checkout), $9.99/month; status lives on the user record as `web_sub`.
+The website is separate from the phone app: no phone (RevenueCat) subscriptions here."""
 import json
 import logging
 import os
@@ -26,7 +22,6 @@ CATALOG = [
 ]
 CATALOG_IDS = {e["emergent_product_id"] for e in CATALOG}
 ACTIVE_WEB = ("active", "trialing")
-RC_ACTIVE_EVENTS = {"INITIAL_PURCHASE", "RENEWAL", "UNCANCELLATION", "PRODUCT_CHANGE", "NON_RENEWING_PURCHASE", "SUBSCRIPTION_EXTENDED", "TEMPORARY_ENTITLEMENT_GRANT", "CANCELLATION", "BILLING_ISSUE"}
 
 
 def now():
@@ -42,19 +37,6 @@ def stripe_ready() -> None:
 
 def web_active(u: dict) -> bool:
     return (u.get("web_sub") or {}).get("status") in ACTIVE_WEB
-
-
-def mobile_active(u: dict) -> bool:
-    m = u.get("mobile_sub") or {}
-    if not m.get("active"):
-        return False
-    exp = m.get("expires_at")
-    if not exp:
-        return True
-    try:
-        return datetime.fromisoformat(exp.replace("Z", "+00:00")) > now()
-    except ValueError:
-        return True
 
 
 def sync_catalog() -> None:
@@ -127,10 +109,7 @@ class PortalIn(BaseModel):
     return_url: str = Field(max_length=500)
 
 
-class MobileSubIn(BaseModel):
-    active: bool
-    expires_at: str | None = Field(default=None, max_length=40)
-    product: str = Field(default="", max_length=120)
+WEBHOOK = None
 
 
 def build_router(db, current_user, active_filter: dict) -> APIRouter:
@@ -182,10 +161,9 @@ def build_router(db, current_user, active_filter: dict) -> APIRouter:
     @router.get("/payments/subscription")
     async def my_subscription(user=Depends(current_user)):
         d = await user_doc(user.username)
-        w, m = d.get("web_sub") or {}, d.get("mobile_sub") or {}
+        w = d.get("web_sub") or {}
         return {"web": {"active": web_active(d), "status": w.get("status") or "", "current_period_end": w.get("current_period_end"),
                         "cancel_at_period_end": bool(w.get("cancel_at_period_end")), "has_customer": bool(w.get("customer_id"))},
-                "mobile": {"active": mobile_active(d), "expires_at": m.get("expires_at"), "source": m.get("source", "")},
                 "fee_exempt": user.fee_exempt}
 
     @router.post("/payments/checkout")
@@ -318,46 +296,7 @@ def build_router(db, current_user, active_filter: dict) -> APIRouter:
                 {"$set": {"status": state, "payment_status": state, "updated_at": now()}})
         return {"received": True}
 
-    # ----- Phone (RevenueCat) subscription status -----
-    @router.post("/auth/mobile-subscription")
-    async def report_mobile(body: MobileSubIn, user=Depends(current_user)):
-        # The phone app reports its store entitlement; once the store webhook has confirmed a
-        # status, app reports no longer override it.
-        d = await user_doc(user.username)
-        if (d.get("mobile_sub") or {}).get("source") == "store":
-            return {"ok": True, "source": "store"}
-        await db.users.update_one({"username": user.username}, {"$set": {"mobile_sub": {
-            "active": body.active, "expires_at": body.expires_at, "product": body.product,
-            "source": "app", "updated_at": now().isoformat()}}})
-        return {"ok": True, "source": "app"}
-
-    @router.post("/revenuecat/webhook")
-    async def revenuecat_webhook(request: Request):
-        secret = os.environ.get("RC_WEBHOOK_AUTH")
-        if not secret:
-            raise HTTPException(503, "RevenueCat webhook isn't set up")
-        auth = request.headers.get("authorization", "")
-        if auth not in (secret, f"Bearer {secret}"):
-            raise HTTPException(401, "Unauthorized")
-        try:
-            ev = (await request.json())["event"]
-        except (ValueError, KeyError, TypeError):
-            raise HTTPException(400, "Invalid event")
-        ids = [ev.get("app_user_id") or "", *(ev.get("aliases") or [])]
-        uid = next((i[len("deckit_"):] for i in ids if isinstance(i, str) and i.startswith("deckit_")), None)
-        if not uid:
-            return {"received": True}
-        t = ev.get("type", "")
-        exp = _ts((ev.get("expiration_at_ms") or 0) / 1000) if ev.get("expiration_at_ms") else None
-        if t in RC_ACTIVE_EVENTS:
-            active = True if not exp else datetime.fromisoformat(exp) > now()
-        elif t == "EXPIRATION":
-            active = False
-        else:
-            return {"received": True}
-        await db.users.update_one({"uid": uid}, {"$set": {"mobile_sub": {
-            "active": active, "expires_at": exp, "product": ev.get("product_id", ""), "source": "store",
-            "event": t, "updated_at": now().isoformat()}}})
-        return {"received": True}
+    global WEBHOOK
+    WEBHOOK = stripe_webhook  # the preview's main server forwards /api/stripe/webhook here
 
     return router

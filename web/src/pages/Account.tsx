@@ -5,7 +5,7 @@ import { Button, Card, PageHeader, Segmented, Spinner, TextField } from "../comp
 import { api, SITE_BASE } from "../lib/api";
 import { useSession } from "../lib/session";
 
-type Sub = { web: { active: boolean; status: string; current_period_end: string | null; cancel_at_period_end: boolean; has_customer: boolean }; mobile: { active: boolean; expires_at: string | null; source: string }; fee_exempt: boolean };
+type Sub = { web: { active: boolean; status: string; current_period_end: string | null; cancel_at_period_end: boolean; has_customer: boolean }; fee_exempt: boolean };
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "");
 
 export async function startCheckout() {
@@ -61,7 +61,7 @@ export function Subscribe() {
         <ul>
           <li>L, U, wraparound, double wing and custom deck shapes</li>
           <li>Full material lists, order lists and dealer / customer / supplier quotes</li>
-          <li>Saved builds shared with your team, on web and phone</li>
+          <li>Saved builds shared with your team</li>
           <li>PDF blueprints with framing, decking, footing and elevation sheets</li>
         </ul>
         {!needsPayment && !admin ? (
@@ -72,7 +72,7 @@ export function Subscribe() {
           <Button onClick={pay} disabled={busy} testId="subscribe-button">{busy ? "Opening secure checkout…" : "Subscribe with card · $9.99/month"}</Button>
         )}
         {err && <div className="error-box" data-testid="subscribe-error">{err}</div>}
-        <p className="hint">Renews monthly until you cancel. Cancel any time from Account; you keep access until the end of the paid month. Already subscribed in the Deck-It phone app? Open the app once while signed in, then refresh this page and your access carries over. See the <Link to="/legal/terms">Terms</Link> and <Link to="/legal/privacy">Privacy Policy</Link>.</p>
+        <p className="hint">Renews monthly until you cancel. Cancel any time from Account; you keep access until the end of the paid month. See the <Link to="/legal/terms">Terms</Link> and <Link to="/legal/privacy">Privacy Policy</Link>.</p>
       </section>
       {needsFirstPayment && (
         <div className="row gap center">
@@ -163,8 +163,7 @@ export function Account() {
             <p data-testid="sub-exempt">Your account has full access with no monthly fee.</p>
           ) : (
             <div className="stack">
-              <div className="list-row"><div><strong>Website (card)</strong><small>{sub.web.active ? (sub.web.cancel_at_period_end ? `Cancelled · access until ${day(sub.web.current_period_end)}` : `Active · renews ${day(sub.web.current_period_end)}`) : sub.web.status ? `Status: ${sub.web.status}` : "Not subscribed"}</small></div><span className={`tag${sub.web.active ? " tag-on" : ""}`} data-testid="sub-web-status">{sub.web.active ? "ACTIVE" : "NONE"}</span></div>
-              <div className="list-row"><div><strong>Phone app (App Store / Google Play)</strong><small>{sub.mobile.active ? `Active${sub.mobile.expires_at ? ` · until ${day(sub.mobile.expires_at)}` : ""}` : "Not subscribed (or not reported by the phone app yet)"}</small></div><span className={`tag${sub.mobile.active ? " tag-on" : ""}`} data-testid="sub-mobile-status">{sub.mobile.active ? "ACTIVE" : "NONE"}</span></div>
+              <div className="list-row"><div><strong>Card subscription</strong><small>{sub.web.active ? (sub.web.cancel_at_period_end ? `Cancelled · access until ${day(sub.web.current_period_end)}` : `Active · renews ${day(sub.web.current_period_end)}`) : sub.web.status ? `Status: ${sub.web.status}` : "Not subscribed"}</small></div><span className={`tag${sub.web.active ? " tag-on" : ""}`} data-testid="sub-web-status">{sub.web.active ? "ACTIVE" : "NONE"}</span></div>
               <div className="row gap wrap">
                 {!sub.web.active && user?.tier === "full" && <Button small onClick={() => run(startCheckout)} testId="account-subscribe-button">Subscribe · $9.99/month</Button>}
                 {sub.web.active && !sub.web.cancel_at_period_end && <Button small variant="ghost" onClick={() => run(async () => { setSub(await api<Sub>("/api/payments/cancel", { method: "POST" })); refresh(); })} testId="account-cancel-sub">Cancel subscription</Button>}
@@ -172,7 +171,6 @@ export function Account() {
                 {sub.web.has_customer && <Button small variant="secondary" onClick={() => run(async () => { const d = await api<{ url: string }>("/api/payments/portal", { method: "POST", json: { return_url: SITE_BASE } }); window.location.href = d.url; })} testId="account-billing-portal">Card & invoices</Button>}
                 <Button small variant="ghost" onClick={() => { load(); refresh(); }}>Refresh</Button>
               </div>
-              {sub.mobile.active && <p className="hint">Phone subscriptions are managed in your App Store or Google Play account.</p>}
             </div>
           )}
         </Card>

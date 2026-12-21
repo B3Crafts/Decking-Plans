@@ -12,7 +12,7 @@ function AuthShell({ title, sub, children }: { title: string; sub: string; child
       <div className="auth-art">
         <Logo size={64} />
         <h1>Deck-It</h1>
-        <p>Plan decks, print framing blueprints, build material lists and quotes. Same account as the Deck-It phone app.</p>
+        <p>Plan decks, print framing blueprints, build material lists and quotes.</p>
         <ul>
           <li>Rectangle, L, U, wraparound and custom outlines</li>
           <li>Framing, decking, footing and elevation drawings</li>
@@ -52,7 +52,7 @@ export function Login() {
     }
   };
   return (
-    <AuthShell title="Log in" sub="Use the same username and password as the app.">
+    <AuthShell title="Log in" sub="Sign in to your Deck-It web account.">
       <form onSubmit={submit} className="stack">
         <TextField label="Username" value={u} onChange={setU} autoComplete="username" testId="login-username-input" />
         <TextField label="Password" type="password" value={p} onChange={setP} autoComplete="current-password" testId="login-password-input" />
@@ -97,7 +97,7 @@ export function Signup() {
     { v: "guest" as const, t: "Guest", d: "Free: rectangle decks and blueprints only." },
   ];
   return (
-    <AuthShell title="Create account" sub="One account works on the website and the phone app.">
+    <AuthShell title="Create account" sub="Your Deck-It web account.">
       <form onSubmit={submit} className="stack">
         <div className="grid2">
           <TextField label="Name" value={f.name} onChange={set("name")} testId="signup-name-input" maxLength={80} />

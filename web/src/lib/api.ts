@@ -1,6 +1,6 @@
-// Same backend as the phone app. VITE_API_URL points at it when the site is hosted on its own;
-// in the preview the site is served by that backend, so same-origin works.
-export const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || window.location.origin;
+// The website's own server (web/backend, its own database; separate from the phone app).
+// Hosted on its own: VITE_API_URL=https://<website server>. Preview: mounted at /api/site on the preview backend.
+export const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || `${window.location.origin}/api/site`;
 export const SITE_BASE = new URL(import.meta.env.BASE_URL, window.location.origin).toString(); // ends with "/"
 
 const TOKEN_KEY = "deckit_token";

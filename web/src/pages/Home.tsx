@@ -34,7 +34,7 @@ export default function Home() {
     <div className="page">
       <PageHeader title={`Welcome${user ? `, @${user.username}` : ""}`} kicker={teamName ? `Team · ${teamName}` : guest ? "Limited features" : "Deck-It on the web"} />
       {welcome && <Banner testId="welcome-card" title="Your account is ready" text={full ? "Full access is on. Start designing." : needsPayment ? "Subscribe for $9.99/month to unlock every feature." : "You can design rectangle decks and view the blueprint."} action="Got it" onAction={() => setSp({})} />}
-      {needsPayment && <Banner tone="warn" testId="home-subscribe-banner" title="Subscription needed" text="Subscribe for $9.99/month on the web, or use the subscription from your phone, to unlock every feature." action="Subscribe" onAction={() => nav("/subscribe")} />}
+      {needsPayment && <Banner tone="warn" testId="home-subscribe-banner" title="Subscription needed" text="Subscribe for $9.99/month to unlock every feature." action="Subscribe" onAction={() => nav("/subscribe")} />}
       {!!user?.invite && <Banner testId="home-invite-banner" title={`@${user.invite} invited you to their team`} action="View" onAction={() => nav("/team")} />}
       {!!user?.team_notice && <Banner testId="team-notice" title={`@${user.team_notice} is now your team's Leader`} action="Got it" onAction={() => ack("/api/auth/team-notice/ack")} />}
       {!!user?.invite_replies?.length && (

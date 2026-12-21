@@ -6,7 +6,7 @@ export type InviteReply = { username: string; decision: "accept" | "decline" };
 export type User = {
   username: string; role: string; tier: string; access_request: string; notice?: string; team_notice?: string;
   fee_exempt?: boolean; pending_payment?: boolean; level?: string; team?: string; invite?: string;
-  invite_replies?: InviteReply[]; uid?: string; web_subscribed?: boolean; mobile_subscribed?: boolean;
+  invite_replies?: InviteReply[]; uid?: string; web_subscribed?: boolean;
 };
 export type RegisterInput = { name: string; email: string; business: string; username: string; password: string; access: "guest" | "leader" | "member"; promo?: string };
 type Status = "loading" | "signedOut" | "user";
@@ -17,7 +17,7 @@ type Session = {
   full: boolean; // every feature unlocked
   guest: boolean; // restricted planner
   admin: boolean;
-  subscribed: boolean; // web (card) or phone (store) subscription
+  subscribed: boolean; // card subscription
   needsPayment: boolean; // Leader/Member without a subscription
   needsFirstPayment: boolean; // ...who never paid: locked to the subscribe page
   login: (u: string, p: string) => Promise<void>;
@@ -57,7 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     refresh();
   }, [refresh]);
 
-  // Pick up changes made on the phone (subscription, team) when the tab comes back.
+  // Pick up changes (subscription, team) when the tab comes back.
   useEffect(() => {
     const onFocus = () => token.get() && refresh();
     window.addEventListener("focus", onFocus);
@@ -100,7 +100,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const admin = user?.role === "admin";
     const approved = status === "user" && !!user && (admin || user.tier === "full");
     const exempt = !!user && (admin || !!user.fee_exempt);
-    const subscribed = !!user && (!!user.web_subscribed || !!user.mobile_subscribed);
+    const subscribed = !!user && !!user.web_subscribed;
     const full = approved && (exempt || subscribed);
     const needsPayment = approved && !exempt && !subscribed;
     return {

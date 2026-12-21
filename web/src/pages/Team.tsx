@@ -46,7 +46,7 @@ export default function Team() {
               <Button small onClick={() => act(() => api("/api/team/name", { method: "PUT", json: { name } }), "Team name saved")} testId="team-name-save">Save name</Button>
             </Card>
             <Card title="Invite a Member" testId="team-invite-card">
-              <TextField label="Member's username" value={invite} onChange={setInvite} maxLength={40} testId="team-invite-input" hint="They need a Member account. They'll see the invite on web or phone." />
+              <TextField label="Member's username" value={invite} onChange={setInvite} maxLength={40} testId="team-invite-input" hint="They need a Member account. They'll see the invite when they sign in." />
               <Button small disabled={!invite.trim()} onClick={() => act(async () => { await api("/api/team/invite", { method: "POST", json: { username: invite.trim().toLowerCase() } }); setInvite(""); }, "Invite sent")} testId="team-invite-button">Send invite</Button>
             </Card>
             <Card title={`Members (${team.members.length})`} testId="team-members">

@@ -29,7 +29,6 @@ load_dotenv(ROOT_DIR / '.env')
 
 import secrets  # noqa: E402
 from email_service import reset_code_email, send_email  # noqa: E402  (needs env loaded first)
-import payments  # noqa: E402
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -47,12 +46,6 @@ INDEXES: dict[str, list[IndexModel]] = {
         IndexModel([("team", ASCENDING)], name="team"),
         IndexModel([("team_invite", ASCENDING)], name="team_invite"),
         IndexModel([("uid", ASCENDING)], name="uid"),
-        IndexModel([("web_sub.subscription_id", ASCENDING)], name="web_sub_id", sparse=True),
-    ],
-    "payment_transactions": [
-        IndexModel([("session_id", ASCENDING)], name="session_id", unique=True),
-        IndexModel([("stripe_subscription_id", ASCENDING)], name="sub_id"),
-        IndexModel([("stripe_payment_intent_id", ASCENDING)], name="pi_id"),
     ],
     "login_failures": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
     "forgot_counts": [IndexModel([("expires_at", ASCENDING)], name="expires_ttl", expireAfterSeconds=0)],
@@ -115,8 +108,6 @@ class PublicUser(BaseModel):
     invite: str = ""  # member: Leader who invited them (pending)
     invite_replies: list[InviteReply] = []  # leader: Members who answered their invites, until dismissed
     uid: str = ""  # stable account id (payments identity; never reused like usernames)
-    web_subscribed: bool = False  # active Stripe subscription bought on the website
-    mobile_subscribed: bool = False  # active App Store / Play subscription (reported by the app or store webhook)
 
 
 def to_public(u: dict) -> PublicUser:
@@ -135,8 +126,6 @@ def to_public(u: dict) -> PublicUser:
         invite=u.get("team_invite", ""),
         invite_replies=u.get("invite_replies", []) if level_of(u) == "leader" else [],
         uid=u.get("uid", ""),
-        web_subscribed=payments.web_active(u),
-        mobile_subscribed=payments.mobile_active(u),
     )
 
 
@@ -1154,7 +1143,24 @@ h2{{font-size:17px;margin:24px 0 6px}}p{{margin:0 0 10px;font-size:15px}}a{{colo
 
 
 app.include_router(api_router)
-app.include_router(payments.build_router(db, current_user, ACTIVE))
+
+# ---------- Website: a separate app with its OWN database (web/backend), mounted here for the preview ----------
+# Website API = /api/site/api/... ; it shares nothing with the phone app's data. Hosted on its own, web/backend runs alone.
+WEB_SERVER = Path(os.environ.get("WEB_SERVER_DIR") or (ROOT_DIR.parent / "web" / "backend")) / "server.py"
+web_server = None
+if WEB_SERVER.is_file():
+    import importlib.util
+    import sys
+    sys.path.insert(0, str(WEB_SERVER.parent))
+    _spec = importlib.util.spec_from_file_location("deckit_web_server", WEB_SERVER)
+    web_server = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(web_server)
+    app.mount("/api/site", web_server.app)
+
+    @app.post("/api/stripe/webhook", include_in_schema=False)
+    async def stripe_webhook_to_website(request: Request):
+        # Stripe is only used by the website; its webhook is registered at <preview>/api/stripe/webhook.
+        return await web_server.payments.WEBHOOK(request)
 
 # ---------- Website (separate project in /app/web, built to web/dist) ----------
 # Served at /api/web in the preview; it can also be hosted on its own and pointed at this API.
@@ -1195,7 +1201,8 @@ async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
     await seed_admin()
     await seed_promos()
-    await payments.sync_catalog_on_startup()
+    if web_server:  # a mounted app's own startup/shutdown hooks don't run by themselves
+        await web_server.start_index_build()
     # No more admin approval: requests still waiting become approved (the app then asks them to pay).
     await db.users.update_many({"access_request": "pending", **ACTIVE}, {"$set": {"tier": "full", "access_request": "approved"}})
     async for u in db.users.find({"uid": {"$exists": False}}, {"_id": 1}):  # backfill stable ids
@@ -1207,3 +1214,5 @@ async def shutdown_db_client():
     with suppress(asyncio.CancelledError):
         await app.state.index_task
     client.close()
+    if web_server:
+        await web_server.shutdown_db_client()
