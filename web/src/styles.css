@@ -69,7 +69,7 @@ nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .end-items { align-items: flex-end; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px; }
-.tile { text-align: left; background: #fff; border: 1.5px solid #9AD4B4; border-radius: 20px; padding: 20px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 120px; font: inherit; transition: transform .12s, box-shadow .12s; }
+.tile { position: relative; text-align: left; background: #fff; border: 1.5px solid #9AD4B4; border-radius: 20px; padding: 20px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 120px; font: inherit; transition: transform .12s, box-shadow .12s; }
 .tile:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .tile strong { font-family: "Space Grotesk"; font-size: 18px; color: var(--deep); }
 .tile span { color: var(--muted); font-size: 14px; line-height: 1.45; }
@@ -259,3 +259,11 @@ nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .build-thumb svg { width: 100%; height: 100%; display: block; }
 .list-row > div.recent-main { flex-direction: row; align-items: center; gap: 14px; min-width: 0; }
 .recent-text { display: flex; flex-direction: column; min-width: 0; }
+
+/* Home tiles: icon badge, red count badge, locked state (matches the phone app's Home) */
+.tile-icon { width: 52px; height: 52px; border-radius: 14px; background: #E3F4EA; color: var(--deep); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+.tile-badge { position: absolute; top: 14px; right: 14px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; background: #C62828; color: #fff; font-style: normal; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.tile.tile-locked { opacity: .75; }
+.tile.tile-locked .tile-icon { background: var(--chip); color: var(--muted); }
+.tile.tile-locked strong { color: var(--muted); }
+.tile .tile-lock { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }

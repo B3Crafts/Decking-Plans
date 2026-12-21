@@ -6,7 +6,7 @@ import { useSession } from "../lib/session";
 
 type Item = { to: string; label: string; icon: string; show: boolean; badge?: number; testId: string };
 
-const ICONS: Record<string, ReactNode> = {
+export const ICONS: Record<string, ReactNode> = {
   home: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   plan: <path d="M4 4h16v16H4zM4 10h16M10 4v16" />,
   saved: <path d="M6 3h12v18l-6-4-6 4z" />,
@@ -15,7 +15,16 @@ const ICONS: Record<string, ReactNode> = {
   calc: <path d="M5 3h14v18H5zM8 7h8M8 11h2M14 11h2M8 15h2M14 15h2M8 18h2M14 18h2" />,
   admin: <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" />,
   account: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6" />,
+  lock: <path d="M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11" />,
 };
+
+export function NavIcon({ name, size = 20 }: { name: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {ICONS[name]}
+    </svg>
+  );
+}
 
 export function Logo({ size = 36 }: { size?: number }) {
   return (

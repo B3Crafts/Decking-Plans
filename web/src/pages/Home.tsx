@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { BuildThumb } from "../components/DeckDiagram";
+import { NavIcon } from "../components/Layout";
 import { Banner, Button, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtDate, listBuilds, type SavedBuild } from "../lib/data";
@@ -13,6 +14,11 @@ export default function Home() {
   const { user, full, guest, needsPayment, admin, refresh } = useSession();
   const [teamName, setTeamName] = useState("");
   const [recent, setRecent] = useState<SavedBuild[]>([]);
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    if (!admin) return;
+    api<unknown[]>("/api/admin/requests").then((r) => setPending(r.length)).catch(() => {});
+  }, [admin]);
   useEffect(() => {
     if (!full) return;
     api<{ team_name: string }>("/api/team").then((t) => setTeamName(t.team_name || "")).catch(() => {});
@@ -20,16 +26,20 @@ export default function Home() {
   }, [full]);
   const ack = (path: string) => api(path, { method: "POST" }).then(refresh).catch(() => {});
   const welcome = sp.get("welcome") === "1";
+  // Same tiles as the phone app's Home: an icon on each, a red count for things waiting on you,
+  // and locked tiles (with "Get full access") for accounts without full access.
+  const locked = !full;
+  const unlock = needsPayment ? "/subscribe" : "/account";
   const tiles = useMemo(
     () => [
-      { to: "/planner", t: "New deck plan", d: "Measurements, structure, stairs and landings with a live drawing.", show: true, id: "tile-planner" },
-      { to: "/saved", t: "Saved builds", d: "Open, edit, duplicate and export your team's builds.", show: full, id: "tile-saved" },
-      { to: "/team", t: "Team", d: "Invite Members, name your team, share builds.", show: full, id: "tile-team" },
-      { to: "/pricing", t: "Pricing", d: "Set product prices and markups for quotes.", show: full && user?.level === "leader", id: "tile-pricing" },
-      { to: "/calculators", t: "Quick calculators", d: "Stairs, boards, footing concrete and railing.", show: true, id: "tile-calculators" },
-      { to: "/admin", t: "Admin", d: "Requests, users and promo codes.", show: admin, id: "tile-admin" },
+      { to: "/planner", t: "New deck plan", d: "Measurements, structure, stairs and landings with a live drawing.", icon: "plan", show: true, id: "tile-planner" },
+      { to: "/saved", t: "Saved builds", d: "Open, edit, duplicate and export your team's builds.", icon: "saved", show: true, lock: locked, id: "tile-saved" },
+      { to: "/team", t: "Team", d: "Invite Members, name your team, share builds.", icon: "team", show: true, lock: locked, badge: full && user?.invite ? 1 : 0, badgeLabel: "pending invite", id: "tile-team" },
+      { to: "/pricing", t: "Pricing", d: "Set product prices and markups for quotes.", icon: "price", show: full && user?.level === "leader", id: "tile-pricing" },
+      { to: "/calculators", t: "Quick calculators", d: "Stairs, boards, footing concrete and railing.", icon: "calc", show: true, id: "tile-calculators" },
+      { to: "/admin", t: "Admin", d: "Requests, users and promo codes.", icon: "admin", show: admin, badge: pending, badgeLabel: "pending requests", id: "tile-admin" },
     ].filter((t) => t.show),
-    [full, admin, user?.level],
+    [full, admin, locked, pending, user?.level, user?.invite],
   );
   return (
     <div className="page">
@@ -43,9 +53,18 @@ export default function Home() {
       )}
       <div className="tiles">
         {tiles.map((t) => (
-          <button key={t.to} className="tile" onClick={() => nav(t.to)} data-testid={t.id}>
+          <button
+            key={t.to}
+            className={`tile${t.lock ? " tile-locked" : ""}`}
+            onClick={() => nav(t.lock ? unlock : t.to)}
+            data-testid={t.id}
+            aria-label={t.lock ? `${t.t}, locked. Get full access` : t.badge ? `${t.t}, ${t.badge} ${t.badgeLabel}` : t.t}
+          >
+            {!!t.badge && <em className="tile-badge" data-testid={`${t.id}-badge`}>{t.badge}</em>}
+            <span className="tile-icon"><NavIcon name={t.icon} size={28} /></span>
             <strong>{t.t}</strong>
             <span>{t.d}</span>
+            {t.lock && <span className="tile-lock" data-testid={`${t.id}-locked`}><NavIcon name="lock" size={14} /> Get full access</span>}
           </button>
         ))}
       </div>
