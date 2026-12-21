@@ -43,7 +43,7 @@ const DEFAULTS = {
   attached: true,
   shape: "rect" as Shape,
   wingPos: "front-left" as WingPos,
-  wingW: { ft: "8", in: "0" },
+  wingW: { ft: "6", in: "0" },
   wingD: { ft: "8", in: "0" },
   wing2W: { ft: "6", in: "0" },
   wing2D: { ft: "8", in: "0" },

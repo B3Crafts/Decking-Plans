@@ -47,7 +47,7 @@ const DEF = {
   width: D("16"), depth: D("12"), height: D("3"), spacing: 16 as 12 | 16 | 24, boardType: "wood" as "wood" | "composite", pattern: "straight" as Pattern,
   joistSize: "2x10" as JoistSize, railing: "none" as Railing, footing: "concrete" as "concrete" | "diamond", stairSide: "none" as StairSide,
   stairPos: "center" as "start" | "center" | "end", stairWidth: 48 as 36 | 48 | 60, attached: true, shape: "rect" as Shape, wingPos: "front-left" as WingPos,
-  wingW: D("8"), wingD: D("8"), wing2W: D("6"), wing2D: D("8"),
+  wingW: D("6"), wingD: D("8"), wing2W: D("6"), wing2D: D("8"),
 };
 
 export default function Planner() {
