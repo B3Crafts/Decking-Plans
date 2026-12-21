@@ -37,3 +37,6 @@ single-page-app fallback to `index.html`, and set `WEB_APP_HOSTS=<website host>`
 
 ## Payments
 Stripe Checkout subscription, $9.99/month (`backend/web_payments.py`). Manage, cancel or resume it on the Account page, plus the Stripe billing portal.
+
+## Publishing
+`yarn build` also copies `dist/` to `site/` (`dist/` is left out of publishing, `site/` is published). Both servers serve `site/` (fallback `dist/`) at `/api/web/`. **Run `yarn build` after any website change, before republishing.**

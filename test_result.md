@@ -133,8 +133,24 @@ backend:
         - working: true
           agent: "testing"
           comment: "All backend checks passed via public URL."
+  - task: "Live website pages published (web/site copy)"
+    implemented: true
+    working: true
+    file: "/app/web/scripts/copy-site.mjs, /app/backend/server.py, /app/web/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Live /api/web showed 'Website isn't built yet' because web/dist is gitignored. yarn build now copies dist -> web/site (not ignored); servers serve web/site first (fallback dist)."
+        - working: true
+          agent: "testing"
+          comment: "Verified: web/site not git-ignored (untracked/publishable), web/dist ignored; index.html assets exist, site==dist; public+localhost /api/web/, /planner, /blueprint, /legal/terms 200 HTML title Deck-It, js/css correct content types, missing.js 404, no placeholder; simulated prod (no dist) on port 8099 serves real index + JS; website login webpro and phone admin login OK. Throwaway server stopped."
+
 test_plan:
   current_focus:
+    - "Live website pages published (web/site copy)"
     - "Website server separated (own DB + JWT) mounted at /api/site"
     - "Website Stripe subscription"
   stuck_tasks: []
@@ -150,3 +166,6 @@ agent_communication:
 
     - agent: "testing"
       message: "DB-prefix deployment fix verified (public URL + localhost:8001): startup complete, no Unauthorized after last restart, no '_web\"' refs in web server.py; isolation holds (webpro 200 site / 401 phone, tokens not interchangeable, admin both, site admin users web-only); TEST_ build landed in test_database.web_builds not builds, deleted; team prices GET/PUT/restore OK; payments plans 999 usd month, webpay checkout -> checkout.stripe.com and txn in web_payment_transactions (not payment_transactions); phone login/me/builds OK; /api/web/ 200 HTML. Localhost checkout returns 400 Invalid return_url only because the return_url host is the public host (expected). One pending webpay checkout txn left in web_payment_transactions per run (no payment made)."
+
+    - agent: "testing"
+      message: "Live website web/site fix verified (preview URL, localhost:8001, simulated prod w/o dist on :8099). All 5 checks pass; no code modified."

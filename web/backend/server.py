@@ -1180,7 +1180,9 @@ app.include_router(api_router)
 app.include_router(payments.build_router(db, current_user, ACTIVE))
 
 # ---------- Website files (web/dist), served at /api/web when this server is hosted on its own ----------
-WEB_DIST = Path(os.environ.get("WEB_DIST_DIR") or (ROOT_DIR.parent / "dist")).resolve()
+# Built pages: web/site (published copy made by `yarn build`); falls back to web/dist (left out of publishing).
+_WEB_ROOT = ROOT_DIR.parent
+WEB_DIST = Path(os.environ.get("WEB_DIST_DIR") or (_WEB_ROOT / "site" if (_WEB_ROOT / "site" / "index.html").is_file() else _WEB_ROOT / "dist")).resolve()
 
 
 @app.get("/api/web", include_in_schema=False)
