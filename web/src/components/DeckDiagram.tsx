@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import type { DeckPlan } from "@/src/deck";
+import { planFromParams, type DeckParams } from "@/src/deck-params";
 import { buildDrawing, drawingToSvg, footingCoord, footingPoints, legendEntries, type Layer } from "@/src/diagram";
 import { buildElevation, elevationLegend, viewTitle } from "@/src/elevation";
 import { colors } from "@/src/theme";
@@ -10,6 +11,32 @@ const LABEL: Record<Layer, string> = { framing: "Framing", decking: "Decking", f
 export function Svg({ svg, testId, maxH }: { svg: string; testId?: string; maxH?: number }) {
   return <div className="svg-box" style={maxH ? { maxHeight: maxH } : undefined} data-testid={testId} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
+
+// Small top-down outline of a saved build (deck shape filled in its board color, house side drawn heavy), for build lists.
+function thumbSvg(params: Record<string, string>): string {
+  const plan = planFromParams(params as DeckParams, false);
+  if (!plan || !plan.shape.outline.length) return "";
+  const pts = plan.shape.outline;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs), minY = Math.min(...ys), w = Math.max(...xs) - minX || 1, h = Math.max(...ys) - minY || 1;
+  const pad = Math.max(w, h) * 0.06, sw = Math.max(w, h) * 0.018;
+  const fin = (plan as { finish?: { field?: { hex?: string } } }).finish;
+  const fill = fin?.field?.hex || (plan.input.boardType === "composite" ? "#A69C90" : "#C9A97A");
+  const poly = pts.map((p) => `${p.x},${p.y}`).join(" ");
+  const house = plan.shape.edges.filter((e) => e.house).map((e) => `<line x1="${e.a.x}" y1="${e.a.y}" x2="${e.b.x}" y2="${e.b.y}" stroke="${colors.onSurface}" stroke-width="${sw * 2.2}" stroke-linecap="square"/>`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX - pad} ${minY - pad} ${w + pad * 2} ${h + pad * 2}" preserveAspectRatio="xMidYMid meet"><polygon points="${poly}" fill="${fill}" fill-opacity="0.85" stroke="#2f3a34" stroke-width="${sw}" stroke-linejoin="round"/>${house}</svg>`;
+}
+
+export const BuildThumb = memo(function BuildThumb({ params, testId }: { params: Record<string, string>; testId?: string }) {
+  const svg = useMemo(() => {
+    try {
+      return thumbSvg(params);
+    } catch {
+      return "";
+    }
+  }, [params]);
+  return <div className="build-thumb" data-testid={testId} aria-hidden dangerouslySetInnerHTML={{ __html: svg }} />;
+});
 
 // Same drawings as the phone app and the PDF (shared diagram.ts / elevation.ts).
 export function DeckDiagram({ plan, layers: only, initial = "framing", compact }: { plan: DeckPlan; layers?: Layer[]; initial?: Layer; compact?: boolean }) {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { BuildThumb } from "../components/DeckDiagram";
 import { Banner, Button, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { fmtDate, listBuilds, type SavedBuild } from "../lib/data";
@@ -52,8 +53,11 @@ export default function Home() {
         <section className="card" data-testid="recent-builds">
           <header className="card-head"><h3>Recent builds</h3><Button variant="ghost" small onClick={() => nav("/saved")}>See all</Button></header>
           {recent.map((b) => (
-            <div className="list-row" key={b.id}>
-              <div><strong>{b.customer}</strong><small>{b.summary}</small></div>
+            <div className="list-row" key={b.id} data-testid={`recent-build-${b.id}`}>
+              <div className="row gap recent-main">
+                <BuildThumb params={b.params} testId={`recent-thumb-${b.id}`} />
+                <div className="recent-text"><strong>{b.customer}</strong><small>{b.summary}</small></div>
+              </div>
               <div className="row gap"><span className="muted">{fmtDate(b.saved_at)}</span><Button small variant="secondary" onClick={() => nav(`/blueprint?${new URLSearchParams({ ...b.params, bid: b.id, cn: b.customer })}`)}>Open</Button></div>
             </div>
           ))}
